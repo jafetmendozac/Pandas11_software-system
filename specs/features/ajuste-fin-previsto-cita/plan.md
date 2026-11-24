@@ -18,6 +18,8 @@ Estado: aprobado por el usuario e implementado en Supabase local y Angular. No d
 
 La captura del usuario mostró que faltaba el control en «Crear cita». Se aprobó añadirlo junto al horario calculado. El formulario usa la cotización como valor inicial; si se elige otra hora, modifica únicamente los minutos planificados de la última etapa en el payload, conservando precio y duración cotizada. La RPC de creación valida ese intervalo directamente y revierte todo si hay conflicto. Una migración posterior corrigió el primer enfoque, que intentaba reservar inicialmente todo el tiempo cotizado y podía rechazar un acortamiento válido. Las pruebas focalizadas comprueban este caso, el rechazo atómico y el flujo Angular.
 
+La ampliación aprobada el 2026-11-23 reemplaza solo esa distribución al **crear**: el fin elegido ajusta todos los servicios incluidos. Ver [plan posterior](../fin-previsto-todos-servicios/plan.md). La operación de ajuste posterior de una cita existente mantiene el comportamiento histórico de la última etapa.
+
 ## Riesgos y límites
 
 Un aumento puede ocupar tiempo asignado a otra mascota o exceder el turno. Una reducción no debe borrar la duración cotizada original. La marca `COMPLETED` no equivale a hora real de fin; esta propuesta no añade ese dato. No hay evidencia del esquema desplegado fuera del entorno local.

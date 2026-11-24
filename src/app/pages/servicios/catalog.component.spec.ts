@@ -89,4 +89,17 @@ describe('Catálogo para clientes', () => {
     expect(fixture.componentInstance.result()?.duration_minutes).toBe(75);
     expect(quote).toHaveBeenCalledWith('med','SMALL');
   });
+
+  it('ofrece las dos variantes medicadas con Baño y corte', async () => {
+    allowed=[{main_id:'bath-cut',addon_id:'med-parasites'},{main_id:'bath-cut',addon_id:'med-skin'}];
+    getAll.and.resolveTo([
+      {id:'bath-cut',name:'Baño y corte',kind:'MAIN',active:true,visible_to_clients:true},
+      {id:'med-parasites',name:'Baño medicado para parásitos externos',kind:'ADD_ON',active:true,visible_to_clients:true},
+      {id:'med-skin',name:'Baño medicado para piel delicada',kind:'ADD_ON',active:true,visible_to_clients:true},
+    ]);
+    const fixture=TestBed.createComponent(ServiceCatalogComponent);
+    fixture.autoDetectChanges();await fixture.whenStable();
+    fixture.componentInstance.selectService('bath-cut');
+    expect(fixture.componentInstance.availableAddons().map(service=>service.id)).toEqual(['med-parasites','med-skin']);
+  });
 });

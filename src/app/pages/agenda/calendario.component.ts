@@ -21,7 +21,7 @@ import { ServiciosService, Service } from '../../shared/services/servicios.servi
 import { TarifasService } from '../../shared/services/tarifas.service';
 import { decimalLabel } from '../../shared/services/service-pricing.models';
 import { workError, limaDateTime } from '../../shared/services/work-calendar.service';
-import { Appointment, AppointmentStatus, DraftItem, ReservationAvailability, STATUS_LABELS, STAGE_LABELS, StageInput, addLocalMinutes, appointmentInput, draftItem, stageInputs } from '../../shared/services/appointment.models';
+import { Appointment, AppointmentStatus, DraftItem, ReservationAvailability, STATUS_LABELS, STAGE_LABELS, StageInput, addLocalMinutes, appointmentInput, draftItem, planDraftItems, stageInputs } from '../../shared/services/appointment.models';
 import { calendarAppearance } from './calendar-appearance';
 import { CustomSelectComponent, CustomSelectOption } from '../../shared/components/form/custom-select/custom-select.component';
 import { InputFieldComponent } from '../../shared/components/form/input/input-field.component';
@@ -45,6 +45,7 @@ export class CalendarioComponent implements OnInit,OnDestroy {
  private readonly employeeService=inject(EmpleadosService);private readonly serviceCatalogue=inject(ServiciosService);private readonly pricing=inject(TarifasService);
  readonly clients=signal<Client[]>([]);readonly pets=signal<Pet[]>([]);readonly employees=signal<Employee[]>([]);readonly services=signal<Service[]>([]);
  readonly addonPairs=signal<Array<{addon_id:string;main_id:string}>>([]);
+ readonly nailCutServiceId='d0400000-0000-4000-8000-000000000319';
  readonly rows=signal<Appointment[]>([]);readonly loading=signal(false);readonly optionsLoading=signal(true);readonly error=signal('');
  readonly isOpen=signal(false);readonly detailLoading=signal(false);readonly detailFailed=signal(false);readonly pending=signal(false);readonly formError=signal('');readonly notice=signal('');readonly adjustError=signal('');
  readonly current=signal<Appointment|null>(null);readonly items=signal<DraftItem[]>([]);readonly checking=signal(false);
@@ -54,6 +55,7 @@ readonly newItemError=signal('');readonly newItemValid=signal(false);
 readonly availabilitySummary=signal('');
 plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';notes='';internalNotes='';internalLoaded=false;cancelReason='';employeeFilter='';statusFilter:AppointmentStatus|''='';search='';
  private revision=0;private formRevision=0;private savedFormRevision=0;private detailRevision=0;private rangeFrom='';private rangeUntil='';private suggestedStart='';
+ private readonly dateFormatter=new Intl.DateTimeFormat('es-PE',{dateStyle:'full',timeZone:'UTC'});
  private readonly automaticStarts=new Set<string>();
  private readonly removedItems=new Map<string,DraftItem>();
  get historicalMultiPet():boolean{return !!this.current()&&new Set(this.current()!.items.map(item=>item.pet_id)).size>1;}
@@ -163,8 +165,8 @@ plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';not
  }
  selectedServices(group:PetGroup):string[]{return group.items.map(item=>item.service_id).filter(Boolean);}
  groupEmployeeId(group:PetGroup):string{
-  const ids=group.items.flatMap(item=>item.stages.map(stage=>stage.employee_id)).filter(Boolean);
-  return ids.length>0&&ids.every(id=>id===ids[0])?ids[0]:'';
+  const ids=group.items.flatMap(item=>item.stages.map(stage=>stage.employee_id));
+  return ids.length>0&&ids[0]!==''&&ids.every(id=>id===ids[0])?ids[0]:'';
  }
  groupEmployeeOptions(group:PetGroup):CustomSelectOption[]{
   const candidates=this.employees().filter(employee=>group.items.every(item=>item.stages.every((_,index)=>this.candidates(item,index).some(candidate=>candidate.id===employee.id))));
@@ -199,10 +201,15 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
  newPlannedEndValue(group:PetGroup):string{return this.newPlannedEndEdited?this.newPlannedEndTime:(this.groupInterval(group)?.ends_local.slice(11,16)??'');}
  newPlannedDuration(group:PetGroup):number|null{
   if(!this.newPlannedEndEdited)return this.groupDuration(group);
-  const interval=this.groupInterval(group);if(!interval||!this.newPlannedEndTime)return null;
-  try{const minutes=Temporal.PlainDateTime.from(`${interval.ends_local.slice(0,11)}${this.newPlannedEndTime}`).since(Temporal.PlainDateTime.from(interval.starts_local)).total('minutes');return Number.isSafeInteger(minutes)&&minutes>0?minutes:null;}catch{return null;}
+  try{return this.plannedItemsForNewEnd(group).reduce((sum,item)=>sum+item.stages.reduce((part,stage)=>part+(stage.minutes??0),0),0);}catch{return null;}
  }
- setNewPlannedEndTime(value:string):void{this.newPlannedEndTime=value;this.newPlannedEndEdited=true;this.formError.set('');}
+ private plannedItemsForNewEnd(group:PetGroup):DraftItem[]{
+  const interval=this.groupInterval(group);
+  if(!interval||!this.newPlannedEndTime)throw new Error('Completa los servicios y la hora prevista.');
+  const mainId=group.items.find(item=>this.services().some(service=>service.id===item.service_id&&service.kind==='MAIN'))?.service_id??null;
+  return planDraftItems(group.items,`${interval.starts_local.slice(0,11)}${this.newPlannedEndTime}`,mainId);
+ }
+ setNewPlannedEndTime(value:string):void{this.newPlannedEndTime=value;this.newPlannedEndEdited=true;this.touch();}
  private resetNewPlannedEnd():void{this.newPlannedEndTime='';this.newPlannedEndEdited=false;}
  validateNewItem():void{
   this.newItemError.set('');this.newItemValid.set(false);
@@ -220,8 +227,9 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   const emp=this.groupEmployeeId(group);
   if(!emp){this.newItemError.set('Selecciona un trabajador.');return;}
   if(group.items.some(item=>item.service_id&&!item.id&&(!/^\d+(?:\.\d{1,2})?$/.test(item.price)||
-    Number(item.price)<Number(item.min_price??item.price)||Number(item.price)>Number(item.max_price??item.price)))){
-    this.newItemError.set('Elige un precio final dentro del rango de cada servicio.');return;
+    (item.service_id===this.nailCutServiceId&&Number(item.price)!==Number(item.min_price))||
+    (item.min_price!==item.max_price&&(Number(item.price)<Number(item.min_price)||Number(item.price)>Number(item.max_price)))))){
+    this.newItemError.set('Revisa el precio final: respeta los rangos y el precio fijo de Corte de uñas.');return;
   }
   this.newItemValid.set(true);
  }
@@ -241,6 +249,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
  }
  setGroupServices(group:PetGroup,selected:string[]):void{
   if(!this.canEdit||!group.pet_id)return;
+  const assignedEmployeeId=this.groupEmployeeId(group);
   this.resetNewPlannedEnd();
   const all=this.items(),live=group.items.filter(item=>all.includes(item));if(!live.length)return;
   const allowed=new Set(this.serviceOptions(group).map(option=>option.value));
@@ -268,6 +277,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    if(restored){this.removedItems.delete(key);kept.push(restored);continue;}
    const item=placeholder??this.newItem(group.pet_id,'');
    if(!placeholder)this.automaticStarts.add(item.key);
+   if(assignedEmployeeId)for(const stage of item.stages)stage.employee_id=assignedEmployeeId;
    placeholder=undefined;item.service_id=id;item.service_name=this.services().find(service=>service.id===id)?.name??'';item.pet_name=group.pet_name;added.push(item);
   }
   const next=[...kept,...added];
@@ -284,6 +294,11 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
  setEmployee(item:DraftItem,index:number,value:string|number|null):void{item.stages[index].employee_id=String(value??'');this.touch();}
  setMinutes(item:DraftItem,index:number,value:string|number):void{this.resetNewPlannedEnd();item.stages[index].minutes=value===''?null:Number(value);this.touch();}
  itemDate(item:DraftItem):string{return item.start.split('T')[0]??'';}
+ appointmentDate(item:DraftItem):string{
+  const date=this.itemDate(item);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date))return 'Selecciona un día en el calendario';
+  return this.dateFormatter.format(new Date(`${date}T12:00:00Z`));
+ }
  itemTime(item:DraftItem):string{return item.start.split('T')[1]??'';}
  setItemTime(item:DraftItem,time:string):void{const date=this.itemDate(item);if(!date){this.formError.set('Selecciona un día en el calendario.');return;}this.resetNewPlannedEnd();item.start=`${date}T${time}`;this.reflowPet(item.pet_id);this.touch();this.validateNewItem();}
  private newItem(petId:string,start:string):DraftItem{return {key:crypto.randomUUID(),pet_id:petId,service_id:'',pet_name:this.pets().find(p=>p.id===petId)?.name??'',service_name:'',price:'0',max_price:'0',duration_minutes:0,specialist:false,notes:'',weight_kg_at_visit:null,start,stages:[{stage:'SERVICE',employee_id:'',minutes:null}],quoting:false,quoteRevision:0};}
@@ -308,12 +323,12 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    const q=await this.pricing.quote(service.id,pet.pet_size);
    if(item.quoteRevision!==token||!this.items().includes(item))return;
    item.price=q.price;item.min_price=q.price;item.max_price=q.max_price;item.duration_minutes=q.duration_minutes;item.specialist=service.requires_specialist;item.pet_name=pet.name;item.service_name=service.name;
-   item.stages=[{stage:'SERVICE',employee_id:'',minutes:q.duration_minutes}];
+   item.stages=[{stage:'SERVICE',employee_id:item.stages[0]?.employee_id??'',minutes:q.duration_minutes}];
   }catch(error){if(item.quoteRevision===token&&this.items().includes(item))this.formError.set(workError(error));}
   finally{if(item.quoteRevision===token&&this.items().includes(item)){this.resetNewPlannedEnd();item.quoting=false;this.reflowPet(item.pet_id);this.items.update(rows=>[...rows]);}}
  }
  setItemPrice(item:DraftItem,value:string|number):void{
-  if(!this.canEdit||item.id)return;
+  if(!this.canEdit||item.id||item.service_id===this.nailCutServiceId)return;
   item.price=String(value);this.formError.set('');this.touch();this.items.update(rows=>[...rows]);this.validateNewItem();
  }
  split(item:DraftItem,enabled:boolean):void{
@@ -353,11 +368,14 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   this.availabilitySummary.set('');
   const result:Record<string,ReservationAvailability>={};
   try{
-   await Promise.all(this.items().flatMap(item=>item.stages.flatMap((stage,index)=>{
+   if(!this.current()&&this.petGroups().some(group=>group.items.some(item=>!!item.service_id)&&!this.groupEmployeeId(group)))
+    throw new Error('Selecciona un trabajador para todos los servicios antes de comprobar disponibilidad.');
+   const checkedItems=!this.current()&&this.newPlannedEndEdited?this.plannedItemsForNewEnd(this.petGroups()[0]):this.items();
+   await Promise.all(checkedItems.flatMap(item=>item.stages.flatMap((stage,index)=>{
     const interval=this.interval(item,index);
     if(!interval)throw new Error('Completa fechas y minutos para consultar disponibilidad.');
     return this.candidates(item,index).map(async employee=>{
-     result[this.checkKey(item,index,employee.id)]=await this.appointments.availability({...interval,employee_id:employee.id},stage.stage==='CUT'||(stage.stage==='SERVICE'&&item.specialist),this.current()?.id??null,this.continuation(item,index));
+     result[this.checkKey(item,index,employee.id)]=await this.appointments.availability({...interval,employee_id:employee.id},stage.stage==='CUT'||(stage.stage==='SERVICE'&&item.specialist),this.current()?.id??null,index>0||checkedItems.some(other=>other.key!==item.key&&other.pet_id===item.pet_id&&other.start<item.start));
     });
    })));
    if(revision===this.formRevision){
@@ -386,21 +404,12 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   if(!this.canEdit||this.pending()||this.detailLoading())return;
   this.formError.set('');
   try{
-   const wasNew=!this.current();const group=this.petGroups()[0];const estimatedEnd=group?this.groupInterval(group)?.ends_local:null;
+   const wasNew=!this.current();const group=this.petGroups()[0];const estimatedInterval=group?this.groupInterval(group):null;const estimatedEnd=estimatedInterval?.ends_local;
+   if(wasNew&&group&&!this.groupEmployeeId(group))throw new Error('Selecciona un trabajador para todos los servicios.');
    if(wasNew&&this.newPlannedEndEdited&&!this.newPlannedEndTime)throw new Error('Indica la hora prevista de término.');
-   const chosenEnd=estimatedEnd&&this.newPlannedEndEdited?`${estimatedEnd.slice(0,11)}${this.newPlannedEndTime}`:null;
+   const chosenEnd=estimatedInterval&&this.newPlannedEndEdited?`${estimatedInterval.starts_local.slice(0,11)}${this.newPlannedEndTime}`:null;
    const customized=wasNew&&!!estimatedEnd&&!!chosenEnd&&chosenEnd!==estimatedEnd.slice(0,16);
-   let items=this.items();
-   if(customized){
-    const last=[...items].reverse().find(item=>!!item.service_id);
-    const lastStage=last&&this.interval(last,last.stages.length-1);
-    if(!last||!lastStage)throw new Error('Completa los horarios de los servicios.');
-    const minutes=Temporal.PlainDateTime.from(chosenEnd).since(Temporal.PlainDateTime.from(lastStage.starts_local)).total('minutes');
-    if(!Number.isSafeInteger(minutes)||minutes<=0)throw new Error('La hora prevista debe ser posterior al inicio del último servicio, en minutos completos.');
-    const stages=last.stages.map((stage,index)=>({...stage,minutes:index===last.stages.length-1?minutes:stage.minutes}));
-    const plannedDuration=stages.reduce((total,stage)=>total+(stage.minutes??0),0);
-    items=items.map(item=>item===last?{...last,stages,planned_duration_minutes:plannedDuration}:item);
-   }
+   const items=customized&&group?this.plannedItemsForNewEnd(group):this.items();
    const payload=appointmentInput(this.clientId,this.notes,items);this.pending.set(true);
    const a=customized?await this.appointments.createWithPlannedEnd(payload,chosenEnd!):await this.appointments.save(payload,this.current());
    if(wasNew){this.internalLoaded=this.authorization.has('appointment_internal.read');this.internalNotes='';}this.automaticStarts.clear();this.removedItems.clear();this.current.set(a);this.items.set(a.items.map(draftItem));this.formRevision++;this.checks.set({});await this.loadRange();this.notice.set(wasNew?'Cita creada correctamente.':'Cita actualizada correctamente.');this.isOpen.set(false);

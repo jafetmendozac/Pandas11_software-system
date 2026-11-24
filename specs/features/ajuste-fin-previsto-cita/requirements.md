@@ -9,7 +9,7 @@ Decisión del usuario: la cita puede acortarse o alargarse según la atención q
 - AFP-03 (RN-13, RN-14): STAFF solo consulta. Citas históricas con varias mascotas permanecen de consulta. Las citas canceladas o atendidas no cambian sus intervalos.
 - AFP-04 (RN-06): la agenda y la ficha muestran el nuevo fin previsto luego de persistir. El ajuste no altera automáticamente otra cita, un turno o un bloqueo. No se representa como fin real.
 - AFP-05 (RN-09, RN-18): precio, total y cobro al finalizar permanecen iguales.
-- AFP-06 (RN-01, RN-03, RN-04, RN-05, RN-12, RN-13, RN-15): al crear una cita, OWNER/ADMIN pueden elegir una hora prevista de término distinta de la calculada. La pantalla muestra la duración prevista resultante y conserva la duración cotizada como referencia. El servidor valida directamente el intervalo elegido y crea la cita de forma atómica; si lo rechaza, no persiste ninguna reserva y el formulario conserva los datos.
+- AFP-06 (RN-01, RN-03, RN-04, RN-05, RN-12, RN-13, RN-15): al crear una cita, OWNER/ADMIN pueden elegir una hora prevista de término distinta de la calculada. La pantalla muestra la duración prevista resultante y conserva la duración cotizada como referencia. Desde la ampliación del 2026-11-23, el fin elegido determina los minutos planificados de todos los servicios incluidos; ver [requisitos del reparto](../fin-previsto-todos-servicios/requirements.md). El servidor valida directamente el intervalo elegido y crea la cita de forma atómica; si lo rechaza, no persiste ninguna reserva y el formulario conserva los datos.
 
 ## Criterios aprobados
 

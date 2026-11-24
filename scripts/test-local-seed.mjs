@@ -45,6 +45,12 @@ try {
   const demoServices = await value(root.from('services').select('id,name,active,requires_specialist').in('id', newServiceIds));
   ok(demoServices.length === 9 && serviceNames.every(name => demoServices.some(row => row.name === name && row.active)),
     'Catálogo contiene los nueve servicios aprobados');
+  const medicatedBathPairs = await value(owner.from('service_addon_allowed').select('addon_id,main_id')
+    .in('addon_id', [id(315), id(317)]));
+  ok([id(315), id(317)].every(addonId =>
+    [id(305), id(313)].every(mainId => medicatedBathPairs.some(pair => pair.addon_id === addonId && pair.main_id === mainId)))
+    && medicatedBathPairs.length === 4,
+    'Ambos baños medicados acompañan solo a Baño estético o Baño y corte');
   ok((await value(client.from('services').select('id').in('id', newServiceIds))).length === 9,
     'CLIENT ve los nueve servicios aprobados');
   ok((await value(root.from('services').select('id').in('id', [301,302,303,304,306,307,308,309,311,312].map(id)))).length === 0,

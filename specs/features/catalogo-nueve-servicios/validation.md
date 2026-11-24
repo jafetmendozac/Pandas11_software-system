@@ -4,7 +4,7 @@ Fecha: 2026-11-20 (America/Lima). Implementado solo en Supabase local y Angular;
 
 | Criterio | Resultado |
 |---|---|
-| CNS-01/02 (RN-43/RN-45) | Nueve servicios activos: tres `MAIN` y seis `ADD_ON`. Dos baños medicados independientes, cada uno solo compatible con Baño estético. Cepillado y Corte de uñas compatibles con los tres principales y vendibles solos. Doce pares permitidos en total. Siete items históricos siguen con nombre guardado y servicio retirado nulo. |
+| CNS-01/02 (RN-43/RN-45) | Validación original del 2026-11-20: nueve servicios activos, tres `MAIN` y seis `ADD_ON`. En esa fecha, los dos baños medicados solo eran compatibles con Baño estético y había doce pares permitidos. La ampliación del 2026-11-23 añade dos pares con Baño y corte; ver [validación posterior](../banos-medicados-bano-corte/validation.md). Siete items históricos seguían con nombre guardado y servicio retirado nulo. |
 | CNS-03 (RN-04/05/44) | Cuarenta y cinco tarifas por tamaño para los nueve servicios. Cepillado: S/ 5/5/10/15/20 y 10/10/15/20/25 minutos; Corte de uñas: S/ 5 y 10 minutos en todos. Ambas variantes medicadas: S/ 5–15 y 15 minutos. |
 | CNS-04 (RN-11/12) | Las pantallas de mascota, cliente, tarifas, simulador y catálogo muestran las cinco etiquetas aprobadas. El enum PostgreSQL conserva sus cinco códigos; la RPC de citas rechaza mascotas sin tamaño, comprobado por API. |
 | CNS-05 (RN-12/44) | La agenda autocompleta el mínimo de la cotización por tamaño, deja editar el rango y conserva validación final en servidor. Prueba Angular verifica autocompletado y bloqueo sin tamaño. |

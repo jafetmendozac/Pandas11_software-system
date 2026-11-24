@@ -20,6 +20,48 @@ export function addLocalMinutes(start:string,minutes:number):string {
  if(!Number.isSafeInteger(minutes)||minutes<0)throw new Error('Indica minutos enteros positivos.');
  return Temporal.PlainDateTime.from(start).add({minutes}).toString({smallestUnit:'second'});
 }
+function distributeMinutes(weights:number[],total:number):number[]{
+ if(total<weights.length)throw new Error('La duración prevista necesita al menos un minuto por etapa.');
+ const remaining=total-weights.length;
+ const weightSum=weights.reduce((sum,weight)=>sum+weight,0);
+ const shares=weights.map(weight=>remaining*weight/weightSum);
+ const result=shares.map(share=>1+Math.floor(share));
+ let extra=total-result.reduce((sum,minutes)=>sum+minutes,0);
+ const order=shares.map((share,index)=>({index,fraction:share-Math.floor(share)}))
+  .sort((a,b)=>b.fraction-a.fraction||a.index-b.index);
+ for(const {index} of order){if(extra--<=0)break;result[index]++;}
+ return result;
+}
+/** Reserva el intervalo elegido; conserva la duración cotizada de cada servicio como snapshot. */
+export function planDraftItems(items:DraftItem[],endsLocal:string,mainServiceId:string|null):DraftItem[]{
+ if(!items.length||!items[0].start)throw new Error('Completa la hora de inicio de la atención.');
+ const start=Temporal.PlainDateTime.from(items[0].start);
+ const end=Temporal.PlainDateTime.from(endsLocal);
+ const total=end.since(start).total('minutes');
+ if(start.toPlainDate().toString()!==end.toPlainDate().toString()||!Number.isSafeInteger(total)||total<=0)
+  throw new Error('La hora prevista debe ser posterior al inicio y estar en el mismo día, en minutos completos.');
+ const weights=items.flatMap(item=>item.stages.map(stage=>stage.minutes));
+ if(weights.some(minutes=>minutes===null||!Number.isSafeInteger(minutes)||minutes<=0))
+  throw new Error('Completa los minutos de cada servicio antes de elegir el fin previsto.');
+ const quoted=weights as number[];
+ if(total<quoted.length)throw new Error('La duración prevista necesita al menos un minuto por etapa.');
+ const mainIndex=items.findIndex(item=>item.service_id===mainServiceId);
+ const addonMinutes=items.reduce((sum,item,index)=>index===mainIndex?sum:sum+item.stages.reduce((part,stage)=>part+(stage.minutes??0),0),0);
+ let planned:number[];
+ if(mainIndex>=0&&total-addonMinutes>=items[mainIndex].stages.length){
+  const first=items.slice(0,mainIndex).reduce((sum,item)=>sum+item.stages.length,0);
+  const count=items[mainIndex].stages.length;
+  planned=[...quoted];planned.splice(first,count,...distributeMinutes(quoted.slice(first,first+count),total-addonMinutes));
+ }else planned=distributeMinutes(quoted,total);
+ let cursor=items[0].start;let offset=0;
+ return items.map(item=>{
+  const stages=item.stages.map(stage=>({...stage,minutes:planned[offset++]}));
+  const minutes=stages.reduce((sum,stage)=>sum+stage.minutes,0);
+  const result={...item,start:cursor,stages,planned_duration_minutes:minutes===item.duration_minutes?null:minutes};
+  cursor=addLocalMinutes(cursor,minutes);
+  return result;
+ });
+}
 export function limaInstant(local:string):string {return Temporal.PlainDateTime.from(local).toZonedDateTime('America/Lima').toInstant().toString();}
 export function stageInputs(item:DraftItem):StageInput[]{
  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?$/.test(item.start))throw new Error('Indica fecha y hora de inicio para cada servicio.');

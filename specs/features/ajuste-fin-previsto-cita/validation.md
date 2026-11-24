@@ -26,3 +26,5 @@ Se aplicaron y registraron en Supabase local dos migraciones incrementales: `202
 - Tipos de aplicación y pruebas, compilación de desarrollo y `git diff --check`: correctos. La compilación solo informa dos imports no usados en páginas ajenas.
 
 No se verificó manualmente la apariencia en el navegador con una cuenta real o sintética iniciada.
+
+Ampliación posterior del 2026-11-23: al crear una cita, el fin elegido ahora se distribuye entre todos los servicios incluidos. Las comprobaciones de esta página describen el comportamiento anterior; ver [validación actual](../fin-previsto-todos-servicios/validation.md).

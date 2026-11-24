@@ -50,11 +50,71 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   api.createWithPlannedEnd.and.rejectWith(new Error('Horario ocupado'));await c.save();
   expect(c.isOpen()).toBeTrue();expect(c.current()).toBeNull();expect(c.formError()).toBe('Horario ocupado');
  });
+ it('muestra la fecha seleccionada junto a las horas de inicio y término',async()=>{
+  const f=await fixture();const c=f.componentInstance;c.openNew('2030-07-29T08:00:00');c.clientId='c';c.items.set([draft()]);f.detectChanges();
+  expect(f.nativeElement.textContent).toContain('Fecha de atención: lunes, 29 de julio de 2030');
+  const root=f.nativeElement as HTMLElement;
+  const start=root.querySelector<HTMLInputElement>('input[id^="time-"]');
+  const end=root.querySelector<HTMLInputElement>('input[id^="new-planned-end-"]');
+  expect(start).not.toBeNull();expect(end).not.toBeNull();
+  expect(start!.closest('app-time-picker')?.parentElement).toBe(end!.closest('app-time-picker')?.parentElement);
+ });
+ it('consulta y guarda el intervalo elegido para principal y adicional',async()=>{
+  const f=await fixture();const c=f.componentInstance;c.openNew();c.clientId='c';
+  c.services.set([{id:'service',name:'Baño',kind:'MAIN'} as never,{id:'med',name:'Medicado',kind:'ADD_ON'} as never]);
+  const bath=draft();bath.start='2030-07-29T21:10';bath.duration_minutes=90;bath.stages=[{stage:'SERVICE',employee_id:'e',minutes:90}];
+  const med={...draft(),key:'med',service_id:'med',service_name:'Medicado',price:'5',duration_minutes:15,start:'2030-07-29T22:40',stages:[{stage:'SERVICE' as const,employee_id:'e',minutes:15}]};
+  c.items.set([bath,med]);c.setNewPlannedEndTime('21:55');
+  await c.checkAvailability();
+  expect(api.availability.calls.allArgs().map(args=>[args[0].starts_local,args[0].ends_local])).toEqual([
+   ['2030-07-29T21:10','2030-07-29T21:40:00'],['2030-07-29T21:40:00','2030-07-29T21:55:00']]);
+  await c.save();
+  const payload=api.createWithPlannedEnd.calls.mostRecent().args[0];
+  expect(payload.items.map((item:{planned_duration_minutes?:number})=>item.planned_duration_minutes)).toEqual([30,undefined]);
+  expect(payload.items[1].stages[0].ends_local).toBe('2030-07-29T21:55:00');
+ });
+ it('conserva el trabajador al añadir y cotizar un servicio después de seleccionarlo',async()=>{
+  const f=await fixture();const c=f.componentInstance;c.openNew();c.clientId='c';
+  c.pets.set([{id:'pet',client_id:'c',name:'Perro',pet_size:'TOY'} as never]);
+  c.services.set([{id:'service',name:'Baño',kind:'MAIN'} as never,{id:'med',name:'Medicado',kind:'ADD_ON'} as never]);
+  c.addonPairs.set([{main_id:'service',addon_id:'med'}]);
+  c.items.set([draft()]);
+  spyOn(TestBed.inject(TarifasService),'quote').and.resolveTo({price:'5',max_price:'15',duration_minutes:15} as never);
+  c.setGroupServices(c.petGroups()[0],['service','med']);
+  for(let n=0;n<8;n++)await Promise.resolve();
+  expect(c.items()[1].quoting).toBeFalse();
+  expect(c.items().map(item=>item.stages[0].employee_id)).toEqual(['e','e']);
+  expect(c.groupEmployeeId(c.petGroups()[0])).toBe('e');
+  c.setNewPlannedEndTime('08:20');await c.checkAvailability();
+  expect(c.availabilitySummary()).toContain('Disponibilidad comprobada');
+  await c.save();
+  expect(api.createWithPlannedEnd).toHaveBeenCalled();
+  expect(api.createWithPlannedEnd.calls.mostRecent().args[0].items.every((item:{stages:Array<{employee_id:string}>})=>item.stages.every(stage=>stage.employee_id==='e'))).toBeTrue();
+ });
+ it('no presenta disponibilidad aprobada si falta un trabajador en un servicio',async()=>{
+  const f=await fixture();const c=f.componentInstance;c.openNew();c.clientId='c';
+  const missing={...draft(),key:'med',service_id:'med',stages:[{stage:'SERVICE' as const,employee_id:'',minutes:15}]};
+  c.items.set([draft(),missing]);
+  expect(c.groupEmployeeId(c.petGroups()[0])).toBe('');
+  c.setNewPlannedEndTime('08:20');await c.checkAvailability();
+  expect(api.availability).not.toHaveBeenCalled();
+  expect(c.availabilitySummary()).toBe('');
+  expect(c.formError()).toContain('Selecciona un trabajador');
+  await c.save();
+  expect(api.createWithPlannedEnd).not.toHaveBeenCalled();
+  expect(c.formError()).toContain('Selecciona un trabajador');
+ });
+ it('toma la fecha del inicio cuando la cotización terminaría al día siguiente',async()=>{
+  const f=await fixture();const c=f.componentInstance;c.openNew();c.clientId='c';
+  c.services.set([{id:'service',name:'Baño',kind:'MAIN'} as never]);
+  const bath=draft();bath.start='2030-07-29T23:00';bath.duration_minutes=120;bath.stages=[{stage:'SERVICE',employee_id:'e',minutes:120}];
+  c.items.set([bath]);c.setNewPlannedEndTime('23:30');await c.save();
+  expect(api.createWithPlannedEnd.calls.mostRecent().args[1]).toBe('2030-07-29T23:30');
+ });
  it('no bloquea en el formulario un inicio nocturno por una hora fija',async()=>{
   const f=await fixture();const c=f.componentInstance;c.openNew();const item=draft();item.start='2030-07-31T20:10:00';c.items.set([item]);
   c.validateNewItem();f.detectChanges();
   expect(c.newItemValid()).toBeTrue();expect(c.newItemError()).toBe('');
-  expect(f.nativeElement.textContent).toContain('horario del local');
  });
  it('ajusta el fin previsto sin cambiar el precio y conserva la ficha si falla',async()=>{
   const f=await fixture();const c=f.componentInstance;await c.openAppointment('a');
@@ -241,6 +301,25 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   c.setGroupServices(c.petGroups()[0],['service','med']);
   expect(c.items().length).toBe(1);expect(c.formError()).toContain('no puede combinarse');
  });
+ it('acepta ambos baños medicados con Baño y corte y mantiene incompatible Corte estético',async()=>{
+  const f=await fixture();const c=f.componentInstance;c.clientId='c';
+  c.pets.set([{id:'pet',client_id:'c',name:'Perro',pet_size:'TOY'} as never]);
+  c.services.set([
+   {id:'bath-cut',name:'Baño y corte',kind:'MAIN',requires_specialist:true},
+   {id:'cut',name:'Corte estético',kind:'MAIN',requires_specialist:true},
+   {id:'med-parasites',name:'Baño medicado para parásitos externos',kind:'ADD_ON',can_sell_alone:false},
+   {id:'med-skin',name:'Baño medicado para piel delicada',kind:'ADD_ON',can_sell_alone:false},
+  ] as never);
+  c.addonPairs.set([{main_id:'bath-cut',addon_id:'med-parasites'},{main_id:'bath-cut',addon_id:'med-skin'}]);
+  const item=draft();item.service_id='bath-cut';c.items.set([item]);
+  const group=c.petGroups()[0];
+  c.setGroupServices(group,['bath-cut','med-parasites','med-skin']);
+  expect(c.selectedServices(c.petGroups()[0])).toEqual(['bath-cut','med-parasites','med-skin']);
+  expect(c.formError()).toBe('');
+  c.setGroupServices(c.petGroups()[0],['cut','med-parasites']);
+  expect(c.selectedServices(c.petGroups()[0])).toEqual(['bath-cut','med-parasites','med-skin']);
+  expect(c.formError()).toContain('no puede combinarse');
+ });
  it('autocompleta el mínimo del rango y permite cambiar el precio final',async()=>{
   const f=await fixture();const c=f.componentInstance;c.clientId='c';
   const item=draft();c.items.set([item]);
@@ -262,7 +341,13 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(included().querySelector('input[inputmode="decimal"]')).not.toBeNull();
   c.items.set([{...draft(),price:'5.00',min_price:'5.00',max_price:'5.00'}]);f.detectChanges();
   expect(included().textContent).toContain('Precio final (S/ 5.00)');
+  expect(included().querySelector('input[inputmode="decimal"]')).not.toBeNull();
+  c.setItemPrice(c.items()[0],'7.50');
+  expect(c.items()[0].price).toBe('7.50');
+  c.items.set([{...draft(),service_id:c.nailCutServiceId,service_name:'Corte de uñas',price:'5.00',min_price:'5.00',max_price:'5.00'}]);f.detectChanges();
   expect(included().querySelector('input[inputmode="decimal"]')).toBeNull();
+  c.setItemPrice(c.items()[0],'7.50');
+  expect(c.items()[0].price).toBe('5.00');
  });
  it('pide asignar tamaño a la mascota antes de cotizar una cita',async()=>{
   const f=await fixture();const c=f.componentInstance;c.clientId='c';
