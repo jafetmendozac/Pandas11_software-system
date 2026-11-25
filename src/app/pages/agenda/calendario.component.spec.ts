@@ -142,7 +142,9 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(f.nativeElement.querySelector('img[src="x"]')).toBeNull();
   const renderer=c.options().eventContent as (arg:unknown)=>{domNodes:HTMLElement[]};const result=renderer({event:{title:'<img src=x onerror=alert(1)>'}});
   expect(result.domNodes[0].querySelector('img')).toBeNull();expect(result.domNodes[0].textContent).toContain('<img');
-  expect(c.options().timeZone).toBe('America/Lima');expect(c.options().slotMaxTime).toBe('24:00:00');
+  const week=renderer({view:{type:'timeGridWeek',title:''},event:{title:'Detalle completo',extendedProps:{petName:'Zeus'}},timeText:'09:00'});
+  expect(week.domNodes[0].textContent).toContain('Zeus');expect(week.domNodes[0].textContent).not.toContain('Detalle completo');
+  expect(c.options().timeZone).toBe('America/Lima');expect(c.options().slotMaxTime).toBe('24:00:00');expect(c.options().slotEventOverlap).toBeFalse();
  });
  it('muestra el nombre y precio de un servicio antiguo eliminado sin permitir reprogramarlo',async()=>{
   const historical={...appointment,items:[{...appointment.items[0],service_id:null,service_name:'Servicio antiguo',price:'41.50'}]};
@@ -189,6 +191,42 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   c.close();const oldStart=calendar.getApi().view.activeStart;
   c.navigate('next');expect(calendar.getApi().view.activeStart).not.toEqual(oldStart);
   c.navigate('prev');expect(calendar.getApi().view.activeStart).toEqual(oldStart);
+ });
+
+ it('separa el día por empleados y conserva filtros, apertura y selección de horas',async()=>{
+  const f=await fixture();const c=f.componentInstance;
+  c.employees.set([{id:'e',employee_name:'Empleado',active:true,profile_active:true,skill_level:'ALL_SERVICES'} as never,{id:'e2',employee_name:'Diego',active:true,profile_active:true,skill_level:'ALL_SERVICES'} as never]);
+  const calendar=f.debugElement.query(By.directive(FullCalendarComponent)).componentInstance as FullCalendarComponent;
+  c.changeView('timeGridDay');calendar.getApi().gotoDate('2030-07-29');
+  for(let n=0;n<10;n++)await Promise.resolve();
+  const first={...appointment.items[0],stages:[{...appointment.items[0].stages[0],stage:'BATH' as const}]};
+  const second={...appointment.items[0],id:'i2',service_name:'Corte',stages:[{...appointment.items[0].stages[0],id:'stage2',item_id:'i2',stage:'CUT' as const,employee_id:'e2',employee_name:'Diego',starts_at:'2030-07-29T14:00:00Z',ends_at:'2030-07-29T15:00:00Z'}]};
+  c.rows.set([{...appointment,items:[first,second]}]);f.detectChanges();
+  const region=f.nativeElement.querySelector('[aria-label="Agenda del día por empleado"]') as HTMLElement;
+  expect(region).not.toBeNull();
+  expect(Array.from(region.querySelectorAll('h3')).map(header=>header.textContent?.trim())).toEqual(['Empleado','Diego']);
+  expect(c.dayColumns().map(column=>column.events.map(event=>event.id))).toEqual([['stage'],['stage2']]);
+  (region.querySelector('button[aria-label*="09:00–10:00"]') as HTMLButtonElement).click();
+  await Promise.resolve();expect(api.get).toHaveBeenCalledWith('a');
+  c.close();
+  (region.querySelector('button[aria-label="Añadir cita para Diego a las 08:00"]') as HTMLButtonElement).click();
+  c.clientId='c';c.addItem();
+  expect(c.items()[0].start).toBe('2030-07-29T08:00:00');
+  expect(c.items()[0].stages[0].employee_id).toBe('e2');
+  c.close();c.setEmployeeFilter('e2');f.detectChanges();
+  expect(Array.from(region.querySelectorAll('h3')).map(header=>header.textContent?.trim())).toEqual(['Diego']);
+  c.navigate('next');for(let n=0;n<10;n++)await Promise.resolve();
+  expect(c.dayDate()).toBe('2030-07-30');
+ });
+ it('apila etapas breves consecutivas sin que sus tarjetas se tapen en Día',async()=>{
+  const f=await fixture();const c=f.componentInstance;
+  const calendar=f.debugElement.query(By.directive(FullCalendarComponent)).componentInstance as FullCalendarComponent;
+  c.changeView('timeGridDay');calendar.getApi().gotoDate('2030-07-29');
+  for(let n=0;n<10;n++)await Promise.resolve();
+  c.rows.set([{...appointment,items:[[5,11],[13,15],[15,17]].map(([start,end],index)=>({...appointment.items[0],id:`item-${index}`,stages:[{...appointment.items[0].stages[0],id:`stage-${index}`,starts_at:`2030-07-29T17:${String(start).padStart(2,'0')}:00Z`,ends_at:`2030-07-29T17:${String(end).padStart(2,'0')}:00Z`}]}))}]);
+  const events=c.dayColumns()[0].events;
+  expect(events.length).toBe(3);
+  for(let index=1;index<events.length;index++)expect(events[index].top).toBeGreaterThanOrEqual(events[index-1].top+events[index-1].height+2);
  });
 
  it('permite cambiar vista y filtros con los selectores compartidos',async()=>{

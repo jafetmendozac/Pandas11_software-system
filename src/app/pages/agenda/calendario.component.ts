@@ -30,6 +30,8 @@ import { TimePickerComponent } from '../../shared/components/form/time-picker/ti
 import { MultiSelectComponent, Option as MultiSelectOption } from '../../shared/components/form/multi-select/multi-select.component';
 
 interface PetGroup { key:string; pet_id:string; pet_name:string; items:DraftItem[]; }
+interface EmployeeDayEvent { id:string; appointmentId:string; title:string; subtitle:string; time:string; top:number; height:number; startMinute:number; endMinute:number; status:AppointmentStatus; needsAttention:boolean; }
+interface EmployeeDayColumn { id:string; name:string; events:EmployeeDayEvent[]; }
 
 @Component({selector:'app-calendario',standalone:true,imports:[RouterLink,FormsModule,FullCalendarModule,ModalComponent,PageBreadcrumbComponent,CustomSelectComponent,MultiSelectComponent,InputFieldComponent,TextAreaComponent,TimePickerComponent],templateUrl:'./calendario.component.html'})
 export class CalendarioComponent implements OnInit,OnDestroy {
@@ -39,6 +41,7 @@ export class CalendarioComponent implements OnInit,OnDestroy {
  readonly statusSelectOptions:CustomSelectOption[]=[{value:'',label:'Todos'},...(['CONFIRMED','COMPLETED','CANCELLED'] as const).map(status=>({value:status,label:STATUS_LABELS[status]}))];
  readonly calendarTitle=signal('');
  readonly currentView=signal('dayGridMonth');
+ readonly daySlots=Array.from({length:48},(_,index)=>index);
  readonly authorization=inject(AuthorizationService);
  private readonly appointments=inject(AppointmentsService);
  private readonly clientService=inject(ClientesService);private readonly petService=inject(MascotasService);
@@ -54,7 +57,7 @@ readonly money=decimalLabel;readonly label=limaDateTime;readonly statuses=STATUS
 readonly newItemError=signal('');readonly newItemValid=signal(false);
 readonly availabilitySummary=signal('');
 plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';notes='';internalNotes='';internalLoaded=false;cancelReason='';employeeFilter='';statusFilter:AppointmentStatus|''='';search='';
- private revision=0;private formRevision=0;private savedFormRevision=0;private detailRevision=0;private rangeFrom='';private rangeUntil='';private suggestedStart='';
+ private revision=0;private formRevision=0;private savedFormRevision=0;private detailRevision=0;private rangeFrom='';private rangeUntil='';private suggestedStart='';private suggestedEmployeeId='';
  private readonly dateFormatter=new Intl.DateTimeFormat('es-PE',{dateStyle:'full',timeZone:'UTC'});
  private readonly automaticStarts=new Set<string>();
  private readonly removedItems=new Map<string,DraftItem>();
@@ -64,7 +67,7 @@ plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';not
   (!this.current()||this.current()?.status==='CONFIRMED');}
  async ngOnInit():Promise<void>{
   this.options.set({...calendarAppearance,plugins:[themePlugin,dayGridPlugin,multiMonthPlugin,timeGridPlugin,interactionPlugin],initialView:'dayGridMonth',locale:esLocale,timeZone:'America/Lima',direction:document.documentElement.dir==='rtl'?'rtl':'ltr',allDaySlot:false,
-   headerToolbar:false,slotMinTime:'00:00:00',slotMaxTime:'24:00:00',height:'auto',
+   headerToolbar:false,slotMinTime:'00:00:00',slotMaxTime:'24:00:00',height:'auto',slotEventOverlap:false,
    selectable:this.authorization.has('appointments.manage'),editable:false,events:[],
    select:info=>this.openNew(info.startStr.includes('T')?info.startStr.slice(0,19):`${info.startStr}T07:00:00`),
    datesSet:info=>{this.calendarTitle.set(info.view.title);this.currentView.set(info.view.type);if(this.rangeFrom===info.startStr&&this.rangeUntil===info.endStr)return;this.rangeFrom=info.startStr;this.rangeUntil=info.endStr;void this.loadRange();},
@@ -84,7 +87,7 @@ plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';not
     const card=document.createElement('div');card.className=`event-fc-color flex w-full overflow-hidden rounded-lg border p-1.5 ${timed?'h-full flex-col':'items-center gap-2'} ${palette.card}`;
     card.title=info.event.title;
     const dot=document.createElement('span');dot.className=`h-2 w-2 shrink-0 rounded-full ${palette.dot}`;dot.setAttribute('aria-hidden','true');
-    const title=document.createElement('span');title.className=`fc-event-title min-w-0 truncate text-xs font-medium ${palette.text}`;title.textContent=info.event.title;
+    const title=document.createElement('span');title.className=`fc-event-title min-w-0 truncate text-xs font-medium ${palette.text}`;title.textContent=info.view?.type==='timeGridWeek'?String(info.event.extendedProps?.['petName']??info.event.title):info.event.title;
     const line=document.createElement('div');line.className='flex min-w-0 items-center gap-1.5';line.append(dot,title);
     card.append(line);
     if(info.timeText){const time=document.createElement('span');time.className=`fc-event-time shrink-0 text-xs ${palette.text}`;time.textContent=info.timeText;card.append(time);}
@@ -98,7 +101,12 @@ plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';not
   }catch(error){this.error.set(workError(error));}finally{this.optionsLoading.set(false);}
  }
  navigate(direction:'prev'|'next'|'today'):void{this.calendar?.getApi()[direction]();}
- changeView(view:string):void{if(this.viewOptions.some(option=>option.key===view))this.calendar?.getApi().changeView(view);}
+ changeView(view:string):void{
+  if(!this.viewOptions.some(option=>option.key===view))return;
+  const wasEmployeeDay=this.currentView()==='timeGridDay';
+  this.calendar?.getApi().changeView(view);
+  if(wasEmployeeDay&&view!=='timeGridDay')requestAnimationFrame(()=>this.calendar?.getApi().render());
+ }
  selectView(value:string|number|null):void{this.changeView(String(value??''));}
  employeeFilterOptions():CustomSelectOption[]{return [{value:'',label:'Todos'},...this.employees().map(e=>({value:e.id,label:e.employee_name}))];}
  setEmployeeFilter(value:string|number|null):void{this.employeeFilter=String(value??'');void this.loadRange();}
@@ -117,18 +125,53 @@ plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';not
   const events:EventInput[]=[];
   for(const a of this.rows())for(const i of a.items)for(const s of i.stages){
    if(this.employeeFilter&&s.employee_id!==this.employeeFilter)continue;
-   events.push({id:s.id,start:s.starts_at,end:s.ends_at,title:`${i.pet_name} · ${i.service_name} · ${this.stages[s.stage]} · ${s.employee_name} · ${a.client_name} (${this.statuses[a.status]})${a.needs_attention?' — Revisar disponibilidad':''}`,extendedProps:{appointmentId:a.id,status:a.status,needsAttention:a.needs_attention},classNames:a.status==='CANCELLED'||a.status==='NO_SHOW'?['opacity-50']:[]});
+   events.push({id:s.id,start:s.starts_at,end:s.ends_at,title:`${i.pet_name} · ${i.service_name} · ${this.stages[s.stage]} · ${s.employee_name} · ${a.client_name} (${this.statuses[a.status]})${a.needs_attention?' — Revisar disponibilidad':''}`,extendedProps:{appointmentId:a.id,status:a.status,needsAttention:a.needs_attention,petName:i.pet_name},classNames:a.status==='CANCELLED'||a.status==='NO_SHOW'?['opacity-50']:[]});
   }
   this.options.update(o=>({...o,events}));
  }
+ dayDate():string{return this.rangeFrom.slice(0,10);}
+ daySlotTime(index:number):string{return `${String(Math.floor(index/2)).padStart(2,'0')}:${index%2?'30':'00'}`;}
+ dayEventClasses(event:EmployeeDayEvent):string{
+  if(event.needsAttention||event.status==='IN_PROGRESS')return 'border-orange-100 bg-orange-50 text-orange-700 dark:border-orange-500/20 dark:bg-orange-500/15 dark:text-orange-400';
+  if(event.status==='COMPLETED')return 'border-success-100 bg-success-50 text-success-700 dark:border-success-500/20 dark:bg-success-500/15 dark:text-success-400';
+  if(event.status==='CANCELLED'||event.status==='NO_SHOW')return 'border-error-100 bg-error-50 text-error-700 opacity-60 dark:border-error-500/20 dark:bg-error-500/15 dark:text-error-400';
+  return 'border-brand-100 bg-brand-50 text-brand-700 dark:border-brand-500/20 dark:bg-brand-500/15 dark:text-brand-400';
+ }
+ dayColumns():EmployeeDayColumn[]{
+  const date=this.dayDate();
+  const columns=new Map<string,EmployeeDayColumn>();
+  for(const employee of this.employees())if(!this.employeeFilter||employee.id===this.employeeFilter)
+   columns.set(employee.id,{id:employee.id,name:employee.employee_name,events:[]});
+  for(const appointment of this.rows())for(const item of appointment.items)for(const stage of item.stages){
+   if(this.employeeFilter&&stage.employee_id!==this.employeeFilter)continue;
+   const start=this.label(stage.starts_at),end=this.label(stage.ends_at);
+   if(start.slice(0,10)!==date)continue;
+   const startMinute=Number(start.slice(11,13))*60+Number(start.slice(14,16));
+   const endMinute=end.slice(0,10)===date?Number(end.slice(11,13))*60+Number(end.slice(14,16)):1440;
+   if(endMinute<=startMinute)continue;
+   let column=columns.get(stage.employee_id);
+   if(!column){column={id:stage.employee_id,name:stage.employee_name,events:[]};columns.set(stage.employee_id,column);}
+   column.events.push({id:stage.id,appointmentId:appointment.id,title:`${item.pet_name} · ${item.service_name}`,subtitle:`${this.stages[stage.stage]} · ${appointment.client_name}`,time:`${start.slice(11,16)}–${end.slice(11,16)}`,top:startMinute*128/60,height:Math.max(28,(endMinute-startMinute)*128/60-4),startMinute,endMinute,status:appointment.status,needsAttention:appointment.needs_attention});
+  }
+  for(const column of columns.values()){
+   column.events.sort((a,b)=>a.startMinute-b.startMinute||a.endMinute-b.endMinute||a.id.localeCompare(b.id));
+   let visualBottom=0;
+   for(const event of column.events){
+    event.top=Math.max(event.top,visualBottom+2);
+    visualBottom=event.top+event.height;
+   }
+  }
+  return [...columns.values()];
+ }
+ openDaySlot(index:number,employeeId:string):void{this.openNew(`${this.dayDate()}T${this.daySlotTime(index)}:00`,employeeId);}
  private nextStart():string{
   let time=Temporal.Now.zonedDateTimeISO('America/Lima').toPlainDateTime().round({smallestUnit:'hour',roundingMode:'ceil'});
   if(time.dayOfWeek===7)time=time.add({days:1});
   return time.toString({smallestUnit:'second'});
  }
- openNew(start?:string):void{
+ openNew(start?:string,employeeId=''):void{
   if(!this.authorization.has('appointments.manage')||this.pending()||this.optionsLoading())return;
-  this.notice.set('');this.newPlannedEndEdited=false;this.newPlannedEndTime='';this.detailRevision++;this.automaticStarts.clear();this.removedItems.clear();this.detailFailed.set(false);this.current.set(null);this.clientId='';this.notes='';this.internalNotes='';this.internalLoaded=false;this.cancelReason='';this.items.set([]);this.suggestedStart=start||this.nextStart();this.touch();this.isOpen.set(true);
+  this.notice.set('');this.newPlannedEndEdited=false;this.newPlannedEndTime='';this.detailRevision++;this.automaticStarts.clear();this.removedItems.clear();this.detailFailed.set(false);this.current.set(null);this.clientId='';this.notes='';this.internalNotes='';this.internalLoaded=false;this.cancelReason='';this.items.set([]);this.suggestedStart=start||this.nextStart();this.suggestedEmployeeId=employeeId;this.touch();this.isOpen.set(true);
  }
  async openAppointment(id:string):Promise<void>{
   if(this.pending())return;this.notice.set('');this.adjustError.set('');const revision=++this.detailRevision;this.automaticStarts.clear();this.removedItems.clear();this.formRevision++;this.checking.set(false);this.checks.set({});this.detailFailed.set(false);this.clientId='';this.notes='';this.internalNotes='';this.detailLoading.set(true);this.formError.set('');this.isOpen.set(true);this.current.set(null);this.items.set([]);this.internalLoaded=false;
@@ -301,7 +344,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
  }
  itemTime(item:DraftItem):string{return item.start.split('T')[1]??'';}
  setItemTime(item:DraftItem,time:string):void{const date=this.itemDate(item);if(!date){this.formError.set('Selecciona un día en el calendario.');return;}this.resetNewPlannedEnd();item.start=`${date}T${time}`;this.reflowPet(item.pet_id);this.touch();this.validateNewItem();}
- private newItem(petId:string,start:string):DraftItem{return {key:crypto.randomUUID(),pet_id:petId,service_id:'',pet_name:this.pets().find(p=>p.id===petId)?.name??'',service_name:'',price:'0',max_price:'0',duration_minutes:0,specialist:false,notes:'',weight_kg_at_visit:null,start,stages:[{stage:'SERVICE',employee_id:'',minutes:null}],quoting:false,quoteRevision:0};}
+ private newItem(petId:string,start:string):DraftItem{return {key:crypto.randomUUID(),pet_id:petId,service_id:'',pet_name:this.pets().find(p=>p.id===petId)?.name??'',service_name:'',price:'0',max_price:'0',duration_minutes:0,specialist:false,notes:'',weight_kg_at_visit:null,start,stages:[{stage:'SERVICE',employee_id:this.suggestedEmployeeId,minutes:null}],quoting:false,quoteRevision:0};}
  addItem():void{
   if(!this.canEdit||!this.clientId||this.petGroups().length>0)return;
   this.items.update(rows=>[...rows,this.newItem('',this.suggestedStart||this.nextStart())]);this.touch();
