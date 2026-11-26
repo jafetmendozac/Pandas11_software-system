@@ -10,12 +10,26 @@ Requiere Docker, Supabase CLI, `psql` y las dependencias ya instaladas. Desde la
 supabase start
 supabase migration up --local
 npm run seed:local
+npm run seed:contacts
 npm run seed:commercial
 node scripts/test-commercial-seed.mjs
 npm run start:local
 ```
 
-Ambos comandos rechazan otra URL de API o PostgreSQL distinta de `127.0.0.1:55321/55322`. El seed base comprueba sus cinco migraciones antes de crear cuentas; el comercial comprueba las migraciones de pagos, ventas, inventario y caja. Ninguno ejecuta migraciones, reset, link ni push. El comando de migración anterior aplica únicamente migraciones locales pendientes y es independiente de los seeds.
+Los tres comandos de seed rechazan otra URL de API o PostgreSQL distinta de `127.0.0.1:55321/55322`. El seed base comprueba sus cinco migraciones antes de crear cuentas; el comercial comprueba las migraciones de pagos, ventas, inventario y caja. Ninguno ejecuta migraciones, reset, link ni push. El comando de migración anterior aplica únicamente migraciones locales pendientes y es independiente de los seeds.
+
+`npm run seed:local` también carga seis oportunidades ficticias para `/por-contactar`. `npm run seed:contacts` permite cargarlas o verificarlas por separado después del seed base. Requiere la migración local `20261029130000_contact_queue.sql`. Usa la cuenta `demo.fases.owner@example.test` para entrar a `/por-contactar` y buscar «Caso». Los números `000000000` y `0000000000` son ficticios: **no llames ni envíes WhatsApp**.
+
+| Caso visible | Qué permite comprobar |
+|---|---|
+| Caso Recordatorio | Cita confirmada para mañana, contacto por teléfono. |
+| Caso WhatsApp | Recordatorio para mañana con consentimiento escrito vigente y enlace de WhatsApp. |
+| Caso Sin respuesta | Recordatorio para mañana con intento telefónico `NO_ANSWER`; permanece visible como intentado. |
+| Caso Seguimiento | Última cita completada hace 35 días, sin cita futura. |
+| Caso Treinta días | Seguimiento justo al cumplir 30 días. |
+| Caso Retorno WhatsApp | Seguimiento de más de 30 días con consentimiento escrito de WhatsApp. |
+
+Al registrar «Contactado» u «Omitir», esa oportunidad desaparece; «Sin respuesta» sigue visible. El seed usa identificadores propios, conserva cambios manuales y no vuelve a abrir una oportunidad ya cerrada. Las citas de recordatorio del día siguiente usan identificadores propios de esa fecha; las citas de días anteriores se conservan.
 
 `supabase/seed.sql` mantiene el arranque automático sin cuentas demo. El seed completo es optativo mediante `scripts/seed-local.mjs`, porque crea cuentas confirmadas usando Auth Admin y citas usando las RPC reales, en lugar de insertar usuarios directamente en el esquema Auth. Las claves privilegiadas se obtienen de la CLI solo en Node y no se imprimen ni se incluyen en Angular.
 

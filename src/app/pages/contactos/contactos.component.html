@@ -6,19 +6,17 @@
       <label class="min-w-48 flex-1">Buscar cliente o mascota
         <input name="search" [(ngModel)]="search" [class]="field" autocomplete="off" />
       </label>
-      <label class="min-w-48">Tipo
-        <select name="kind" [(ngModel)]="kind" [class]="field">
-          <option value="">Todos</option>
-          <option value="APPOINTMENT_REMINDER">Recordatorios de cita</option>
-          <option value="FOLLOW_UP">Seguimiento</option>
-        </select>
-      </label>
+      <div class="min-w-48">
+        <span class="mb-1 block">Tipo</span>
+        <app-custom-select [options]="kindOptions" [value]="kind" (valueChange)="setKind($event)" ariaLabel="Filtrar por tipo de contacto" />
+      </div>
       <button [class]="button" type="submit" [disabled]="loading()">Buscar</button>
     </form>
-    @if (error()) { <p role="alert" class="text-error-600 dark:text-error-400">{{error()}}</p> }
-    @if (success()) { <p role="status" class="text-success-700 dark:text-success-400">{{success()}}</p> }
+    @if (error() && !selected) { <p role="alert" class="text-error-600 dark:text-error-400">{{error()}}</p> }
+    @if (success() && !selected) { <p role="status" class="text-success-700 dark:text-success-400">{{success()}}</p> }
     @if (loading()) { <p role="status">Cargando contactos…</p> }
     @else {
+      @if (!error()) {
       <p class="text-sm text-gray-500 dark:text-gray-400">Fecha local: {{today}} · {{total}} pendientes</p>
       <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
         @for (row of rows(); track key(row)) {
@@ -28,62 +26,103 @@
               <p>{{kindLabel(row.kind)}} · {{date(row.due_at)}} · {{row.pet_names || 'Sin mascota indicada'}}</p>
               <p class="text-sm">{{row.attempted ? 'Ya se intentó contactar' : 'Pendiente de contacto'}} · {{row.whatsapp_allowed ? 'WhatsApp autorizado' : 'WhatsApp no habilitado'}}</p>
             </div>
-            <button type="button" [class]="button" (click)="choose(row)" [disabled]="busy()">Gestionar contacto</button>
+            <button type="button" [class]="button" (click)="choose(row,$event)" [disabled]="busy()">Gestionar contacto</button>
           </div>
-        } @empty { <p class="p-4">No hay contactos pendientes con estos filtros.</p> }
+        } @empty {
+          <div class="space-y-2 p-4">
+            <p class="font-medium">No hay contactos pendientes con estos filtros.</p>
+            <p class="text-sm text-gray-600 dark:text-gray-300">Aquí aparecen las citas confirmadas para mañana y los clientes cuya última cita completada fue hace 30 días o más, siempre que no tengan una cita futura. La lista no incluye todos los clientes.</p>
+            @if (search || kind) { <p class="text-sm text-gray-600 dark:text-gray-300">Prueba otra búsqueda o selecciona «Todos» en Tipo.</p> }
+          </div>
+        }
       </div>
       <div class="flex flex-wrap items-center gap-3">
         <button type="button" [class]="button" (click)="load(page-1)" [disabled]="page===1 || loading()">Anterior</button>
         <span>Página {{page}}</span>
         <button type="button" [class]="button" (click)="load(page+1)" [disabled]="page*10>=total || loading()">Siguiente</button>
       </div>
+      }
     }
     @if (selected; as row) {
-      <section class="space-y-4 rounded-xl border border-gray-200 p-4 dark:border-gray-700" aria-label="Gestionar contacto">
-        <div class="flex items-start justify-between gap-2">
-          <div><h2 class="font-semibold">{{row.client_name}}</h2><p>{{kindLabel(row.kind)}} · {{date(row.due_at)}}</p></div>
-          <button type="button" [class]="button" (click)="selected=null" [disabled]="busy() || !!pendingRequest">Cerrar</button>
-        </div>
-        <p>Teléfono: {{row.phone || 'Sin número'}} · WhatsApp: {{row.whatsapp_allowed ? row.whatsapp : 'No habilitado'}}</p>
-        @if (whatsappUrl(row); as link) {
-          <a [href]="link" target="_blank" rel="noopener noreferrer" class="inline-block rounded-lg bg-brand-500 px-4 py-2 text-white focus-visible:outline-2 focus-visible:outline-brand-700">Abrir WhatsApp</a>
-          <p class="text-sm">Abrir WhatsApp no registra ni confirma el envío. Anota el resultado después.</p>
-        }
-        @if (auth.hasInSelectedRole('contacts.consent')) {
-          <div class="space-y-2 border-t border-gray-200 pt-3 dark:border-gray-700">
-            <h3 class="font-medium">Consentimiento de WhatsApp</h3>
-            <label class="block max-w-xs">Cómo se obtuvo
-              <select name="source" [(ngModel)]="source" [class]="field" [disabled]="busy()">
-                <option value="VERBAL">Declaración verbal</option><option value="WRITTEN">Declaración escrita</option>
-              </select>
-            </label>
-            <div class="flex flex-wrap gap-2">
-              <button type="button" [class]="button" (click)="saveConsent(true)" [disabled]="busy() || !!pendingRequest || !row.whatsapp">Registrar consentimiento</button>
-              <button type="button" [class]="button" (click)="saveConsent(false)" [disabled]="busy() || !!pendingRequest">Revocar consentimiento</button>
+      <div class="fixed inset-0 z-99999" (keydown.escape)="onPanelEscape($event)">
+        <button type="button" class="absolute inset-0 w-full cursor-default bg-gray-950/50" aria-label="Cerrar gestión de contacto" (click)="closePanel()" [disabled]="busy() || !!pendingRequest"></button>
+        <aside role="dialog" aria-modal="true" aria-labelledby="contact-panel-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+          class="absolute inset-y-0 end-0 flex w-full max-w-lg flex-col overflow-y-auto border-s border-gray-200 bg-white text-gray-800 shadow-theme-xl dark:border-gray-700 dark:bg-gray-900 dark:text-gray-100">
+          <header class="sticky top-0 z-10 flex items-start justify-between gap-3 border-b border-gray-200 bg-white px-5 py-4 dark:border-gray-700 dark:bg-gray-900">
+            <div class="min-w-0">
+              <p class="text-sm font-medium text-brand-600 dark:text-brand-400">{{kindLabel(row.kind)}}</p>
+              <h2 id="contact-panel-title" class="text-xl font-semibold">{{row.client_name}}</h2>
+              <p class="text-sm text-gray-600 dark:text-gray-300">{{row.pet_names || 'Sin mascota indicada'}} · {{contactDate(row.due_at)}}</p>
             </div>
+            <button type="button" [class]="button" (click)="closePanel()" [disabled]="busy() || !!pendingRequest" aria-label="Cerrar panel de contacto">Cerrar</button>
+          </header>
+          <div class="space-y-6 px-5 py-5">
+            @if (error()) { <p role="alert" class="rounded-lg bg-error-50 p-3 text-error-700 dark:bg-error-500/10 dark:text-error-400">{{error()}}</p> }
+            @if (success()) { <p role="status" class="rounded-lg bg-success-50 p-3 text-success-700 dark:bg-success-500/10 dark:text-success-400">{{success()}}</p> }
+            <section class="space-y-3" aria-label="Contactar al cliente">
+              <h3 class="font-semibold">Contactar</h3>
+              <div class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                <p class="text-sm text-gray-500 dark:text-gray-400">Teléfono</p>
+                <p class="font-medium">{{row.phone || 'Sin número registrado'}}</p>
+              </div>
+              @if (whatsappUrl(row); as link) {
+                <a [href]="link" target="_blank" rel="noopener noreferrer"
+                  class="inline-flex rounded-lg bg-brand-500 px-4 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700">Abrir WhatsApp</a>
+              }
+              <p class="text-sm text-gray-600 dark:text-gray-300">Abrir WhatsApp no registra el resultado. Indícalo abajo después del contacto.</p>
+            </section>
+            @if (auth.hasInSelectedRole('contacts.record')) {
+              <form (ngSubmit)="saveAttempt()" class="space-y-4 border-t border-gray-200 pt-5 dark:border-gray-700">
+                <h3 class="font-semibold">Registrar resultado</h3>
+                <div class="space-y-1">
+                  <span class="block text-sm font-medium">Canal usado</span>
+                  <app-custom-select [options]="channelOptions(row)" [value]="channel" (valueChange)="setChannel($event)"
+                    [disabled]="busy() || !!pendingRequest" ariaLabel="Canal usado para contactar" />
+                </div>
+                <div class="space-y-2" role="group" aria-label="¿Qué ocurrió?">
+                  <p class="text-sm font-medium">¿Qué ocurrió?</p>
+                  <button type="button" class="block w-full rounded-lg border border-gray-200 p-3 text-start focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700"
+                    [class.border-brand-500]="result==='CONTACTED'" [class.bg-brand-50]="result==='CONTACTED'" [class.dark:bg-brand-500/10]="result==='CONTACTED'"
+                    [attr.aria-pressed]="result==='CONTACTED'" [disabled]="busy() || !!pendingRequest" (click)="toggleResult('CONTACTED')">Contactado</button>
+                  <button type="button" class="block w-full rounded-lg border border-gray-200 p-3 text-start focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700"
+                    [class.border-brand-500]="result==='NO_ANSWER'" [class.bg-brand-50]="result==='NO_ANSWER'" [class.dark:bg-brand-500/10]="result==='NO_ANSWER'"
+                    [attr.aria-pressed]="result==='NO_ANSWER'" [disabled]="busy() || !!pendingRequest" (click)="toggleResult('NO_ANSWER')">Sin respuesta</button>
+                  <button type="button" class="block w-full rounded-lg border border-gray-200 p-3 text-start focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700"
+                    [class.border-brand-500]="result==='SKIPPED'" [class.bg-brand-50]="result==='SKIPPED'" [class.dark:bg-brand-500/10]="result==='SKIPPED'"
+                    [attr.aria-pressed]="result==='SKIPPED'" [disabled]="busy() || !!pendingRequest" (click)="toggleResult('SKIPPED')">Omitir este contacto</button>
+                </div>
+                <label class="block text-sm font-medium">Nota opcional
+                  <textarea name="note" [(ngModel)]="note" [class]="field" maxlength="500" rows="2" [disabled]="busy() || !!pendingRequest"></textarea>
+                </label>
+                @if (pendingRequest) { <p role="status" class="text-sm">Resultado anterior sin confirmar. Reintenta este registro o recarga la lista para comprobarlo.</p> }
+                <button type="submit" class="w-full rounded-lg bg-brand-500 px-4 py-3 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50"
+                  [disabled]="busy() || !result">{{pendingRequest ? 'Reintentar registro' : 'Guardar resultado'}}</button>
+              </form>
+            }
+            <section class="border-t border-gray-200 pt-5 dark:border-gray-700" aria-label="Consentimiento de WhatsApp">
+              <div class="flex items-center justify-between gap-3">
+                <div><h3 class="font-semibold">WhatsApp</h3><p class="text-sm text-gray-600 dark:text-gray-300">{{row.whatsapp_allowed ? 'Consentimiento vigente' : 'No habilitado'}}</p></div>
+                @if (auth.hasInSelectedRole('contacts.consent')) {
+                  <button type="button" [class]="button" (click)="consentOpen=!consentOpen" [attr.aria-expanded]="consentOpen" aria-controls="contact-consent-options">{{consentOpen ? 'Ocultar' : 'Gestionar'}}</button>
+                }
+              </div>
+              @if (consentOpen && auth.hasInSelectedRole('contacts.consent')) {
+                <div id="contact-consent-options" class="mt-4 space-y-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
+                  <div class="space-y-1">
+                    <span class="block text-sm font-medium">Cómo se obtuvo el consentimiento</span>
+                    <app-custom-select [options]="sourceOptions" [value]="source" (valueChange)="setSource($event)"
+                      [disabled]="busy() || !!pendingRequest" ariaLabel="Cómo se obtuvo el consentimiento" />
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" [class]="button" (click)="saveConsent(true)" [disabled]="busy() || !!pendingRequest || !row.whatsapp">Registrar consentimiento</button>
+                    <button type="button" [class]="button" (click)="saveConsent(false)" [disabled]="busy() || !!pendingRequest || !row.whatsapp_allowed">Revocar consentimiento</button>
+                  </div>
+                </div>
+              }
+            </section>
           </div>
-        }
-        @if (auth.hasInSelectedRole('contacts.record')) {
-          <form (ngSubmit)="saveAttempt()" class="space-y-3 border-t border-gray-200 pt-3 dark:border-gray-700">
-            <h3 class="font-medium">Registrar intento manual</h3>
-            <label class="block max-w-xs">Canal
-              <select name="channel" [(ngModel)]="channel" [class]="field" [disabled]="busy() || !!pendingRequest">
-                <option value="PHONE">Llamada telefónica</option><option value="WHATSAPP" [disabled]="!row.whatsapp_allowed">WhatsApp</option>
-              </select>
-            </label>
-            <label class="block max-w-xs">Resultado
-              <select name="result" [(ngModel)]="result" [class]="field" [disabled]="busy() || !!pendingRequest">
-                <option value="CONTACTED">Contactado</option><option value="NO_ANSWER">Sin respuesta</option><option value="SKIPPED">Omitir este contacto</option>
-              </select>
-            </label>
-            <label class="block">Nota opcional
-              <textarea name="note" [(ngModel)]="note" [class]="field" maxlength="500" rows="2" [disabled]="busy() || !!pendingRequest"></textarea>
-            </label>
-            @if (pendingRequest) { <p role="status">Resultado anterior sin confirmar. Reintenta este registro o recarga la lista para comprobarlo.</p> }
-            <button type="submit" [class]="button" [disabled]="busy()">{{pendingRequest ? 'Reintentar registro' : 'Registrar intento'}}</button>
-          </form>
-        }
-      </section>
+        </aside>
+      </div>
     }
   </div>
 </app-component-card>

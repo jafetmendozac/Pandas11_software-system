@@ -10,3 +10,5 @@ Fecha: 2026-11-24 (America/Lima).
 | PEC-01–PEC-04 | `npm run build`. | Aprobada; advertencias previas ajenas a este cambio. |
 
 La primera ejecución de la prueba SQL usó un martes a las 17:00, fuera del horario local configurado para ese día (cierre 16:15). Se trasladó la fecha de la prueba al miércoles, con cobertura comercial y laboral; la ejecución posterior pasó. La prueba usa `BEGIN`/`ROLLBACK` y datos sintéticos. No se comprobó ni cambió Supabase remoto.
+
+Corrección del 2026-11-25: la validación del formulario espera a que termine la cotización de Corte de uñas y se vuelve a ejecutar al recibirla. La prueba reproduce la selección del adicional tras elegir un trabajador y comprueba que S/ 5.00 elimina el aviso de precio. Suite de agenda **41/41** y compilación correctas; sin cambios SQL.

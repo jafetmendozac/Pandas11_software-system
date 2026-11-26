@@ -104,6 +104,16 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(api.createWithPlannedEnd).not.toHaveBeenCalled();
   expect(c.formError()).toContain('Selecciona un trabajador');
  });
+ it('comprueba solo al trabajador asignado y omite los horarios de otros empleados',async()=>{
+  const f=await fixture();const c=f.componentInstance;c.openNew();c.clientId='c';c.items.set([draft()]);
+  c.employees.set([{id:'e',employee_name:'Diego',skill_level:'ALL_SERVICES'} as never,{id:'e2',employee_name:'María',skill_level:'ALL_SERVICES'} as never]);
+  api.availability.and.callFake(async (interval:{employee_id:string})=>({can_start_service:interval.employee_id==='e',interval_covered:interval.employee_id==='e',reasons:interval.employee_id==='e'?[]:['NO_COVERAGE']}));
+  await c.checkAvailability();
+  expect(api.availability).toHaveBeenCalledTimes(1);
+  expect(api.availability.calls.mostRecent().args[0].employee_id).toBe('e');
+  expect(c.availabilitySummary()).toContain('trabajador seleccionado');
+  expect(c.availabilitySummary()).not.toContain('María');
+ });
  it('toma la fecha del inicio cuando la cotización terminaría al día siguiente',async()=>{
   const f=await fixture();const c=f.componentInstance;c.openNew();c.clientId='c';
   c.services.set([{id:'service',name:'Baño',kind:'MAIN'} as never]);
@@ -116,16 +126,24 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   c.validateNewItem();f.detectChanges();
   expect(c.newItemValid()).toBeTrue();expect(c.newItemError()).toBe('');
  });
- it('ajusta el fin previsto sin cambiar el precio y conserva la ficha si falla',async()=>{
+ it('guarda inicio y fin juntos sin cambiar el precio y conserva la ficha si falla',async()=>{
   const f=await fixture();const c=f.componentInstance;await c.openAppointment('a');
-  c.plannedEndTime='10:30';const adjusted={...appointment,ends_at:'2030-07-29T15:30:00Z',version:2,items:[{...appointment.items[0],planned_duration_minutes:150}]};
-  api.adjustPlannedEnd.and.resolveTo(adjusted);await c.adjustPlannedEnd();
-  expect(api.adjustPlannedEnd).toHaveBeenCalledWith(appointment,'2030-07-29T10:30');
+  f.detectChanges();expect(f.nativeElement.textContent).toContain('Horario de la cita');
+  expect(f.nativeElement.querySelector('#schedule-start-time')).not.toBeNull();
+  expect(f.nativeElement.querySelector('#planned-end-time')).not.toBeNull();
+  expect(f.nativeElement.textContent).not.toContain('Ajustar fin previsto');
+  c.scheduleStartTime='08:10';c.plannedEndTime='10:30';const adjusted={...appointment,starts_at:'2030-07-29T13:10:00Z',ends_at:'2030-07-29T15:30:00Z',version:2,items:[{...appointment.items[0],planned_duration_minutes:140}]};
+  await c.save();expect(api.save).not.toHaveBeenCalled();expect(c.formError()).toContain('Guardar horario');
+  api.save.and.resolveTo(adjusted);await c.saveSchedule();
+  const payload=api.save.calls.mostRecent().args[0];
+  expect(api.save.calls.mostRecent().args[1]).toBe(appointment);
+  expect(payload.items[0].stages[0].starts_local).toBe('2030-07-29T08:10');
+  expect(payload.items[0].stages[0].ends_local).toBe('2030-07-29T10:30:00');
   expect(c.current()?.ends_at).toBe(adjusted.ends_at);expect(c.current()?.total_price).toBe(appointment.total_price);
   expect(c.isOpen()).toBeTrue();
-  api.adjustPlannedEnd.and.rejectWith(new Error('Horario ocupado'));c.plannedEndTime='11:00';await c.adjustPlannedEnd();
+  api.save.and.rejectWith(new Error('Horario ocupado'));c.plannedEndTime='11:00';await c.saveSchedule();
   expect(c.current()?.ends_at).toBe(adjusted.ends_at);expect(c.adjustError()).toBe('Horario ocupado');
-  c.touch();await c.adjustPlannedEnd();expect(api.adjustPlannedEnd).toHaveBeenCalledTimes(2);expect(c.adjustError()).toContain('Guarda primero');
+  c.touch();await c.saveSchedule();expect(api.save).toHaveBeenCalledTimes(2);expect(c.adjustError()).toContain('Guarda primero');
  });
  it('descarta una comprobación antigua si cambian los tiempos',async()=>{
   const f=await fixture();const c=f.componentInstance;c.items.set([draft()]);let resolve!:(r:ReservationAvailability)=>void;api.availability.and.callFake(()=>new Promise(r=>resolve=r));
@@ -181,7 +199,7 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(c.calendarTitle()).toBe(calendar.getApi().view.title);
   expect((f.nativeElement.querySelector('button[aria-label="Vista del calendario"]') as HTMLButtonElement).textContent?.trim()).toBe('Semana');
   const requests=api.range.calls.count();
-  await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));f.detectChanges();
+  await new Promise<void>(resolve=>setTimeout(resolve,0));f.detectChanges();
   expect(f.nativeElement.querySelector('full-calendar').textContent).toContain('<img src=x onerror=alert(1)>');
   expect(f.nativeElement.querySelector('full-calendar img')).toBeNull();
   expect(f.nativeElement.querySelector('full-calendar .event-fc-color')).not.toBeNull();
@@ -223,10 +241,22 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   const calendar=f.debugElement.query(By.directive(FullCalendarComponent)).componentInstance as FullCalendarComponent;
   c.changeView('timeGridDay');calendar.getApi().gotoDate('2030-07-29');
   for(let n=0;n<10;n++)await Promise.resolve();
-  c.rows.set([{...appointment,items:[[5,11],[13,15],[15,17]].map(([start,end],index)=>({...appointment.items[0],id:`item-${index}`,stages:[{...appointment.items[0].stages[0],id:`stage-${index}`,starts_at:`2030-07-29T17:${String(start).padStart(2,'0')}:00Z`,ends_at:`2030-07-29T17:${String(end).padStart(2,'0')}:00Z`}]}))}]);
+  c.rows.set([[5,11],[13,15],[15,17]].map(([start,end],index)=>({...appointment,id:`appointment-${index}`,items:[{...appointment.items[0],id:`item-${index}`,stages:[{...appointment.items[0].stages[0],id:`stage-${index}`,starts_at:`2030-07-29T17:${String(start).padStart(2,'0')}:00Z`,ends_at:`2030-07-29T17:${String(end).padStart(2,'0')}:00Z`}]}]})));
   const events=c.dayColumns()[0].events;
   expect(events.length).toBe(3);
   for(let index=1;index<events.length;index++)expect(events[index].top).toBeGreaterThanOrEqual(events[index-1].top+events[index-1].height+2);
+ });
+ it('muestra una sola tarjeta para servicios consecutivos de la misma cita y trabajador',async()=>{
+  const f=await fixture();const c=f.componentInstance;
+  const calendar=f.debugElement.query(By.directive(FullCalendarComponent)).componentInstance as FullCalendarComponent;
+  c.changeView('timeGridDay');calendar.getApi().gotoDate('2030-07-29');
+  for(let n=0;n<10;n++)await Promise.resolve();
+  const items=[[0,11],[11,14],[14,17],[17,20]].map(([start,end],index)=>({...appointment.items[0],id:`item-${index}`,service_name:`Servicio ${index+1}`,stages:[{...appointment.items[0].stages[0],id:`stage-${index}`,starts_at:`2030-07-29T14:${String(start).padStart(2,'0')}:00Z`,ends_at:`2030-07-29T14:${String(end).padStart(2,'0')}:00Z`}]}));
+  c.rows.set([{...appointment,items}]);
+  const events=c.dayColumns()[0].events;
+  expect(events.length).toBe(1);
+  expect(events[0].time).toBe('09:00–09:20');
+  expect(events[0].subtitle).toContain('4 servicios');
  });
 
  it('permite cambiar vista y filtros con los selectores compartidos',async()=>{
@@ -258,7 +288,7 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
    const calendar=f.debugElement.query(By.directive(FullCalendarComponent)).componentInstance as FullCalendarComponent;
    c.statusFilter=status;calendar.getApi().gotoDate('2020-07-28');
    for(let n=0;n<10;n++)await Promise.resolve();f.detectChanges();
-   await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));f.detectChanges();
+   await new Promise<void>(resolve=>setTimeout(resolve,0));f.detectChanges();
    expect(api.range.calls.allArgs().some(args=>args[3]===status)).toBeTrue();
    expect(f.nativeElement.querySelector('full-calendar').textContent).toContain(c.statuses[status]);
    const event=f.nativeElement.querySelector('full-calendar .event-fc-color') as HTMLElement;
@@ -368,6 +398,19 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(item.price).toBe('40.00');expect(item.min_price).toBe('40.00');expect(item.max_price).toBe('45.00');
   c.setItemPrice(item,'43.00');expect(item.price).toBe('43.00');
  });
+ it('limpia el aviso de precio al terminar la cotización de Corte de uñas',async()=>{
+  const f=await fixture();const c=f.componentInstance;c.openNew();c.clientId='c';
+  c.pets.set([{id:'pet',client_id:'c',name:'Perro',pet_size:'TOY'} as never]);
+  c.services.set([{id:'service',name:'Baño',kind:'MAIN',requires_specialist:false} as never,{id:c.nailCutServiceId,name:'Corte de uñas',kind:'ADD_ON',requires_specialist:false} as never]);
+  c.addonPairs.set([{main_id:'service',addon_id:c.nailCutServiceId}]);
+  c.items.set([draft()]);
+  spyOn(TestBed.inject(TarifasService),'quote').and.resolveTo({price:'5.00',max_price:'5.00',duration_minutes:10} as never);
+  c.setGroupServices(c.petGroups()[0],['service',c.nailCutServiceId]);
+  for(let n=0;n<8;n++)await Promise.resolve();
+  expect(c.items()[1].price).toBe('5.00');
+  expect(c.newItemError()).toBe('');
+  expect(c.newItemValid()).toBeTrue();
+ });
  it('muestra solo nombre y precio final en cada servicio incluido',async()=>{
   const f=await fixture();const c=f.componentInstance;c.openNew();c.clientId='c';
   c.items.set([{...draft(),price:'40.00',min_price:'40.00',max_price:'45.00'}]);f.detectChanges();
@@ -445,7 +488,7 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   const f=await fixture();const c=f.componentInstance;c.openNew();c.clientId='c';
   const saved={...draft(),id:'item-1',price:'73.25'};
   const existing={...appointment,items:[{...appointment.items[0],id:'item-1',price:'73.25'}]};
-  c.current.set(existing);c.items.set([saved]);c.services.set([]);
+  c.current.set(existing);c.items.set([saved]);c.services.set([]);c.scheduleStartTime=c.itemTimeFromInstant(existing.starts_at);c.plannedEndTime=c.itemTimeFromInstant(existing.ends_at);
   const quote=spyOn(TestBed.inject(TarifasService),'quote');
   c.setGroupServices(c.petGroups()[0],[]);
   expect(c.items()[0].service_id).toBe('');

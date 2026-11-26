@@ -31,3 +31,25 @@ Se usaron cuentas y fechas sintéticas en SQL con `ROLLBACK`. No se consultó Su
 ## Corrección de aislamiento — 2026-11-13
 
 Con fixtures DEMO persistentes, las aserciones que llamaban `contact_queue()` sin búsqueda recibían además oportunidades ajenas al caso sintético y leían la primera fila equivocada. La prueba ahora filtra por «Contacto sintético» en las comprobaciones del recordatorio, consentimiento y cierre. No cambia la función ni las reglas RN-37–RN-39. `contact_queue.test.sql`: 26/26; suite SQL completa: 370/370.
+
+## Diagnóstico de uso — 2026-11-25
+
+La pantalla distingue una lista vacía de un error: explica los dos criterios de inclusión y sugiere retirar los filtros. Si Supabase responde `PGRST202` o `42883`, muestra que la función de contactos no está disponible en la base conectada. No se amplió la cola a todos los clientes ni se modificaron RN-37–RN-39.
+
+`npx ngc -p tsconfig.app.json --noEmit` pasó. La prueba Angular focalizada pasó fuera del sandbox (4/4); dentro, esbuild abortó antes de ejecutar casos. La prueba SQL focalizada `supabase test db --local supabase/tests/database/contact_queue.test.sql` pasó (26/26) y el catálogo local confirmó función y migración. Una consulta anónima de solo lectura al Supabase remoto configurado en `environment.development.ts` devolvió HTTP 404 / `PGRST202` para `contact_queue`: la función no está disponible allí. No se aplicó ninguna migración remota ni se consultaron datos de clientes.
+
+`npm run build` pasó. Antes de habilitar la página en ese entorno remoto, corresponde revisar su historial de migraciones y aplicar la migración `20261029130000_contact_queue.sql` junto con cualquier dependencia faltante mediante el proceso de despliegue aprobado; después, verificar permisos y RPC con cuentas de prueba.
+
+## Seed para validación manual — 2026-11-26
+
+Se añadió `scripts/seed-contactos-local.mjs`, invocado por `npm run seed:local` y por el comando independiente `npm run seed:contacts`. En Supabase local genera seis clientes y mascotas ficticios: tres recordatorios para mañana (teléfono, WhatsApp consentido e intento sin respuesta) y tres seguimientos (30, 35 y 42 días). El script exige URL local, migración de contactos y cuenta OWNER del seed base; verifica por RPC que aparezcan las oportunidades, salvo que ya se hayan cerrado mediante un intento registrado. No modifica registros ajenos ni reabre contactos cerrados.
+
+Validación inicial: `node --check` correcto; `npm run seed:local` y la repetición del comando independiente funcionaron. `node scripts/test-local-seed.mjs`: 41/41. La prueba SQL de contactos detectó inicialmente que su búsqueda genérica «Seguimiento» coincidía con el nuevo caso persistente; se acotó a «Seguimiento sintético» y pasó 26/26 con los fixtures presentes.
+
+Ampliación de variantes: `npm run seed:contacts` mostró 6/6 pendientes; la repetición dejó seis clientes y seis citas propias, dos consentimientos escritos y un intento `NO_ANSWER`. `private.validate_appointment` aceptó las seis citas; la prueba SQL focalizada pasó 26/26 con los seis casos cargados. No se usaron datos reales ni se escribieron datos remotos.
+
+## Panel de gestión — 2026-11-26
+
+La ficha de contacto se presenta en panel lateral con diálogo y trampa de foco; muestra contexto, teléfono y acción WhatsApp, y registra el resultado con selección explícita. La gestión de consentimiento queda plegada y condicionada al permiso existente. Escape y el botón de cierre devuelven el foco a la fila; un resultado incierto conserva el panel y la identidad de reintento. `npx ngc -p tsconfig.app.json --noEmit` pasó; prueba Angular focalizada 5/5. La revisión visual manual en móvil y modo oscuro sigue pendiente.
+
+Corrección posterior: el filtro de tipo, el canal y el origen del consentimiento usan `app-custom-select`. Las opciones de resultado son botones que alternan su selección con otro clic; sin resultado el botón de guardar sigue deshabilitado. Escape cierra primero un selector abierto. `npx ngc -p tsconfig.app.json --noEmit` pasó y la prueba Angular focalizada pasó 7/7; se cubrieron interacción de los selectores, selección/deselección y cierre con Escape.

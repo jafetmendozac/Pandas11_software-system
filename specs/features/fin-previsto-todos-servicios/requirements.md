@@ -9,5 +9,6 @@ Estado: aprobado por el usuario el 2026-11-23 (America/Lima) para el formulario 
 | FTS-03 | La consulta de disponibilidad y el guardado usan los mismos intervalos planificados; respetan el horario comercial al inicio, turnos, bloqueos, habilidades, conflictos, permisos y mismo día. Si el servidor rechaza la cita, no persiste una reserva parcial. | RN-01, RN-03, RN-07, RN-13, RN-15 |
 | FTS-04 | En «Crear cita», la fecha seleccionada en el calendario aparece en el mismo bloque que la hora de inicio y la hora prevista de término; las dos horas se muestran lado a lado cuando hay servicios cotizados. | RN-01, RN-15 |
 | FTS-05 | Si se añade o cotiza otro servicio después de seleccionar el trabajador de toda la atención, la asignación se conserva en sus etapas. Si alguna etapa queda sin trabajador, el selector no muestra una selección completa, la disponibilidad no aparece aprobada y el guardado pide completar la asignación. | RN-03, RN-13, RN-15 |
+| FTS-06 | «Comprobar disponibilidad» consulta únicamente al trabajador asignado a cada etapa y muestra incidencias solo de esos trabajadores. | RN-03, RN-13, RN-15 |
 
 Ejemplo: Rocky, Baño estético 90 min y Baño medicado 15 min, inicio 21:10 y fin elegido 21:55: 30 min planificados de baño y 15 min de medicado. El servidor conserva 90 y 15 como duraciones cotizadas y valida la ocupación 21:10–21:55.

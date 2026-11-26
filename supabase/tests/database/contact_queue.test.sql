@@ -39,9 +39,9 @@ select set_config('request.jwt.claim.sub',current_setting('test.contact.staff'),
 set local role authenticated;
 select is((public.contact_queue(null,'Contacto sintético')->>'total')::int,1,'STAFF ve una cita de mañana');
 select is((public.contact_queue(null,'Contacto sintético')->'rows'->0->>'whatsapp_allowed')::boolean,false,'Opt-in legado no prueba consentimiento');
-select is((public.contact_queue('FOLLOW_UP','Seguimiento',1,10,'2097-10-30'::date)->>'total')::int,0,'A 29 días no hay seguimiento');
-select is((public.contact_queue('FOLLOW_UP','Seguimiento',1,10,'2097-10-31'::date)->>'total')::int,1,'A 30 días hay seguimiento');
-select is((public.contact_queue('FOLLOW_UP','Seguimiento',1,10,'2097-10-31'::date)->'rows'->0->>'appointment_id'),current_setting('test.contact.follow_appointment'),'Seguimiento usa última cita completada');
+select is((public.contact_queue('FOLLOW_UP','Seguimiento sintético',1,10,'2097-10-30'::date)->>'total')::int,0,'A 29 días no hay seguimiento');
+select is((public.contact_queue('FOLLOW_UP','Seguimiento sintético',1,10,'2097-10-31'::date)->>'total')::int,1,'A 30 días hay seguimiento');
+select is((public.contact_queue('FOLLOW_UP','Seguimiento sintético',1,10,'2097-10-31'::date)->'rows'->0->>'appointment_id'),current_setting('test.contact.follow_appointment'),'Seguimiento usa última cita completada');
 select throws_ok($$select public.record_contact_consent(current_setting('test.contact.customer')::uuid,true,'VERBAL')$$,
  '42501',null,'STAFF no registra consentimiento');
 select throws_ok($$select public.record_contact_attempt(current_setting('test.contact.customer')::uuid,'APPOINTMENT_REMINDER',current_setting('test.contact.appointment')::uuid,'WHATSAPP','CONTACTED',null,gen_random_uuid())$$,
@@ -53,12 +53,12 @@ values(current_setting('test.contact.follow_client')::uuid,'2097-11-02 15:00:00+
  'CONFIRMED',10,current_setting('test.contact.owner')::uuid);
 select set_config('request.jwt.claim.sub',current_setting('test.contact.staff'),true);
 set local role authenticated;
-select is((public.contact_queue('FOLLOW_UP','Seguimiento',1,10,'2097-10-31'::date)->>'total')::int,0,'Cita futura confirmada excluye seguimiento');
+select is((public.contact_queue('FOLLOW_UP','Seguimiento sintético',1,10,'2097-10-31'::date)->>'total')::int,0,'Cita futura confirmada excluye seguimiento');
 reset role;
 update public.appointments set status='NO_SHOW' where client_id=current_setting('test.contact.follow_client')::uuid and status='CONFIRMED';
 select set_config('request.jwt.claim.sub',current_setting('test.contact.staff'),true);
 set local role authenticated;
-select is((public.contact_queue('FOLLOW_UP','Seguimiento',1,10,'2097-10-31'::date)->>'total')::int,1,'Cita futura no asistida libera seguimiento');
+select is((public.contact_queue('FOLLOW_UP','Seguimiento sintético',1,10,'2097-10-31'::date)->>'total')::int,1,'Cita futura no asistida libera seguimiento');
 reset role;
 
 select set_config('request.jwt.claim.sub',current_setting('test.contact.owner'),true);

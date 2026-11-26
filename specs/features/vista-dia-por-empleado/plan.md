@@ -6,3 +6,5 @@
 4. Ejecutar pruebas focalizadas de agenda, compilación y revisión de cambios. No agregar dependencias ni modificar Supabase. (VDE-01–04)
 
 Corrección aprobada por la captura del usuario el 2026-11-24 (VDE-05): después de ordenar las etapas por hora real, desplazar hacia abajo la siguiente tarjeta cuando su altura mínima visual cubriría la anterior. Mantener el horario real en el texto y la ficha. Verificar con etapas consecutivas de pocos minutos.
+
+Corrección posterior de VDE-02: agrupar etapas contiguas de la misma cita y empleado antes de posicionar las tarjetas; mostrar la mascota, el intervalo completo y la cantidad de servicios. Conservar tarjetas separadas para relevos de trabajador o citas distintas.

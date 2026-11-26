@@ -27,6 +27,9 @@ RN-01 fija `America/Lima`; RN-13 permite a STAFF consultar la agenda y a OWNER/A
 | RC-05 | Intento conserva tipo, cita o última cita, cliente, canal, resultado, nota, actor y fecha; reintentos no duplican el mismo registro y un contacto cerrado no reaparece. | RN-39 |
 | RC-06 | UI distingue pendiente, intentado y cerrado; tiene carga, vacío, error/reintento, foco y adaptación móvil/oscuro. No presenta mensajes como enviados ni usa nombres ficticios del dropdown. | experiencia 5.3 |
 | RC-07 | Pruebas SQL con datos sintéticos cubren frontera Lima, concurrencia, permisos, consentimiento y ciclos; pruebas Angular, build y regresiones pertinentes pasan. | SDD |
+| RC-08 | El seed local opcional ofrece recordatorios y seguimientos con teléfono, WhatsApp consentido, intento sin respuesta y límite de 30 días, sin datos reales, sin duplicados al repetirlo y sin modificar una base remota. | RN-01, RN-37–RN-39 |
+| RC-09 | «Gestionar contacto» abre un panel lateral accesible: muestra contexto y canal, exige elegir resultado antes de guardar y deja la gestión de consentimiento plegada para roles autorizados. Al cerrarlo devuelve el foco a la lista. | RN-38, RN-39; experiencia 5.3 |
+| RC-10 | Los filtros de tipo, canal y origen usan el selector personalizado del proyecto; los tres resultados son opciones que se pueden seleccionar y deseleccionar con otro clic. Sin selección no se guarda. | RN-38, RN-39; experiencia 5.3 |
 
 ## Límites
 

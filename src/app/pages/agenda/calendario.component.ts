@@ -56,7 +56,7 @@ export class CalendarioComponent implements OnInit,OnDestroy {
 readonly money=decimalLabel;readonly label=limaDateTime;readonly statuses=STATUS_LABELS;readonly stages=STAGE_LABELS;
 readonly newItemError=signal('');readonly newItemValid=signal(false);
 readonly availabilitySummary=signal('');
-plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';notes='';internalNotes='';internalLoaded=false;cancelReason='';employeeFilter='';statusFilter:AppointmentStatus|''='';search='';
+plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';notes='';internalNotes='';internalLoaded=false;cancelReason='';employeeFilter='';statusFilter:AppointmentStatus|''='';search='';
  private revision=0;private formRevision=0;private savedFormRevision=0;private detailRevision=0;private rangeFrom='';private rangeUntil='';private suggestedStart='';private suggestedEmployeeId='';
  private readonly dateFormatter=new Intl.DateTimeFormat('es-PE',{dateStyle:'full',timeZone:'UTC'});
  private readonly automaticStarts=new Set<string>();
@@ -151,10 +151,21 @@ plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';not
    if(endMinute<=startMinute)continue;
    let column=columns.get(stage.employee_id);
    if(!column){column={id:stage.employee_id,name:stage.employee_name,events:[]};columns.set(stage.employee_id,column);}
-   column.events.push({id:stage.id,appointmentId:appointment.id,title:`${item.pet_name} · ${item.service_name}`,subtitle:`${this.stages[stage.stage]} · ${appointment.client_name}`,time:`${start.slice(11,16)}–${end.slice(11,16)}`,top:startMinute*128/60,height:Math.max(28,(endMinute-startMinute)*128/60-4),startMinute,endMinute,status:appointment.status,needsAttention:appointment.needs_attention});
+   const petNames=[...new Set(appointment.items.map(row=>row.pet_name))].join(', ');
+   column.events.push({id:stage.id,appointmentId:appointment.id,title:petNames,subtitle:`${appointment.client_name} · ${appointment.items.length} ${appointment.items.length===1?'servicio':'servicios'}`,time:`${start.slice(11,16)}–${end.slice(11,16)}`,top:startMinute*128/60,height:Math.max(28,(endMinute-startMinute)*128/60-4),startMinute,endMinute,status:appointment.status,needsAttention:appointment.needs_attention});
   }
   for(const column of columns.values()){
    column.events.sort((a,b)=>a.startMinute-b.startMinute||a.endMinute-b.endMinute||a.id.localeCompare(b.id));
+   const grouped:EmployeeDayEvent[]=[];
+   for(const event of column.events){
+    const previous=grouped.at(-1);
+    if(previous&&previous.appointmentId===event.appointmentId&&previous.endMinute===event.startMinute){
+     previous.endMinute=event.endMinute;
+     previous.time=`${previous.time.slice(0,5)}–${event.time.slice(-5)}`;
+     previous.height=Math.max(28,(previous.endMinute-previous.startMinute)*128/60-4);
+    }else grouped.push(event);
+   }
+   column.events=grouped;
    let visualBottom=0;
    for(const event of column.events){
     event.top=Math.max(event.top,visualBottom+2);
@@ -177,7 +188,7 @@ plannedEndTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';not
   if(this.pending())return;this.notice.set('');this.adjustError.set('');const revision=++this.detailRevision;this.automaticStarts.clear();this.removedItems.clear();this.formRevision++;this.checking.set(false);this.checks.set({});this.detailFailed.set(false);this.clientId='';this.notes='';this.internalNotes='';this.detailLoading.set(true);this.formError.set('');this.isOpen.set(true);this.current.set(null);this.items.set([]);this.internalLoaded=false;
   try{
    const a=await this.appointments.get(id);if(revision!==this.detailRevision)return;
-   this.current.set(a);this.plannedEndTime=this.itemTimeFromInstant(a.ends_at);this.clientId=a.client_id;this.notes=a.client_notes??'';this.cancelReason='';this.items.set(a.items.map(draftItem));this.checks.set({});this.savedFormRevision=this.formRevision;
+   this.current.set(a);this.scheduleStartTime=this.itemTimeFromInstant(a.starts_at);this.plannedEndTime=this.itemTimeFromInstant(a.ends_at);this.clientId=a.client_id;this.notes=a.client_notes??'';this.cancelReason='';this.items.set(a.items.map(draftItem));this.checks.set({});this.savedFormRevision=this.formRevision;
    if(this.authorization.has('appointment_internal.read')){const note=await this.appointments.internal(id);if(revision===this.detailRevision){this.internalNotes=note?.notes??'';this.internalLoaded=true;}}
   }catch(error){if(revision===this.detailRevision){this.detailFailed.set(true);this.formError.set(workError(error));}}finally{if(revision===this.detailRevision)this.detailLoading.set(false);}
  }
@@ -269,7 +280,8 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   if(!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)){this.newItemError.set('Indica una hora de inicio válida.');return;}
   const emp=this.groupEmployeeId(group);
   if(!emp){this.newItemError.set('Selecciona un trabajador.');return;}
-  if(group.items.some(item=>item.service_id&&!item.id&&(!/^\d+(?:\.\d{1,2})?$/.test(item.price)||
+  if(group.items.some(item=>item.service_id&&!item.id&&(item.quoting||item.duration_minutes<=0)))return;
+  if(group.items.some(item=>item.service_id&&!item.id&&item.duration_minutes>0&&!item.quoting&&(!/^\d+(?:\.\d{1,2})?$/.test(item.price)||
     (item.service_id===this.nailCutServiceId&&Number(item.price)!==Number(item.min_price))||
     (item.min_price!==item.max_price&&(Number(item.price)<Number(item.min_price)||Number(item.price)>Number(item.max_price)))))){
     this.newItemError.set('Revisa el precio final: respeta los rangos y el precio fijo de Corte de uñas.');return;
@@ -368,7 +380,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    item.price=q.price;item.min_price=q.price;item.max_price=q.max_price;item.duration_minutes=q.duration_minutes;item.specialist=service.requires_specialist;item.pet_name=pet.name;item.service_name=service.name;
    item.stages=[{stage:'SERVICE',employee_id:item.stages[0]?.employee_id??'',minutes:q.duration_minutes}];
   }catch(error){if(item.quoteRevision===token&&this.items().includes(item))this.formError.set(workError(error));}
-  finally{if(item.quoteRevision===token&&this.items().includes(item)){this.resetNewPlannedEnd();item.quoting=false;this.reflowPet(item.pet_id);this.items.update(rows=>[...rows]);}}
+  finally{if(item.quoteRevision===token&&this.items().includes(item)){this.resetNewPlannedEnd();item.quoting=false;this.reflowPet(item.pet_id);this.items.update(rows=>[...rows]);this.validateNewItem();}}
  }
  setItemPrice(item:DraftItem,value:string|number):void{
   if(!this.canEdit||item.id||item.service_id===this.nailCutServiceId)return;
@@ -417,16 +429,18 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    await Promise.all(checkedItems.flatMap(item=>item.stages.flatMap((stage,index)=>{
     const interval=this.interval(item,index);
     if(!interval)throw new Error('Completa fechas y minutos para consultar disponibilidad.');
-    return this.candidates(item,index).map(async employee=>{
-     result[this.checkKey(item,index,employee.id)]=await this.appointments.availability({...interval,employee_id:employee.id},stage.stage==='CUT'||(stage.stage==='SERVICE'&&item.specialist),this.current()?.id??null,index>0||checkedItems.some(other=>other.key!==item.key&&other.pet_id===item.pet_id&&other.start<item.start));
-    });
+    if(!stage.employee_id)throw new Error('Selecciona un trabajador para todos los servicios antes de comprobar disponibilidad.');
+    const employee=this.employees().find(candidate=>candidate.id===stage.employee_id);
+    if(!employee||!this.candidates(item,index).some(candidate=>candidate.id===employee.id))throw new Error('El trabajador elegido no está habilitado para una de las etapas.');
+    return [this.appointments.availability({...interval,employee_id:employee.id},stage.stage==='CUT'||(stage.stage==='SERVICE'&&item.specialist),this.current()?.id??null,index>0||checkedItems.some(other=>other.key!==item.key&&other.pet_id===item.pet_id&&other.start<item.start)).then(availability=>{result[this.checkKey(item,index,employee.id)]=availability;})];
    })));
    if(revision===this.formRevision){
     this.checks.set(result);
     const conflictLines:string[]=[];
     for(const item of this.items()){
      for(let index=0;index<item.stages.length;index++){
-      for(const employee of this.candidates(item,index)){
+      const employee=this.employees().find(candidate=>candidate.id===item.stages[index].employee_id);
+      if(employee){
        const availability=result[this.checkKey(item,index,employee.id)];
        if(!availability||availability.can_start_service!==false)continue;
        const reason=availability.reasons[0];
@@ -435,7 +449,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
      }
     }
     const unique=[...new Set(conflictLines)];
-    this.availabilitySummary.set(unique.length?'No disponible — '+unique.join('. ')+'.':'Disponibilidad comprobada: todos los trabajadores consultados están habilitados para este horario.');
+    this.availabilitySummary.set(unique.length?'No disponible — '+unique.join('. ')+'.':'Disponibilidad comprobada: el trabajador seleccionado está habilitado para este horario.');
    }
   }catch(error){
    if(revision===this.formRevision)this.formError.set(workError(error));
@@ -448,6 +462,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   this.formError.set('');
   try{
    const wasNew=!this.current();const group=this.petGroups()[0];const estimatedInterval=group?this.groupInterval(group):null;const estimatedEnd=estimatedInterval?.ends_local;
+   if(!wasNew&&this.current()&&(this.scheduleStartTime!==this.itemTimeFromInstant(this.current()!.starts_at)||this.plannedEndTime!==this.itemTimeFromInstant(this.current()!.ends_at)))throw new Error('Guarda primero el horario de la cita con el botón «Guardar horario».');
    if(wasNew&&group&&!this.groupEmployeeId(group))throw new Error('Selecciona un trabajador para todos los servicios.');
    if(wasNew&&this.newPlannedEndEdited&&!this.newPlannedEndTime)throw new Error('Indica la hora prevista de término.');
    const chosenEnd=estimatedInterval&&this.newPlannedEndEdited?`${estimatedInterval.starts_local.slice(0,11)}${this.newPlannedEndTime}`:null;
@@ -459,12 +474,20 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   }catch(error){this.formError.set(workError(error));}finally{this.pending.set(false);}
  }
  itemTimeFromInstant(instant:string):string{return limaDateTime(instant).split(' ').at(-1)??'';}
- async adjustPlannedEnd():Promise<void>{
-  const a=this.current();if(!a||!this.canEdit||this.pending()||!this.plannedEndTime)return;
+ async saveSchedule():Promise<void>{
+  const a=this.current();if(!a||!this.canEdit||this.pending())return;
   if(this.formRevision!==this.savedFormRevision){this.adjustError.set('Guarda primero los otros cambios de la cita.');return;}
-  const date=limaDateTime(a.ends_at).slice(0,10);
-  this.adjustError.set('');this.pending.set(true);
-  try{const saved=await this.appointments.adjustPlannedEnd(a,`${date}T${this.plannedEndTime}`);this.current.set(saved);this.items.set(saved.items.map(draftItem));this.notice.set('Fin previsto actualizado.');this.formRevision++;this.savedFormRevision=this.formRevision;await this.loadRange();}
+  this.adjustError.set('');this.formError.set('');this.pending.set(true);
+  try{
+   const date=limaDateTime(a.starts_at).slice(0,10);
+   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.scheduleStartTime)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.plannedEndTime))throw new Error('Indica horas válidas de inicio y término.');
+   const ordered=[...this.items()].sort((x,y)=>x.start.localeCompare(y.start));
+   if(!ordered.length)throw new Error('La cita no tiene servicios para programar.');
+   const start=`${date}T${this.scheduleStartTime}`;
+   const adjusted=planDraftItems([{...ordered[0],start},...ordered.slice(1)],`${date}T${this.plannedEndTime}`,null);
+   const saved=await this.appointments.save(appointmentInput(this.clientId,this.notes,adjusted),a);
+   this.current.set(saved);this.items.set(saved.items.map(draftItem));this.scheduleStartTime=this.itemTimeFromInstant(saved.starts_at);this.plannedEndTime=this.itemTimeFromInstant(saved.ends_at);this.notice.set('Horario actualizado.');this.formRevision++;this.savedFormRevision=this.formRevision;await this.loadRange();
+  }
   catch(error){this.adjustError.set(workError(error));}finally{this.pending.set(false);}
  }
  async transition(target:AppointmentStatus):Promise<void>{
