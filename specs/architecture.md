@@ -237,3 +237,7 @@ Ampliación local del 2026-11-20: el catálogo tiene nueve prestaciones, incluid
 ## Reportes y retención 5.4 — 2026-10-31
 
 `/reportes` es una página Angular independiente que consulta `public.monthly_business_reports(date,date)` mediante `MonthlyReportsService`. La RPC local reutiliza `dashboard_kpis` por mes y calcula retención con clientes distintos de citas completadas. Devuelve solo agregados; Angular valida la estructura y genera dos CSV en el navegador. La función exige OWNER/ADMIN activo y `analytics.read` en servidor. No añade tablas ni altera el modelo de `Pandas11.sql`; el esquema remoto no fue inspeccionado. Ver [validación 5.4](features/actividad-5-reportes-retencion/validation.md).
+
+## Compras y costos — 2026-11-26
+
+Productos abre PurchaseDialogComponent para compras multilínea y consulta de costos/precio. PurchasesService utiliza record_purchase, product_purchase_costs y set_product_sale_price. purchases/purchase_items enlazan cada línea a una entrada del inventario existente. Se usa mutex compartido, idempotencia por solicitud y RLS OWNER/ADMIN; promedios en numeric y subtotales de vista en centavos BigInt. Modelo y migración local alineados. Evidencia en [validación](features/compras-costos-productos/validation.md).

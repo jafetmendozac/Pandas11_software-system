@@ -264,3 +264,11 @@ El usuario aprobó también elegir el fin previsto al crear la cita. La validaci
 Requisitos, tarifas completas y validación: [servicios principales y adicionales](features/servicios-principales-adicionales/requirements.md).
 
 La ampliación aprobada el 2026-11-20 está en [catálogo de nueve servicios](features/catalogo-nueve-servicios/requirements.md); el plan previo describe el estado anterior de seis prestaciones.
+
+## Compras y costos — aprobación 2026-11-26
+
+| ID | Regla aprobada |
+|---|---|
+| RN-46 | El costo promedio del producto es la suma de los costos unitarios de todas sus compras registradas dividida entre el número de compras, cada compra cuenta una vez por producto. Cantidad y ventas no ponderan el cálculo. Precio sugerido = doble del promedio completo, redondeado al final a dos decimales; precio vigente requiere confirmación explícita. Entradas históricas sin costo, ajustes y reposiciones por anulación no participan. |
+
+Amplía el alcance histórico de inventario con costos comerciales para sugerencia de precio. RN-22–RN-26 siguen rigiendo unidades, permisos, atomicidad e historial. Ver [requisitos](features/compras-costos-productos/requirements.md).

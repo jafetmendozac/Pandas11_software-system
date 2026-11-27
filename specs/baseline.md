@@ -184,3 +184,7 @@ Tras aprobación «Vamos con eso», se implementaron localmente cobros de produc
 Tres migraciones incrementales aplicadas a Supabase local, sin reset. Catálogo activo de seis prestaciones: tres principales y tres adicionales. Se eliminaron físicamente 12 servicios obsoletos; siete items de cita y un item de venta conservaron nombre e importes y quedaron sin FK al catálogo retirado. Los datos remotos no se inspeccionaron. Pruebas y límites en [validación](features/servicios-principales-adicionales/validation.md).
 
 Ampliación del 2026-11-20: una cuarta migración incremental instala nueve prestaciones activas (tres principales y seis adicionales), conserva los snapshots anteriores y exige tamaño para citas nuevas. Los códigos del enum no cambian; se muestran cinco etiquetas comerciales exactas. Ver [requisitos](features/catalogo-nueve-servicios/requirements.md).
+
+## Compras y costos — 2026-11-26
+
+Aplicada migración incremental20261126010000_product_purchases.sql en Supabase local. Productos registra compras atómicas y consulta costos, promedio y sugerencia doble; cambio explícito del precio vigente. Pruebas SQL101/101, suite Angular242/242 más siete casos finales enfocados y build correctos. [Evidencia y límites](features/compras-costos-productos/validation.md).

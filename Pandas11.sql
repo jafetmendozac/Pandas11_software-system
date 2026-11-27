@@ -817,3 +817,26 @@ ALTER TABLE "notifications" ADD FOREIGN KEY ("client_id") REFERENCES "clients" (
 ALTER TABLE "notifications" ADD FOREIGN KEY ("appointment_id") REFERENCES "appointments" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "audit_log" ADD FOREIGN KEY ("actor_id") REFERENCES "profiles" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+
+-- Compras y costos: migración 20261126010000_product_purchases.sql
+-- Compras comerciales: cada compra cuenta una vez por producto en el promedio.
+create table public.purchases (
+ id uuid primary key default gen_random_uuid(),
+ purchased_on date not null,
+ created_by uuid not null references public.profiles(id),
+ created_at timestamptz not null default clock_timestamp(),
+ request_id uuid not null unique,
+ request_payload jsonb not null
+);
+create table public.purchase_items (
+ id uuid primary key default gen_random_uuid(),
+ purchase_id uuid not null references public.purchases(id),
+ product_id uuid not null references public.products(id),
+ product_name text not null,
+ quantity integer not null check(quantity between 1 and 1000000),
+ unit_cost numeric not null check(unit_cost>0 and unit_cost<'Infinity'::numeric and unit_cost=round(unit_cost,2)),
+ line_total numeric generated always as (quantity*unit_cost) stored,
+ movement_id uuid not null unique references public.inventory_movements(id),
+ unique(purchase_id,product_id)
+);
+create index purchase_product_history on public.purchase_items(product_id,purchase_id);

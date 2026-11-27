@@ -191,3 +191,7 @@ Plan aprobado mediante «Vamos». El menú del panel oculta ejemplos, el encabez
 ## Catálogo principal y adicionales — 2026-11-19
 
 Plan aprobado e implementado en Supabase local y Angular: tres principales, tres adicionales, rangos con precio final elegido, duraciones por tamaño, compatibilidad en servidor y borrado físico de 12 servicios antiguos con snapshots históricos. Evidencia en [validación](features/servicios-principales-adicionales/validation.md). No se aplicó a remoto ni se realizó aceptación manual visual.
+
+## Compras y sugerencia de precio — 2026-11-26
+
+Plan aprobado e implementado localmente. Entrada multilínea con costo por unidad, promedio simple histórico por compra/producto y sugerencia doble editable con confirmación explícita. RN-46 amplía inventario. [Validación y límites](features/compras-costos-productos/validation.md).

@@ -1,0 +1,76 @@
+import { TestBed } from '@angular/core/testing';
+import { PurchaseDialogComponent } from './purchase-dialog.component';
+import { PurchasesService, PurchaseCosts } from '../../../services/purchases.service';
+import { SalesService } from '../../../services/sales.service';
+import { AuthorizationService } from '../../../services/authorization.service';
+import { Product } from '../../../services/sale.models';
+
+describe('Compras y precio de venta', () => {
+  let component: PurchaseDialogComponent;
+  let api: jasmine.SpyObj<PurchasesService>;
+  beforeEach(() => {
+    api = jasmine.createSpyObj('PurchasesService', ['record', 'costs', 'setPrice']);
+    TestBed.configureTestingModule({providers: [
+      {provide: PurchasesService, useValue: api}, {provide: SalesService, useValue: {}},
+      {provide: AuthorizationService, useValue: {has: () => true}},
+    ]});
+    component = TestBed.runInInjectionContext(() => new PurchaseDialogComponent());
+    component.lines = [{key: 0, product_id: 'p', quantity: 2, unit_cost: '10'}];
+  });
+  it('muestra costos y permite cerrar con Escape', async () => {
+    api.costs.and.resolveTo({product_id: 'p', name: 'Champú', price: '25', purchase_count: 3,
+      average_cost: '14.33', suggested_price: '28.67', rows: []});
+    const fixture = TestBed.createComponent(PurchaseDialogComponent);
+    fixture.componentRef.setInput('product', {id: 'p', name: 'Champú'} as Product);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.textContent).toContain('14.33'); expect(root.textContent).toContain('28.67');
+    const closed = spyOn(fixture.componentInstance.closed, 'emit');
+    root.querySelector('section')!.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true}));
+    expect(closed).toHaveBeenCalled();
+    fixture.destroy();
+  });
+  it('calcula importes grandes con centavos exactos', () => {
+    component.lines = [{key: 0, product_id: 'p', quantity: 1000000, unit_cost: '999999999999.99'}];
+    expect(component.total()).toBe('999999999999990000.00');
+  });
+  it('conserva solicitud completa y UUID ante resultado incierto', async () => {
+    api.record.and.rejectWith(new Error('network'));
+    await component.savePurchase();
+    const input = api.record.calls.mostRecent().args[0];
+    component.lines[0].unit_cost = '15';
+    api.record.and.resolveTo('purchase');
+    await component.savePurchase();
+    expect(api.record.calls.mostRecent().args[0]).toEqual(input);
+    expect(component.pending).toBeNull();
+  });
+  it('rechaza duplicados y costos con más de dos decimales', async () => {
+    component.lines.push({key: 1, product_id: 'p', quantity: 4, unit_cost: '15'});
+    await component.savePurchase();
+    component.lines.pop(); component.lines[0].unit_cost = '1.555';
+    await component.savePurchase();
+    expect(api.record).not.toHaveBeenCalled();
+  });
+  it('no cambia precio al consultar costos ni al elegir sugerido', async () => {
+    component.product = {id: 'p'} as Product;
+    api.costs.and.resolveTo({price: '25', suggested_price: '28.67'} as PurchaseCosts);
+    await component.loadCosts(); component.useSuggested();
+    expect(component.price).toBe('28.67');
+    expect(api.setPrice).not.toHaveBeenCalled();
+  });
+  it('conserva el envío de precio pendiente y solo permite el mismo reintento', async () => {
+    component.product = {id: 'p'} as Product;
+    component.costs.set({price: '25'} as PurchaseCosts); component.price = '29';
+    api.setPrice.and.rejectWith(new Error('network'));
+    await component.savePrice(); component.price = '40';
+    api.setPrice.and.resolveTo(); api.costs.and.resolveTo({price: '29'} as PurchaseCosts);
+    await component.savePrice();
+    expect(api.setPrice.calls.mostRecent().args).toEqual(['p', '25', '29']);
+    expect(component.pendingPrice).toBeNull();
+  });
+  it('conserva líneas y libera formulario ante error definitivo', async () => {
+    api.record.and.rejectWith({code: '22023', message: 'Producto inactivo'});
+    await component.savePurchase();
+    expect(component.pending).toBeNull(); expect(component.lines[0].quantity).toBe(2);
+  });
+});

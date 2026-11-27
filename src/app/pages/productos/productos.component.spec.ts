@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { ProductosComponent } from './productos.component';
 import { SalesService } from '../../shared/services/sales.service';
@@ -68,5 +69,55 @@ describe('Inventario en productos', () => {
     expect(component.isLow({...p,minimum_stock:10})).toBeTrue();
     expect(component.isLow({...p,minimum_stock:9})).toBeFalse();
     expect(component.isLow({...p,minimum_stock:null})).toBeFalse();
+  });
+});
+
+describe('Formulario y presentación de productos', () => {
+  let sales: jasmine.SpyObj<SalesService>;
+  const product = {id: 'p', name: 'Champú de prueba', sku: 'CH-01', price: '25', active: true,
+    minimum_stock: 2, quantity: 8} as Product;
+  beforeEach(() => {
+    sales = jasmine.createSpyObj('SalesService', ['products', 'saveProduct', 'setMinimum']);
+    sales.products.and.resolveTo({rows: [product], total: 1});
+    sales.saveProduct.and.resolveTo(product); sales.setMinimum.and.resolveTo(product);
+    TestBed.configureTestingModule({providers: [
+      {provide: SalesService, useValue: sales},
+      {provide: InventoryService, useValue: {search: async () => ({rows: [], total: 0, can_adjust: false})}},
+      {provide: AuthorizationService, useValue: {has: (p: string) => p === 'products.manage'}},
+    ]});
+  });
+  it('conserva ID tras creación si falla el mínimo y reintenta como edición', async () => {
+    const component = TestBed.runInInjectionContext(() => new ProductosComponent());
+    component.edit(); component.name = 'Champú de prueba'; component.price = '25';
+    sales.setMinimum.and.rejectWith(new Error('No se guardó el mínimo'));
+    await component.save();
+    expect(component.editing()).toBeTrue(); expect(component.id).toBe('p');
+    expect(component.editorError()).toContain('mínimo');
+    sales.setMinimum.and.resolveTo(product); await component.save();
+    expect(sales.saveProduct.calls.mostRecent().args[0].id).toBe('p');
+    expect(component.editing()).toBeFalse();
+  });
+  it('conserva formulario y nombre ante error de persistencia', async () => {
+    const component = TestBed.runInInjectionContext(() => new ProductosComponent());
+    component.edit(product); component.name = 'Nombre corregido';
+    sales.saveProduct.and.rejectWith(new Error('No guardado')); await component.save();
+    expect(component.editing()).toBeTrue(); expect(component.name).toBe('Nombre corregido');
+    expect(component.editorError()).toBe('No guardado');
+  });
+  it('presenta búsqueda y abre formulario editable desde la acción normal', async () => {
+    TestBed.configureTestingModule({providers: [provideRouter([])]});
+    const fixture = TestBed.createComponent(ProductosComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('input[type="search"]')?.getAttribute('placeholder')).toContain('nombre o SKU');
+    expect(root.querySelectorAll('input[type="checkbox"]').length).toBe(0);
+    root.querySelector<HTMLButtonElement>('button[aria-label="Editar Champú de prueba"]')!.click();
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    expect(root.querySelector<HTMLInputElement>('input[name="productName"]')?.value).toBe(product.name);
+    const form = root.querySelector('section[role="dialog"] form')!;
+    form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(sales.saveProduct).toHaveBeenCalled();
+    expect(root.querySelector('[role="dialog"]')).toBeNull();
   });
 });

@@ -1,3 +1,4 @@
+import { PurchaseDialogComponent } from '../../shared/components/products/purchase-dialog/purchase-dialog.component';
 import { Component, inject, signal, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -8,18 +9,30 @@ import { SalesService } from '../../shared/services/sales.service';
 import { Product } from '../../shared/services/sale.models';
 import { AuthorizationService } from '../../shared/services/authorization.service';
 import { PageBreadcrumbComponent } from '../../shared/components/common/page-breadcrumb/page-breadcrumb.component';
-import { ComponentCardComponent } from '../../shared/components/common/component-card/component-card.component';
+import { NgTemplateOutlet } from '@angular/common';
 import { decimalLabel } from '../../shared/services/service-pricing.models';
-@Component({ standalone:true, selector:'app-productos', imports:[FormsModule,A11yModule,PageBreadcrumbComponent,ComponentCardComponent], templateUrl:'./productos.component.html' })
+@Component({ standalone:true, selector:'app-productos', imports:[FormsModule,A11yModule,PageBreadcrumbComponent,NgTemplateOutlet,PurchaseDialogComponent], templateUrl:'./productos.component.html' })
 export class ProductosComponent implements OnDestroy {
+ readonly purchaseNotice = signal('');
+ purchaseChanged(message: string): void { this.purchaseNotice.set(message); void this.load(this.page); }
+ readonly purchaseDialog = signal(false);
+ readonly costProduct = signal<Product | null>(null);
+ openPurchase(product: Product | null = null): void {
+   if (this.busy() || this.pendingMovement) return;
+   this.costProduct.set(product); this.purchaseDialog.set(true);
+ }
  readonly api = inject(SalesService); readonly auth = inject(AuthorizationService);
  readonly error = signal(''); readonly loading = signal(false); readonly busy = signal(false);
  readonly money = decimalLabel;
- readonly field = 'w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900 dark:text-white';
- readonly button = 'rounded-lg border border-gray-300 px-4 py-2 disabled:opacity-50 dark:border-gray-700';
+ readonly field = 'mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-500/10 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-white';
+ readonly button = 'inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800';
+ readonly primaryButton = 'inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50';
 search = ''; lowOnly = false; page = 1; total = 0; private revision = 0;
 ngOnDestroy() { this.revision++; this.historyRevision++; }
-get pages(): number[] { const totalPages = Math.ceil(this.total / 10) || 1; const out: number[] = []; for (let i = 1; i <= totalPages; i++) out.push(i); return out; }
+get pages(): number[] {
+ const start = Math.max(1, Math.min(this.page - 2, this.totalPages - 4));
+ return Array.from({length: Math.min(5, this.totalPages)}, (_, index) => start + index);
+}
 get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  message(e: unknown) { return (e as {message?:string})?.message || 'No se pudo completar la operación.'; }
  rows = signal<Product[]>([]); editing = signal(false);
@@ -31,11 +44,39 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
    else await this.loadStock(rev);
  } }
  catch(e){if(rev===this.revision)this.error.set(this.message(e));} finally{if(rev===this.revision)this.loading.set(false);} }
- edit(p?:Product){if(this.busy() || !this.auth.has('products.manage'))return; this.id=p?.id??null;this.name=p?.name??'';this.sku=p?.sku??'';this.price=p?.price??'';this.active=p?.active??true;this.minimum=p?.minimum_stock?.toString()??'';this.editing.set(true);this.error.set('');}
- async save(){if(this.busy() || !this.auth.has('products.manage'))return;
- if(!this.name.trim() || this.name.trim().length>120 || this.sku.length>60 || !/^\d+(\.\d{1,2})?$/.test(this.price) ||
-   (this.minimum!=='' && (!/^\d+$/.test(this.minimum) || !Number.isSafeInteger(Number(this.minimum)) || Number(this.minimum)>2147483647))){this.error.set('Revisa nombre, SKU, precio y mínimo entero no negativo.');return;}
- this.busy.set(true);try{const p=await this.api.saveProduct({id:this.id,name:this.name.trim(),sku:this.sku.trim()||null,price:this.price,active:this.active});await this.api.setMinimum(p.id,this.minimum===''?null:Number(this.minimum));this.editing.set(false);await this.load(this.page);}catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
+ readonly editorError = signal('');
+ private editorOpener: HTMLElement | null = null;
+ edit(p?: Product): void {
+   if (this.busy() || this.pendingMovement || !this.auth.has('products.manage')) return;
+   this.editorOpener = document.activeElement as HTMLElement;
+   this.id = p?.id ?? null; this.name = p?.name ?? ''; this.sku = p?.sku ?? '';
+   this.price = p?.price ?? ''; this.active = p?.active ?? true;
+   this.minimum = p?.minimum_stock?.toString() ?? '';
+   this.editorError.set(''); this.editing.set(true);
+ }
+ closeEditor(): void {
+   if (this.busy()) return;
+   this.editing.set(false); this.editorOpener?.focus();
+ }
+ async save(): Promise<void> {
+   if (this.busy() || !this.auth.has('products.manage')) return;
+   if (!this.name.trim() || this.name.trim().length > 120 || this.sku.length > 60 ||
+     !/^\d+(\.\d{1,2})?$/.test(this.price) ||
+     (this.minimum !== '' && (!/^\d+$/.test(this.minimum) || !Number.isSafeInteger(Number(this.minimum)) || Number(this.minimum) > 2147483647))) {
+     this.editorError.set('Revisa nombre, código, precio y mínimo entero no negativo.'); return;
+   }
+   this.busy.set(true); this.editorError.set('');
+   try {
+     const product = await this.api.saveProduct({id: this.id, name: this.name.trim(), sku: this.sku.trim() || null, price: this.price, active: this.active});
+     // Conservar el ID si guardar el mínimo falla después de crear el producto.
+     this.id = product.id;
+     await this.api.setMinimum(product.id, this.minimum === '' ? null : Number(this.minimum));
+     this.editing.set(false); this.editorOpener?.focus();
+     this.purchaseNotice.set('Producto guardado.');
+     await this.load(this.page);
+   } catch (e) { this.editorError.set(this.message(e)); }
+   finally { this.busy.set(false); }
+ }
  stockQuantity(p:Product):number|null {return this.balances()[p.id]?.quantity??p.quantity??null;}
  isLow(p:Product):boolean {const q=this.stockQuantity(p);return p.minimum_stock!==null&&q!==null&&q<=p.minimum_stock;}
  readonly inventory = inject(InventoryService);
