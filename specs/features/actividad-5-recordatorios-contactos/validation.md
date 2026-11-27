@@ -53,3 +53,9 @@ Ampliación de variantes: `npm run seed:contacts` mostró 6/6 pendientes; la rep
 La ficha de contacto se presenta en panel lateral con diálogo y trampa de foco; muestra contexto, teléfono y acción WhatsApp, y registra el resultado con selección explícita. La gestión de consentimiento queda plegada y condicionada al permiso existente. Escape y el botón de cierre devuelven el foco a la fila; un resultado incierto conserva el panel y la identidad de reintento. `npx ngc -p tsconfig.app.json --noEmit` pasó; prueba Angular focalizada 5/5. La revisión visual manual en móvil y modo oscuro sigue pendiente.
 
 Corrección posterior: el filtro de tipo, el canal y el origen del consentimiento usan `app-custom-select`. Las opciones de resultado son botones que alternan su selección con otro clic; sin resultado el botón de guardar sigue deshabilitado. Escape cierra primero un selector abierto. `npx ngc -p tsconfig.app.json --noEmit` pasó y la prueba Angular focalizada pasó 7/7; se cubrieron interacción de los selectores, selección/deselección y cierre con Escape.
+
+## Presentación de la lista — 2026-11-27
+
+Se reorganizaron visualmente filtros, conteo, filas y paginación. Cada fila diferencia tipo, pendiente/intentado aún abierto y autorización de WhatsApp; conserva el mismo botón «Gestionar contacto» y no incorpora enlaces ni acciones nuevas.
+
+Validación pendiente de esta actualización: ejecutar pruebas Angular focalizadas y build. La inspección visual en navegador y la comprobación manual de móvil/modo oscuro quedan pendientes hasta completar esas ejecuciones.

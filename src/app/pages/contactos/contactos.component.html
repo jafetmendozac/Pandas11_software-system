@@ -1,32 +1,49 @@
 <app-page-breadcrumb pageTitle="Por contactar" />
 <app-component-card title="Recordatorios y seguimiento">
   <div class="space-y-5 text-gray-800 dark:text-gray-100">
-    <p>Lista de trabajo manual. Los recordatorios son para citas de mañana; el seguimiento aparece 30 días después de la última cita completada. Fechas de Trujillo.</p>
-    <form (ngSubmit)="load(1)" class="flex flex-wrap items-end gap-3">
-      <label class="min-w-48 flex-1">Buscar cliente o mascota
-        <input name="search" [(ngModel)]="search" [class]="field" autocomplete="off" />
+    <p class="max-w-4xl text-sm leading-6 text-gray-600 dark:text-gray-300">Lista de trabajo manual. Los recordatorios son para citas de mañana; el seguimiento aparece 30 días después de la última cita completada. Fechas de Trujillo.</p>
+    <form (ngSubmit)="load(1)" class="grid grid-cols-1 items-end gap-3 md:grid-cols-[minmax(0,1fr)_13rem_auto]">
+      <label class="block min-w-0 text-sm font-medium">Buscar cliente o mascota
+        <input name="search" [(ngModel)]="search" [class]="field + ' mt-1.5'" autocomplete="off" />
       </label>
       <div class="min-w-48">
-        <span class="mb-1 block">Tipo</span>
+        <span class="mb-1.5 block text-sm font-medium">Tipo</span>
         <app-custom-select [options]="kindOptions" [value]="kind" (valueChange)="setKind($event)" ariaLabel="Filtrar por tipo de contacto" />
       </div>
-      <button [class]="button" type="submit" [disabled]="loading()">Buscar</button>
+      <button class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" type="submit" [disabled]="loading()">Buscar</button>
     </form>
     @if (error() && !selected) { <p role="alert" class="text-error-600 dark:text-error-400">{{error()}}</p> }
     @if (success() && !selected) { <p role="status" class="text-success-700 dark:text-success-400">{{success()}}</p> }
     @if (loading()) { <p role="status">Cargando contactos…</p> }
     @else {
       @if (!error()) {
-      <p class="text-sm text-gray-500 dark:text-gray-400">Fecha local: {{today}} · {{total}} pendientes</p>
-      <div class="divide-y divide-gray-200 rounded-xl border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+      <div class="flex flex-wrap items-center justify-between gap-2 border-b border-gray-200 pb-3 dark:border-gray-700">
+        <p class="text-sm text-gray-600 dark:text-gray-300">Fecha local: <span class="font-medium text-gray-800 dark:text-gray-100">{{today}}</span></p>
+        <p class="text-sm font-medium text-gray-700 dark:text-gray-200">{{total}} pendientes</p>
+      </div>
+      <div class="overflow-hidden rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-900/40" aria-label="Contactos pendientes">
         @for (row of rows(); track key(row)) {
-          <div class="flex flex-wrap items-center justify-between gap-3 p-4">
-            <div>
-              <strong>{{row.client_name}}</strong>
-              <p>{{kindLabel(row.kind)}} · {{date(row.due_at)}} · {{row.pet_names || 'Sin mascota indicada'}}</p>
-              <p class="text-sm">{{row.attempted ? 'Ya se intentó contactar' : 'Pendiente de contacto'}} · {{row.whatsapp_allowed ? 'WhatsApp autorizado' : 'WhatsApp no habilitado'}}</p>
+          <div class="flex flex-col gap-4 border-b border-gray-200 p-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-gray-700">
+            <div class="min-w-0 flex-1 space-y-2">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="inline-flex rounded-full bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">{{kindLabel(row.kind)}}</span>
+                <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
+                  [class.bg-warning-50]="row.attempted" [class.text-warning-700]="row.attempted" [class.dark:bg-warning-500/10]="row.attempted" [class.dark:text-warning-400]="row.attempted"
+                  [class.bg-gray-100]="!row.attempted" [class.text-gray-700]="!row.attempted" [class.dark:bg-gray-800]="!row.attempted" [class.dark:text-gray-300]="!row.attempted">
+                  {{row.attempted ? 'Intentado · sigue pendiente' : 'Pendiente'}}
+                </span>
+              </div>
+              <div class="min-w-0">
+                <h3 class="truncate font-semibold text-gray-900 dark:text-white">{{row.client_name}}</h3>
+                <p class="mt-0.5 text-sm text-gray-600 dark:text-gray-300">{{date(row.due_at)}} <span aria-hidden="true">·</span> {{row.pet_names || 'Sin mascota indicada'}}</p>
+              </div>
+              <span class="inline-flex rounded-full px-2.5 py-1 text-xs font-medium"
+                [class.bg-success-50]="row.whatsapp_allowed" [class.text-success-700]="row.whatsapp_allowed" [class.dark:bg-success-500/10]="row.whatsapp_allowed" [class.dark:text-success-400]="row.whatsapp_allowed"
+                [class.bg-gray-100]="!row.whatsapp_allowed" [class.text-gray-600]="!row.whatsapp_allowed" [class.dark:bg-gray-800]="!row.whatsapp_allowed" [class.dark:text-gray-400]="!row.whatsapp_allowed">
+                {{row.whatsapp_allowed ? 'WhatsApp autorizado' : 'WhatsApp no habilitado'}}
+              </span>
             </div>
-            <button type="button" [class]="button" (click)="choose(row,$event)" [disabled]="busy()">Gestionar contacto</button>
+            <button type="button" class="min-h-11 w-full shrink-0 rounded-lg border border-brand-600 px-4 py-2 font-medium text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 sm:w-auto dark:border-brand-400 dark:text-brand-300 dark:hover:bg-brand-500/10" (click)="choose(row,$event)" [disabled]="busy()">Gestionar contacto</button>
           </div>
         } @empty {
           <div class="space-y-2 p-4">
@@ -36,11 +53,11 @@
           </div>
         }
       </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <button type="button" [class]="button" (click)="load(page-1)" [disabled]="page===1 || loading()">Anterior</button>
-        <span>Página {{page}}</span>
-        <button type="button" [class]="button" (click)="load(page+1)" [disabled]="page*10>=total || loading()">Siguiente</button>
-      </div>
+      <nav class="flex flex-wrap items-center gap-2" aria-label="Paginación de contactos">
+        <button type="button" class="min-h-10 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" (click)="load(page-1)" [disabled]="page===1 || loading()">Anterior</button>
+        <span class="inline-flex min-h-10 items-center rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white" aria-current="page">Página {{page}}</span>
+        <button type="button" class="min-h-10 rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" (click)="load(page+1)" [disabled]="page*10>=total || loading()">Siguiente</button>
+      </nav>
       }
     }
     @if (selected; as row) {
