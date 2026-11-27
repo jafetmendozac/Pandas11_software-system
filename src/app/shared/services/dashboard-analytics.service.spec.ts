@@ -37,6 +37,22 @@ describe('DashboardAnalyticsService', () => {
     await expectAsync(service.analytics('2026-10')).toBeRejectedWithError('Respuesta de gráficos inválida');
   });
 
+  it('acepta servicios históricos retirados sin ID de catálogo', async () => {
+    rpc.and.resolveTo({ data: {
+      month: '2026-10', timezone: 'America/Lima', kpis,
+      trend: Array.from({ length: 12 }, () => ({
+        month: '2026-10', service_collections: '10.20', product_collections: '5.05',
+      })),
+      services: [
+        { service_id: null, name: 'Baño histórico', quantity: 2 },
+        { service_id: null, name: 'Corte histórico', quantity: 1 },
+      ], products: [],
+    }, error: null });
+
+    const result = await service.analytics('2026-10');
+    expect(result.services.map(item => item.name)).toEqual(['Baño histórico', 'Corte histórico']);
+  });
+
   it('consulta la RPC 5.1 con el mismo periodo', async () => {
     rpc.and.resolveTo({ data: kpis, error: null });
     const result = await service.kpis('2026-10');

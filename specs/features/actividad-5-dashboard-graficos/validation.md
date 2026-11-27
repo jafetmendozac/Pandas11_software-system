@@ -27,3 +27,9 @@ Fecha: 2026-10-29 (America/Lima). Estado: **implementado y validado en entorno l
 - `git diff --check`: correcto.
 
 No se consultó ni modificó Supabase remoto, no se hizo despliegue ni se generó un commit. El estado local acredita consultas, autorización y renderizado de estados bajo pruebas, pero queda pendiente la inspección visual manual del gráfico real y la aceptación operativa con usuarios del negocio. 5.3 (recordatorios y lista por contactar) conserva su propio ciclo SDD.
+
+## Corrección de compatibilidad con servicios históricos — 2026-11-27
+
+La migración `20261119010000_main_services_addons.sql` permite que `appointment_items.service_id` quede en `NULL` al retirar un servicio y conserva `service_name_snapshot`. Su `dashboard_analytics(date)` devuelve ese valor nulo en el ranking, mientras que el validador Angular anterior exigía un ID de texto y convertía toda la respuesta en error. Se ajustó el tipo y el validador del ranking, y la plantilla ahora identifica las filas por posición para admitir varios servicios históricos sin ID. Corresponde a RN-34 y DG-04/DG-06; no cambia el cálculo ni los permisos de la RPC.
+
+Una prueba unitaria nueva usa dos servicios históricos sintéticos con `service_id: null`. `tsc` de especificaciones y `ngc` de la aplicación finalizaron correctamente; `ngc` mostró una advertencia previa de `RouterLink` sin uso en `HomeFlyersSettingsComponent`. `npm test` enfocado y `npm run build` terminaron con código 134 durante `Building...` y sin diagnóstico de compilación, incluso al ejecutarse por separado. No se pudo confirmar la causa exacta del aviso mostrado en la captura ni consultar el Supabase conectado desde este entorno; si el servidor no tiene las migraciones de analítica, esta corrección del frontend no resolverá ese caso.

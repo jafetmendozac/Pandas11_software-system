@@ -93,7 +93,7 @@
             <apx-chart [series]="servicesSeries()" [chart]="rankChart" [xaxis]="servicesXAxis()" [plotOptions]="rankPlot" [dataLabels]="dataLabels" [tooltip]="serviceTooltip" [colors]="serviceColors"></apx-chart>
           </div>
           <ol class="mt-3 divide-y divide-gray-100 text-sm dark:divide-gray-800">
-            @for (item of dashboard.services; track item.service_id) {
+            @for (item of dashboard.services; track $index) {
               <li class="flex justify-between gap-3 py-2 text-gray-700 dark:text-gray-300"><span>{{ item.name }}</span><strong class="tabular-nums text-gray-900 dark:text-white">{{ item.quantity }}</strong></li>
             }
           </ol>

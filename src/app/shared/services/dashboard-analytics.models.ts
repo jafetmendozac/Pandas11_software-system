@@ -14,7 +14,7 @@ export interface DashboardTrendPoint {
 }
 
 export interface DashboardServiceRank {
-  service_id: string;
+  service_id: string | null;
   name: string;
   quantity: number;
 }

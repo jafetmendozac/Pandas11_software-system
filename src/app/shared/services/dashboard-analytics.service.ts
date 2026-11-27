@@ -25,7 +25,7 @@ function isTrendPoint(value: unknown): value is DashboardTrendPoint {
 }
 
 function isServiceRank(value: unknown): value is DashboardServiceRank {
-  return isRecord(value) && typeof value['service_id'] === 'string'
+  return isRecord(value) && (typeof value['service_id'] === 'string' || value['service_id'] === null)
     && typeof value['name'] === 'string' && Number.isSafeInteger(value['quantity'])
     && Number(value['quantity']) >= 0;
 }
