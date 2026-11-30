@@ -23,6 +23,15 @@ describe('Pagos: permisos, modales y recuperación de errores', () => {
     expect(element.textContent).not.toContain('Confirmar recepción del dinero');
     await component.decide(true); expect(service.verify).not.toHaveBeenCalled();
   });
+  it('presenta el cobro y deja los identificadores técnicos en auditoría plegada', async () => {
+    await component.openReview(payment); fixture.detectChanges(); await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[aria-label="Cobro seleccionado"]')?.textContent).toContain('S/ 20.10');
+    expect(element.querySelector('[aria-label="Resumen de la cita"]')?.textContent).toContain('Saldo por cobrar');
+    const audit = element.querySelector<HTMLDetailsElement>('details');
+    expect(audit?.open).toBeFalse();
+    expect(audit?.textContent).toContain('Registrado por (ID)');
+  });
   it('conserva importe y clave de reintento cuando se pierde la respuesta', async () => {
     component.summary.set(summary); await component.openCreate(); component.amount = '20.10'; service.register.and.rejectWith(new Error('Red interrumpida'));
     await component.register(); const first = service.register.calls.mostRecent().args[0];
