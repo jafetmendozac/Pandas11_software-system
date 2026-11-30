@@ -9,6 +9,9 @@
 -- Reportes 5.4: RPC agregada sin tablas nuevas en
 -- supabase/migrations/20261030100000_monthly_business_reports.sql.
 -- Agenda interna: seguridad, etapas y reservas en supabase/migrations/20261017220427_internal_appointments.sql.
+-- Selector comercial de citas completadas por cliente y guard sales.manage en
+-- supabase/migrations/20261130100000_search_completed_appointments_for_client.sql y
+-- supabase/migrations/20261130110000_sales_appointment_search_permission.sql.
 -- Servicios/precios: seguridad y cálculo en supabase/migrations/20261017210343_services_prices.sql.
 -- Clientes/mascotas: políticas y RPC versionados en
 -- supabase/migrations/20261017201505_clients_pets.sql.

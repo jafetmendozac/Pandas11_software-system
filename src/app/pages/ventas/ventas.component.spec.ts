@@ -5,6 +5,7 @@ import { AuthorizationService } from '../../shared/services/authorization.servic
 import { ClientesService } from '../../shared/services/clientes.service';
 import { Sale } from '../../shared/services/sale.models';
 import { CommercialService } from '../../shared/services/commercial.service';
+import { provideRouter } from '@angular/router';
 
 describe('Registro de ventas', () => {
  let component: VentasComponent;
@@ -12,12 +13,12 @@ describe('Registro de ventas', () => {
  let commercial: jasmine.SpyObj<CommercialService>;
  const sale = {id:'sale',version:1,status:'DRAFT',appointment_id:'appointment',items:[{kind:'SERVICE'}]} as Sale;
  beforeEach(() => {
-  api=jasmine.createSpyObj('SalesService',['search','createDraft','confirm','cancel','get']);
+  api=jasmine.createSpyObj('SalesService',['search','appointments','completedAppointmentsForClient','createDraft','confirm','cancel','get']);
   api.search.and.resolveTo({rows:[],total:0});
   commercial=jasmine.createSpyObj('CommercialService',['saleSummary','salePayments','registerSalePayment','verifySalePayment','rejectSalePayment']);
   commercial.saleSummary.and.resolveTo({sale_id:'sale',status:'DRAFT',sale_total:'0',service_total:'0',product_total:'0',product_paid:'0',product_pending:'0',product_outstanding:'0',appointment_paid:'0'});
   commercial.salePayments.and.resolveTo({rows:[],total:0});
-  TestBed.configureTestingModule({providers:[{provide:SalesService,useValue:api},{provide:CommercialService,useValue:commercial},{provide:AuthorizationService,useValue:{has:()=>true}},{provide:ClientesService,useValue:{}}]});
+    TestBed.configureTestingModule({providers:[provideRouter([]),{provide:SalesService,useValue:api},{provide:CommercialService,useValue:commercial},{provide:AuthorizationService,useValue:{has:()=>true}},{provide:ClientesService,useValue:{}}]});
   component=TestBed.runInInjectionContext(()=>new VentasComponent());
  });
  it('conserva UUID y contenido después de una respuesta de red ambigua',async()=>{
@@ -41,6 +42,26 @@ describe('Registro de ventas', () => {
   await component.action();await component.action();expect(api.confirm).toHaveBeenCalledTimes(1);
   api.get.and.resolveTo({...sale,version:2});await component.reloadDetail();expect(component.conflict).toBeFalse();
  });
+ it('busca citas completadas del cliente antes de paginar y usa el total filtrado',async()=>{
+  const appointment={id:'target-appointment',client_id:'client',source:'INTERNAL',status:'COMPLETED'} as never;
+  api.completedAppointmentsForClient.and.resolveTo({rows:[appointment],total:1});
+  component.clientId='client';await component.options('appointments',1);
+  expect(api.completedAppointmentsForClient).toHaveBeenCalledOnceWith('client','',1,10);
+  expect(component.appointments()).toEqual([appointment]);
+  expect(component.optionTotal).toBe(1);
+ });
+ it('limpia el término al cambiar de sección y lo conserva dentro de la sección',async()=>{
+  const appointment={id:'target-appointment',client_id:'client',source:'INTERNAL',status:'COMPLETED'} as never;
+  api.completedAppointmentsForClient.and.resolveTo({rows:[appointment],total:1});
+  component.clientId='client';component.optionSearch='Lucía';
+  await component.options('appointments',1);
+  expect(component.optionSearch).toBe('');
+  expect(api.completedAppointmentsForClient).toHaveBeenCalledOnceWith('client','',1,10);
+  component.optionSearch='Max';
+  await component.options('appointments',2);
+  expect(component.optionSearch).toBe('Max');
+  expect(api.completedAppointmentsForClient.calls.mostRecent().args).toEqual(['client','Max',2,10]);
+ });
  it('rechaza cantidades fraccionarias antes de enviar',async()=>{
   component.clientId='client';component.lines=[{product_id:'product',name:'Producto',quantity:1.5}];await component.create();
   expect(api.createDraft).not.toHaveBeenCalled();
@@ -62,9 +83,53 @@ describe('Registro de ventas', () => {
   component.selected.set({...sale,status:'CONFIRMED',items:[{kind:'PRODUCT'}]} as Sale);
   component.paymentAmount='4.25';commercial.registerSalePayment.and.rejectWith(new Error('network'));
   await component.registerPayment();const first=commercial.registerSalePayment.calls.mostRecent().args[0];
+  component.close();component.start();
+  expect(component.selected()).not.toBeNull();
+  expect(component.pendingPayment?.request_id).toBe(first.request_id);
+  expect(component.creating()).toBeFalse();
+  expect(component.error()).toContain('Reintenta el mismo envío');
   component.paymentAmount='9.99';commercial.registerSalePayment.and.resolveTo({id:'payment'} as never);
   await component.registerPayment();expect(commercial.registerSalePayment.calls.mostRecent().args[0]).toEqual(first);
   expect(component.pendingPayment).toBeNull();
+ });
+
+ it('ordena el borrador por cliente, cita opcional, productos y revisión y mantiene visibles las selecciones',async()=>{
+  const fixture=TestBed.createComponent(VentasComponent);
+  fixture.detectChanges();await fixture.whenStable();
+  const view=fixture.componentInstance;
+  view.creating.set(true);view.clientId='client';view.clientName='María Pérez';view.appointmentId='appointment';
+  view.appointmentSelected={id:'appointment',client_id:'client',client_name:'María Pérez',starts_at:'2026-11-30T15:00:00Z',ends_at:'2026-11-30T16:00:00Z',status:'COMPLETED',source:'INTERNAL',version:1,total_price:'45.00',deposit_required:'0.00',pickup_fee:'0.00',pickup_type:'NONE',client_notes:null,cancel_reason:null,created_by:'owner',needs_attention:false,items:[]} as never;
+  view.lines=[{product_id:'product',name:'Champú',quantity:2}];view.optionKind='products';view.appointments.set([]);fixture.detectChanges();
+  const root=fixture.nativeElement as HTMLElement;
+  const steps=[...root.querySelectorAll('section[aria-labelledby] h3')].map(heading=>heading.textContent?.trim());
+  expect(steps).toEqual(['1. Cliente','2. Cita opcional','3. Productos','4. Revisar']);
+  expect(root.textContent).toContain('María Pérez');
+  expect(root.textContent).toContain('Cita completada');
+  expect(root.textContent).toContain('Champú');
+  expect(root.querySelector('#sale-client-search')).toBeNull();
+  expect(root.textContent).toContain('Cambiar cliente');
+  view.showClients();fixture.detectChanges();
+  expect(root.querySelector('#sale-client-search')).not.toBeNull();
+  view.chooseClient({id:'another-client',first_name:'Ana',last_name:'Rojas'} as never);
+  expect(view.appointmentId).toBe('');
+  expect(view.appointmentSelected).toBeNull();
+  fixture.destroy();
+ });
+
+ it('separa en el detalle los cobros de cita del saldo de productos',async()=>{
+  const fixture=TestBed.createComponent(VentasComponent);
+  fixture.detectChanges();await fixture.whenStable();
+  const view=fixture.componentInstance;
+  view.selected.set({...sale,status:'CONFIRMED',client_name:'María Pérez',created_at:'2026-11-30T15:00:00Z',appointment_id:'appointment',total:'51.00',service_total:'45.00',product_total:'6.00',confirmed_appointment_payments:'20.00',confirmed_product_payments:'0.00',items:[{id:'item',kind:'PRODUCT',description:'Champú',quantity:2,unit_price:'3.00',line_total:'6.00'}]} as Sale);
+  view.paymentSummary.set({sale_id:'sale',status:'CONFIRMED',sale_total:'51.00',service_total:'45.00',product_total:'6.00',product_paid:'0.00',product_pending:'0.00',product_outstanding:'6.00',appointment_paid:'20.00'});
+  fixture.detectChanges();
+  const root=fixture.nativeElement as HTMLElement;
+  expect(root.querySelector('#sale-appointment-payments-title')?.textContent).toContain('Servicios y cobros de cita');
+  expect(root.querySelector('#sale-product-payments-title')?.textContent).toContain('Cobros de productos');
+  expect(root.textContent).toContain('Saldo de productos');
+  expect(root.textContent).toContain('S/ 6.00');
+  expect(root.textContent).toContain('Los pagos de la cita se consultan y registran por separado');
+  fixture.destroy();
  });
 
 });

@@ -16,7 +16,7 @@ Fecha: 2026-10-22. Estado: aprobado mediante «Bamos con la implementación» el
 
 Referencia: `Pandas11.sql`, migraciones `20261021090000`, `20261021093000`, `20261021100000` y servicio Angular. Se conservan FK de cliente/cita/producto, captura de precio, unicidad por cita activa, estados, versión e idempotencia. RLS exige rol OWNER/ADMIN además de permisos; las RPC realizan escrituras y restricciones de confirmación/anulación. `payments` conserva su FK obligatoria a cita.
 
-No se propone cambio de esquema ni migración para esta entrega. No se ejecutará el SQL raíz, reset o despliegue remoto. Sin nuevas dependencias, commits o pushes. Los cambios de carpetas se limitan a las dos páginas nuevas siguiendo la estructura actual; su creación forma parte del alcance a aprobar.
+La primera entrega no propuso cambios de esquema ni migraciones y no ejecutó el SQL raíz o despliegues remotos. La corrección de revisión aprobada el 2026-11-30 añade una RPC incremental solo local para búsqueda exacta de citas completadas; no agrega ni altera tablas. No se ejecutó el SQL raíz ni se hizo despliegue remoto. Sin nuevas dependencias, commits o pushes.
 
 ## Validación prevista
 
@@ -28,3 +28,13 @@ No se propone cambio de esquema ni migración para esta entrega. No se ejecutar�
 El resultado no cerrará cobro de mostrador ni inventario. Requisitos y validación en [requirements.md](requirements.md) y [validation.md](validation.md).
 
 Durante la validación se corrigió una carrera de restauración de sesión en AuthorizationService que impedía la recarga directa comercial. Se reconsulta una carga invalidada solo si existe identidad vigente, conservando la denegación tras salida; se añadió prueba de regresión. Sin cambio de permisos, SQL ni alcance de pagos.
+
+## Correcciones de revisión — 2026-11-30
+
+El usuario aprobó añadir `search_completed_appointments_for_client` como RPC/migración incremental para aplicar el filtro exacto por cliente antes de paginar; la RPC general de agenda permanece sin cambios. Filtra citas INTERNAL/COMPLETED, búsqueda y página en servidor y exige `appointments.read` junto con `sales.manage` mediante el guard OWNER/ADMIN existente. La aprobación es solo para implementación/validación local, sin despliegue remoto. También se conserva el UUID de un cobro con respuesta incierta impidiendo cerrar la venta o iniciar otra hasta reintentar el mismo envío.
+
+La búsqueda compartida del borrador se limpia al cambiar de sección, no al paginar o buscar en la sección actual. `start()` también limpia el término para que un borrador nuevo no herede filtros del anterior.
+
+## Ajuste visual aprobado — 2026-11-30
+
+El usuario aprobó reorganizar `/ventas`: listado con «Nueva venta» principal y filas reconocibles; borrador ordenado en Cliente, Cita opcional, Productos y Revisar, con selecciones visibles y corregibles; detalle separado entre líneas/total, cobros de cita, saldo/cobros de productos y acciones; estilos distintos para confirmar y anular, conservando la elección explícita de reposición y el aviso de que confirmar no acredita dinero. Se conserva el formato monetario, los permisos, los UUID/payload idempotentes, validaciones y llamadas existentes. No se modifica esquema, RPC, RLS ni reglas de negocio.
