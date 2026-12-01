@@ -19,11 +19,11 @@ export class EmpleadosComponent implements OnInit,OnDestroy {
   private revision=0;
   columns:TableColumn[]=[
     {key:'employee_name',label:'Nombre',editable:false},
+    {key:'profile_id',label:'Perfil vinculado',formOnly:true,createOnly:true,options:[{label:'Selecciona un perfil activo',value:''}]},
     {key:'phone',label:'Teléfono',required:false},
     {key:'skill_level',label:'Habilidad',options:[{value:'ASSISTANT',label:'Asistente: baño'},{value:'ALL_SERVICES',label:'Baño y corte'}]},
     {key:'active',label:'Estado',options:[{value:'true',label:'Activo'},{value:'false',label:'Inactivo'}]},
     {key:'profile_active',label:'Cuenta activa',editable:false},
-    {key:'profile_id',label:'Perfil vinculado',formOnly:true,editable:false,options:[{label:'Selecciona un perfil activo',value:''}],helpText:'Se fija al crear. No concede roles ni acceso al panel.'},
   ];
   toggleRow(id:string):void{
     if(this.expandedRowId()===id){this.expandedRowId.set(null);return;}

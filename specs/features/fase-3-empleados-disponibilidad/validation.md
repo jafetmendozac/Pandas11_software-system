@@ -80,3 +80,7 @@ El usuario autorizó mejorar la página existente con `pandas-ui-ux`. Recorrido 
 Se cambió el título a «Personal y horarios», se añadió una guía breve, se renombró la acción a «Ver horarios» y se muestra el nombre de la persona seleccionada sobre el calendario. Sin selección, el encabezado explica que se ven horario y bloqueos generales. «Cuenta activa» sustituye la etiqueta técnica; las ayudas de turnos y ausencias distinguen datos personales de los del local. RN-01, RN-03, RN-06, RN-07 y RN-10 siguen aplicando; no se cambió el cálculo, las consultas, los permisos, los valores de habilidad ni la advertencia de que la consulta no reserva capacidad.
 
 `npm run build` pasó con la advertencia CSS preexistente de `inicio.component.css` (118 bytes). Las 10 pruebas focalizadas de empleados/calendario pasaron en ChromeHeadless; `git diff --check` pasó. No se modificó Supabase ni se instaló ninguna dependencia. No se realizó una revisión visual manual de esta página en navegador; la revisión UX se basó en componentes y especificaciones.
+
+## 2026-11-30 — Selector de perfil al añadir empleados
+
+F3-02 y RN-03/RN-07: el perfil vinculado vuelve a ser obligatorio y visible al crear, y queda fuera del formulario de edición. Las tres pruebas focalizadas de Empleados pasaron en Chrome Headless. La prueba del alta abrió el diálogo desde su botón y comprobó la selección disponible, el bloqueo sin perfil, el envío con perfil y la conservación del formulario ante un rechazo. Se usó un servicio simulado.
