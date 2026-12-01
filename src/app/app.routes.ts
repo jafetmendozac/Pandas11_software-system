@@ -30,7 +30,7 @@ import { authGuard, guestGuard, profileGuard, selectedRoleGuard } from './shared
 import { salesGuard } from './shared/guards/sales.guard';
 
 export const routes: Routes = [
-  { path: '', pathMatch: 'full', loadComponent: () => import('./pages/inicio/inicio.component').then(m => m.InicioComponent), title: 'Spa Boutique Pandas 11 | Baño y corte canino en Trujillo' },
+  { path: '', pathMatch: 'full', loadComponent: () => import('./pages/inicio/inicio.component').then(m => m.InicioComponent), title: 'Pandas11 | Spa canino en Trujillo' },
   { path: 'access-denied', loadComponent: () => import('./pages/auth-pages/access-denied/access-denied.component').then(m => m.AccessDeniedComponent), title: 'Acceso restringido | Pandas 11' },
   {
     path: '',
