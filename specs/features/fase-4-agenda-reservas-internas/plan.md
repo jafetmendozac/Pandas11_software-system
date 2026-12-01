@@ -145,3 +145,7 @@ Cada acción «Añadir otro servicio» crea una fila para la misma mascota y sug
 La solicitud posterior sustituyó la presentación de una tarjeta por servicio por una tarjeta por mascota. El cambio aprobado el 2026-11-13 la limita finalmente a una única tarjeta de mascota por cita. `MultiSelectComponent` conserva la selección de varios servicios y cada servicio sigue siendo un `DraftItem` independiente para preservar el contrato RPC y sus etapas.
 
 Sugerir la secuencia al resolver las cotizaciones, incluso cuando respondan fuera de orden; actualizar solo los inicios automáticos y conservar las horas editadas por el usuario. Al desmarcar y volver a marcar un servicio ya guardado durante la misma edición, conservar su identificador y snapshot. Los filtros y vistas de la agenda reutilizan `CustomSelectComponent`. Verificar alta, edición, permisos, snapshot, disponibilidad y vista móvil; documentar resultados sin migración ni cambios remotos.
+
+## Ajuste táctil aprobado
+
+En `/calendario` se añade el grupo de vistas para punteros táctiles. La apertura del alta con toque breve pasa por `dateClick` de FullCalendar y por la misma comprobación de permisos que usa «Añadir cita». En escritorio queda disponible la selección por arrastre. La ficha sigue abriendo desde el evento. Se verifican F4-UI-05 y F4-UI-06 con pruebas focalizadas y compilación.

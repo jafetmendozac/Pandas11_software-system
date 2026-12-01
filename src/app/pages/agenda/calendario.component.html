@@ -19,7 +19,18 @@
       <h2 aria-live="polite" class="text-center text-lg font-medium text-gray-800 dark:text-white/90">{{ calendarTitle() }}</h2>
       <div class="flex items-center justify-center gap-2 sm:justify-end">
         <button type="button" (click)="navigate('today')" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Hoy</button>
-        <div class="w-32"><app-custom-select [options]="viewSelectOptions" [value]="currentView()" (valueChange)="selectView($event)" ariaLabel="Vista del calendario" /></div>
+        <div class="w-32 any-pointer-coarse:hidden"><app-custom-select [options]="viewSelectOptions" [value]="currentView()" (valueChange)="selectView($event)" ariaLabel="Vista del calendario" /></div>
+      </div>
+      <div role="group" aria-label="Vista del calendario" class="hidden w-full grid-cols-4 gap-1.5 any-pointer-coarse:grid sm:w-auto">
+        @for(view of viewOptions;track view.key){
+          <button type="button" (click)="changeView(view.key)" [attr.aria-pressed]="currentView()===view.key"
+            class="min-h-11 min-w-11 touch-manipulation rounded-lg border px-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-500"
+            [class]="currentView()===view.key
+              ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-300'
+              : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'">
+            {{ view.label }}
+          </button>
+        }
       </div>
     </nav>
     <div class="mt-5 flex flex-wrap items-end gap-4 border-y border-gray-100 bg-gray-50/50 px-6 py-4 dark:border-gray-800 dark:bg-gray-900/30">

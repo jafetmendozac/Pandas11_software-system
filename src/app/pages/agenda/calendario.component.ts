@@ -68,8 +68,13 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
  async ngOnInit():Promise<void>{
   this.options.set({...calendarAppearance,plugins:[themePlugin,dayGridPlugin,multiMonthPlugin,timeGridPlugin,interactionPlugin],initialView:'dayGridMonth',locale:esLocale,timeZone:'America/Lima',direction:document.documentElement.dir==='rtl'?'rtl':'ltr',allDaySlot:false,
    headerToolbar:false,slotMinTime:'00:00:00',slotMaxTime:'24:00:00',height:'auto',slotEventOverlap:false,
-   selectable:this.authorization.has('appointments.manage'),editable:false,events:[],
-   select:info=>this.openNew(info.startStr.includes('T')?info.startStr.slice(0,19):`${info.startStr}T07:00:00`),
+   selectable:this.authorization.has('appointments.manage')&&!window.matchMedia('(pointer: coarse)').matches,selectMinDistance:5,editable:false,events:[],
+   dateClick:info=>{
+    if(info.jsEvent.type!=='touchcancel')this.openCalendarSlot(info.dateStr);
+   },
+   select:info=>{
+    if(!info.jsEvent?.type.startsWith('touch'))this.openCalendarSlot(info.startStr);
+   },
    datesSet:info=>{this.calendarTitle.set(info.view.title);this.currentView.set(info.view.type);if(this.rangeFrom===info.startStr&&this.rangeUntil===info.endStr)return;this.rangeFrom=info.startStr;this.rangeUntil=info.endStr;void this.loadRange();},
    eventClick:info=>{const id=info.event.extendedProps['appointmentId'];if(typeof id==='string')void this.openAppointment(id);},
    eventContent:info=>{
@@ -101,6 +106,10 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
   }catch(error){this.error.set(workError(error));}finally{this.optionsLoading.set(false);}
  }
  navigate(direction:'prev'|'next'|'today'):void{this.calendar?.getApi()[direction]();}
+ private openCalendarSlot(date:string):void{
+  if(this.isOpen())return;
+  this.openNew(date.includes('T')?date.slice(0,19):`${date}T07:00:00`);
+ }
  changeView(view:string):void{
   if(!this.viewOptions.some(option=>option.key===view))return;
   const wasEmployeeDay=this.currentView()==='timeGridDay';

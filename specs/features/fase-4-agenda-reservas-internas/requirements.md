@@ -134,3 +134,8 @@ El usuario pidió originalmente elegir varios servicios en un mismo selector y s
 
 - F4-UI-03 (RN-03, RN-11/RN-12, RN-14/RN-15; F4-02/F4-04/F4-05/F4-06): mostrar una sola tarjeta de mascota con selección múltiple de servicios. Cada servicio conserva sus horarios, etapas, trabajador y tarifa, sin duplicar la combinación mascota/servicio.
 - F4-UI-04 (RN-13; F4-11/F4-12): empleado, estado y vista mes/año/semana/día utilizan el selector compartido y conservan su comportamiento de filtrado y navegación.
+
+## Interacción táctil de la agenda
+
+- F4-UI-05 (RN-13; F4-UI-04): en dispositivos con puntero táctil, Mes, Año, Semana y Día son botones de al menos 44 px y anuncian la vista activa. En escritorio se conserva el selector compartido.
+- F4-UI-06 (RN-01, RN-13; F4-02/F4-11): un toque breve en una cita abre su ficha y un toque breve en una fecha u hora vacía abre el alta solo si hay permiso. Un toque cancelado o un desplazamiento no abre el alta. Se conservan la hora de Lima y las validaciones al guardar.
