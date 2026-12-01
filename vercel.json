@@ -3,6 +3,14 @@
   "framework": "angular",
   "buildCommand": "node scripts/vercel-environment.mjs && npm run build",
   "outputDirectory": "dist/ng-tailadmin/browser",
+  "headers": [
+    {
+      "source": "/((?!.*\\.).+)",
+      "headers": [
+        { "key": "X-Robots-Tag", "value": "noindex" }
+      ]
+    }
+  ],
   "rewrites": [
     { "source": "/(.*)", "destination": "/index.html" }
   ]
