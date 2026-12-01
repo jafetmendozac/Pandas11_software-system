@@ -1,50 +1,280 @@
-<app-page-breadcrumb pageTitle="Ventas"/><app-component-card title="Registro de ventas"><div class="space-y-4 text-gray-800 dark:text-gray-100">
-<form (ngSubmit)="load()" class="flex flex-wrap gap-2"><input aria-label="Buscar ventas" name="search" [(ngModel)]="search" [class]="field" placeholder="Buscar por cliente"><button [class]="button">Buscar</button>@if(auth.has('sales.manage')){<button type="button" [class]="button" (click)="start()" [disabled]="busy() || !!pending">Nueva venta</button>}</form>
-@if(error()){<p role="alert" class="text-error-600 dark:text-error-400">{{error()}}</p>}
-@if(creating()){
-<section class="space-y-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700"><h2 class="font-semibold">Nuevo borrador</h2><p>Cliente: {{clientName || 'Selecciona un cliente'}} · {{appointmentId ? 'Con cita seleccionada' : 'Sin cita'}}</p>
-<fieldset [disabled]="busy() || !!pending" class="space-y-3">
-<div class="flex flex-wrap gap-2"><button [class]="button" (click)="options('clients')">Clientes</button>@if(clientId && auth.has('appointments.read')){<button [class]="button" (click)="options('appointments')">Citas completadas</button>}@if(auth.has('products.read')){<button [class]="button" (click)="options('products')">Productos</button>}<button [class]="button" (click)="appointmentId=''">Quitar cita</button></div>
-<form (ngSubmit)="options()" class="flex gap-2"><input aria-label="Buscar opciones" name="options" [(ngModel)]="optionSearch" [class]="field"><button [class]="button">Buscar</button></form>
-@for(c of clients();track c.id){<button [class]="button" (click)="chooseClient(c)">{{c.first_name}} {{c.last_name}}</button>}
-@for(a of appointments();track a.id){<button [class]="button" (click)="appointmentId=a.id">{{a.client_name}} · {{a.starts_at}} · S/ {{money(a.total_price)}}</button>}
-@for(p of products();track p.id){<button [class]="button" (click)="add(p)">{{p.name}} · S/ {{money(p.price)}}</button>}
-<div class="flex gap-2"><button [class]="button" (click)="options(optionKind,optionPage-1)" [disabled]="optionPage===1">Anterior</button><span>Página {{optionPage}}</span><button [class]="button" (click)="options(optionKind,optionPage+1)" [disabled]="optionPage*10>=optionTotal">Siguiente</button></div>
-@for(l of lines;track l.product_id){<label class="block">{{l.name}}<input type="number" min="1" max="1000000" step="1" [(ngModel)]="l.quantity" [class]="field"></label><button [class]="button" (click)="lines.splice($index,1)">Quitar</button>}
-</fieldset><p>Los servicios y el total se obtienen al guardar. Al confirmar se descontará stock. El cobro de productos se registra después de confirmar.</p>
-<button [class]="button" (click)="create()" [disabled]="busy()">{{pending ? 'Reintentar mismo envío' : 'Guardar borrador'}}</button> <button [class]="button" (click)="creating.set(false)" [disabled]="busy() || !!pending">Cancelar</button></section>}
-@if(loading()){<p role="status">Cargando…</p>}@else{@for(s of rows();track s.id){<div class="flex flex-wrap justify-between gap-3 border-b border-gray-200 py-3 dark:border-gray-700"><div><strong>{{s.client_name}}</strong><p>{{label(s)}} · S/ {{money(s.total)}}</p></div><button [class]="button" (click)="detail(s)" [disabled]="busy()">Ver detalle</button></div>}@empty{<p>No hay ventas.</p>}}
-<div class="flex flex-wrap gap-3"><button [class]="button" (click)="load(page-1)" [disabled]="page===1 || loading()">Anterior</button><span>Página {{page}} · {{total}} ventas</span><button [class]="button" (click)="load(page+1)" [disabled]="page*10>=total || loading()">Siguiente</button></div>
-</div></app-component-card>
-@if(selected();as s){<div class="fixed inset-0 z-99999 flex items-center justify-center bg-gray-950/70 p-4"><section role="dialog" aria-modal="true" aria-labelledby="sale-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-xl bg-white p-6 text-gray-800 dark:bg-gray-900 dark:text-gray-100">
-<button cdkFocusInitial [class]="button" (click)="close()" [attr.aria-disabled]="busy()">Cerrar</button><h2 id="sale-title" class="my-3 text-xl font-semibold">{{s.client_name}} · {{label(s)}}</h2>
-@for(i of s.items;track i.id){<p class="border-b border-gray-200 py-2 dark:border-gray-700">{{i.description}} · {{i.quantity}} × S/ {{money(i.unit_price)}} = S/ {{money(i.line_total)}}</p>}
-<p class="my-3 font-semibold">Total: S/ {{money(s.total)}}</p><p>Servicios de cita: S/ {{money(s.service_total)}} · cobrado en cita: S/ {{money(s.confirmed_appointment_payments)}}</p>
-<p>Productos: S/ {{money(s.product_total)}} · cobrado: S/ {{money(s.confirmed_product_payments)}}</p>
-@if(s.appointment_id && auth.has('payments.read')){<a routerLink="/pagos" [queryParams]="{cita:s.appointment_id}" class="text-brand-500 underline">Ver pagos de la cita</a>}
-@if(s.status==='DRAFT'){<p>Confirmar registra la venta y descuenta stock; el pago se verifica por separado.</p>}
-@if(paymentSummary();as ps){@if(s.status==='CONFIRMED' && hasProducts(s)){
-<section class="my-4 space-y-3 rounded-lg border border-gray-200 p-3 dark:border-gray-700"><h3 class="font-semibold">Cobros de productos</h3>
-<p>Confirmado S/ {{money(ps.product_paid)}} · pendiente de verificar S/ {{money(ps.product_pending)}} · saldo S/ {{money(ps.product_outstanding)}}</p>
-@if(auth.has('sale_payments.create')){<div class="grid gap-2 sm:grid-cols-2"><label>Importe<input [(ngModel)]="paymentAmount" [class]="field" inputmode="decimal" [disabled]="busy() || !!pendingPayment"></label>
-<label>Método<select [(ngModel)]="paymentMethod" [class]="field" [disabled]="busy() || !!pendingPayment"><option value="CASH">Efectivo</option><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="CARD">Tarjeta</option><option value="TRANSFER">Transferencia</option></select></label>
-<label>Operación (opcional)<input [(ngModel)]="operationCode" [class]="field" maxlength="120" [disabled]="busy() || !!pendingPayment"></label><label>Referencia (opcional)<input [(ngModel)]="externalRef" [class]="field" maxlength="120" [disabled]="busy() || !!pendingPayment"></label></div>
-<button [class]="button" (click)="registerPayment()" [disabled]="busy()">{{pendingPayment?'Reintentar mismo cobro':'Registrar cobro pendiente'}}</button>}
-<p>El propietario verifica el cobro con <a routerLink="/caja" class="text-brand-500 underline">caja abierta</a>. Registrar no confirma recepción.</p>
-@for(p of paymentRows();track p.id){<div class="border-t border-gray-200 py-2 dark:border-gray-700"><strong>S/ {{money(p.amount)}} · {{paymentMethods[p.method]}} · {{paymentStatuses[p.status]}}</strong>
-@if(p.rejection_reason){<p>Rechazo: {{p.rejection_reason}}</p>}
-@if(p.status==='PENDING' && auth.has('sale_payments.verify')){<div class="flex flex-wrap gap-2"><button [class]="button" (click)="decidePayment(p,true)" [disabled]="busy()">Verificar</button><input aria-label="Motivo de rechazo" [(ngModel)]="rejectionReason" [class]="field" maxlength="500" placeholder="Motivo de rechazo"><button [class]="button" (click)="decidePayment(p,false)" [disabled]="busy()">Rechazar</button></div>}
-</div>}@empty{<p>No hay cobros de productos.</p>}
-<div class="flex gap-2"><button [class]="button" (click)="loadPayments(s.id,paymentPage-1)" [disabled]="paymentPage===1 || busy()">Anterior</button><span>Página {{paymentPage}} · {{paymentTotal}}</span><button [class]="button" (click)="loadPayments(s.id,paymentPage+1)" [disabled]="paymentPage*10>=paymentTotal || busy()">Siguiente</button></div>
-</section>}}
-@if(s.inventory_disposition){<p>Mercadería al anular: {{s.inventory_disposition === 'RESTOCK' ? 'Repuesta al inventario' : 'Sin reposición'}}.</p>}
-@if(s.requires_resolution){<p role="status">Cobro conservado: requiere resolución, sin devolución automática.</p>}
-@if(s.cancel_reason){<p>Motivo: {{s.cancel_reason}}</p>}
-@if(error()){<p role="alert" class="text-error-600 dark:text-error-400">{{error()}}</p>}
-@if(conflict){<button [class]="button" (click)="reloadDetail()">Recargar venta</button>}
-@if(auth.has('sales.manage') && s.status!=='CANCELLED'){
-@if(canConfirm(s)){<button [class]="button" (click)="action()" [disabled]="busy() || conflict">{{hasProducts(s) ? 'Confirmar venta y salida de stock' : 'Confirmar venta de servicios'}}</button>}
-@if(canCancel(s)){
-@if(needsDisposition(s)){<label class="block">Mercadería al anular<select name="disposition" [(ngModel)]="disposition" [class]="field" [disabled]="busy()"><option value="">Selecciona una opción</option><option value="RESTOCK">Reponer todas las unidades (aptas para venta)</option><option value="NO_RESTOCK">No reponer (no recuperadas o no aptas)</option></select></label>}
-<p>Los pagos se conservan; la anulación no devuelve dinero.</p><label class="block">Motivo de anulación<textarea [(ngModel)]="reason" maxlength="500" [class]="field"></textarea></label><button [class]="button" (click)="action(true)" [disabled]="busy() || conflict">Anular venta</button>}@else{<p>Solo el propietario puede anular esta venta.</p>}}
-</section></div>}
+<app-page-breadcrumb pageTitle="Ventas" />
+<app-component-card title="Registro de ventas">
+	<div class="space-y-5 text-gray-800 dark:text-gray-100">
+		<div class="flex flex-col gap-4 border-b border-gray-200 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-gray-700">
+			<form (ngSubmit)="load(1)" class="grid min-w-0 flex-1 gap-2 sm:max-w-2xl sm:grid-cols-[minmax(0,1fr)_auto]">
+				<label for="sales-search" class="block text-sm font-medium sm:col-span-2">Buscar ventas por cliente</label>
+				<input id="sales-search" name="search" [(ngModel)]="search" [class]="field" autocomplete="off" />
+				<button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:hover:bg-gray-800">Buscar</button>
+			</form>
+			@if (auth.has('sales.manage')) {
+				<button type="button" class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" (click)="start()" [disabled]="busy() || !!pending">Nueva venta</button>
+			}
+		</div>
+
+		@if (error()) { <p role="alert" class="rounded-lg bg-error-50 p-3 text-error-700 dark:bg-error-500/10 dark:text-error-400">{{error()}}</p> }
+
+		@if (creating()) {
+			<section aria-labelledby="sale-draft-title" class="space-y-5 rounded-xl border border-gray-200 p-4 sm:p-5 dark:border-gray-700">
+				<header class="space-y-1">
+					<h2 id="sale-draft-title" class="text-lg font-semibold">Nuevo borrador</h2>
+					<p class="text-sm text-gray-600 dark:text-gray-300">Selecciona el cliente, vincula una cita si corresponde y añade productos.</p>
+					<ol class="flex flex-wrap gap-x-4 gap-y-1 pt-2 text-xs font-medium text-gray-500 dark:text-gray-400" aria-label="Pasos del borrador">
+						<li>1. Cliente</li><li>2. Cita opcional</li><li>3. Productos</li><li>4. Revisar</li>
+					</ol>
+				</header>
+
+				<fieldset [disabled]="busy() || !!pending" class="space-y-5">
+					<section aria-labelledby="sale-client-step" class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<h3 id="sale-client-step" class="font-semibold">1. Cliente</h3>
+							@if (clientId) { <span class="rounded-full bg-success-50 px-3 py-1 text-sm font-medium text-success-700 dark:bg-success-500/10 dark:text-success-400">{{clientName}}</span> }
+						</div>
+						@if (!clientId) { <p class="text-sm text-gray-600 dark:text-gray-300">Elige el cliente de esta venta.</p> }
+						@if (clientId && !clientPickerOpen) {
+							<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:hover:bg-gray-800" (click)="showClients()">Cambiar cliente</button>
+						}
+						@if (optionKind === 'clients' && (!clientId || clientPickerOpen)) {
+							<form (ngSubmit)="options('clients', 1)" class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+								<label for="sale-client-search" class="sr-only">Buscar cliente</label>
+								<input id="sale-client-search" name="options" [(ngModel)]="optionSearch" [class]="field" placeholder="Nombre del cliente" autocomplete="off" />
+								<button type="submit" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Buscar clientes</button>
+							</form>
+							<div class="grid gap-2 sm:grid-cols-2">
+								@for (c of clients(); track c.id) {
+									<button type="button" class="rounded-lg border p-3 text-start hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700"
+										[class.border-brand-500]="clientId === c.id" [class.bg-brand-50]="clientId === c.id" [class.dark:bg-brand-500/10]="clientId === c.id"
+										[attr.aria-pressed]="clientId === c.id" (click)="chooseClient(c)">{{c.first_name}} {{c.last_name}}</button>
+								} @empty { <p class="text-sm text-gray-500 dark:text-gray-400">No hay clientes para mostrar con esta búsqueda.</p> }
+							</div>
+							<div class="flex items-center gap-2 text-sm">
+								<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50 dark:border-gray-700" (click)="options('clients', optionPage - 1)" [disabled]="optionPage === 1">Anterior</button>
+								<span>Página {{optionPage}} · {{optionTotal}} clientes</span>
+								<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50 dark:border-gray-700" (click)="options('clients', optionPage + 1)" [disabled]="optionPage * 10 >= optionTotal">Siguiente</button>
+							</div>
+						}
+					</section>
+
+					<section aria-labelledby="sale-appointment-step" class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<h3 id="sale-appointment-step" class="font-semibold">2. Cita opcional</h3>
+							@if (appointmentId) { <span class="rounded-full bg-brand-50 px-3 py-1 text-sm font-medium text-brand-700 dark:bg-brand-500/10 dark:text-brand-300">Cita vinculada</span> }
+						</div>
+						@if (appointmentSelected; as appointment) {
+							<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-200 bg-brand-50/60 p-3 dark:border-brand-500/30 dark:bg-brand-500/10">
+								<div><p class="font-medium">{{appointment.client_name}}</p><p class="text-sm text-gray-600 dark:text-gray-300">{{date(appointment.starts_at)}} · Cita completada · S/ {{money(appointment.total_price)}}</p></div>
+								<button type="button" class="text-sm font-medium text-gray-700 underline underline-offset-2 dark:text-gray-200" (click)="clearAppointment()">Quitar cita</button>
+							</div>
+						} @else {
+							<p class="text-sm text-gray-600 dark:text-gray-300">{{clientId ? 'Puedes asociar una cita completada del mismo cliente o continuar sin cita.' : 'Primero selecciona un cliente para buscar una cita.'}}</p>
+						}
+						@if (clientId && auth.has('appointments.read')) {
+							<div class="flex flex-wrap gap-2">
+								<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:hover:bg-gray-800" (click)="options('appointments', 1)">Buscar citas completadas</button>
+								@if (appointmentId) { <button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="clearAppointment()">Continuar sin cita</button> }
+							</div>
+						}
+						@if (optionKind === 'appointments') {
+							<form (ngSubmit)="options('appointments', 1)" class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+								<label for="sale-appointment-search" class="sr-only">Buscar cita completada</label>
+								<input id="sale-appointment-search" name="options" [(ngModel)]="optionSearch" [class]="field" placeholder="Buscar citas completadas" autocomplete="off" />
+								<button type="submit" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Buscar citas</button>
+							</form>
+							<div class="space-y-2">
+								@for (a of appointments(); track a.id) {
+									<button type="button" class="flex w-full flex-wrap items-center justify-between gap-2 rounded-lg border p-3 text-start hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700"
+										[class.border-brand-500]="appointmentId === a.id" [class.bg-brand-50]="appointmentId === a.id" [class.dark:bg-brand-500/10]="appointmentId === a.id"
+										[attr.aria-pressed]="appointmentId === a.id" (click)="chooseAppointment(a)"><span><strong>{{a.client_name}}</strong><span class="block text-sm text-gray-600 dark:text-gray-300">{{date(a.starts_at)}} · Cita completada</span></span><span class="font-medium">S/ {{money(a.total_price)}}</span></button>
+								} @empty { <p class="text-sm text-gray-500 dark:text-gray-400">No hay citas completadas de este cliente en esta página.</p> }
+							</div>
+							<div class="flex items-center gap-2 text-sm">
+								<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50 dark:border-gray-700" (click)="options('appointments', optionPage - 1)" [disabled]="optionPage === 1">Anterior</button>
+								<span>Página {{optionPage}} · {{optionTotal}} resultados</span>
+								<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50 dark:border-gray-700" (click)="options('appointments', optionPage + 1)" [disabled]="optionPage * 10 >= optionTotal">Siguiente</button>
+							</div>
+						}
+					</section>
+
+					<section aria-labelledby="sale-products-step" class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+						<div class="flex flex-wrap items-center justify-between gap-2">
+							<h3 id="sale-products-step" class="font-semibold">3. Productos</h3>
+							<span class="text-sm text-gray-600 dark:text-gray-300">{{lines.length}} seleccionados</span>
+						</div>
+						@if (auth.has('products.read')) {
+							<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:hover:bg-gray-800" (click)="options('products', 1)">Añadir productos</button>
+						}
+						<div class="space-y-2">
+							@for (l of lines; track l.product_id) {
+								<div class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:items-end dark:border-gray-700">
+									<p class="font-medium">{{l.name}}</p>
+									<label class="block text-sm font-medium">Unidades
+										<input type="number" min="1" max="1000000" step="1" [(ngModel)]="l.quantity" [name]="'quantity-' + l.product_id" [class]="field" />
+									</label>
+									<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="lines.splice($index, 1)">Quitar</button>
+								</div>
+							} @empty { <p class="text-sm text-gray-600 dark:text-gray-300">Aún no hay productos añadidos. Si la venta es solo de servicios, puedes continuar sin productos.</p> }
+						</div>
+						@if (optionKind === 'products') {
+							<form (ngSubmit)="options('products', 1)" class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+								<label for="sale-product-search" class="sr-only">Buscar producto</label>
+								<input id="sale-product-search" name="options" [(ngModel)]="optionSearch" [class]="field" placeholder="Nombre del producto" autocomplete="off" />
+								<button type="submit" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Buscar productos</button>
+							</form>
+							<div class="grid gap-2 sm:grid-cols-2">
+								@for (p of products(); track p.id) {
+									<button type="button" class="flex items-center justify-between gap-2 rounded-lg border border-gray-200 p-3 text-start hover:border-brand-500 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700" (click)="add(p)"><span class="font-medium">{{p.name}}</span><span class="shrink-0 text-sm">S/ {{money(p.price)}}</span></button>
+								} @empty { <p class="text-sm text-gray-500 dark:text-gray-400">No hay productos para mostrar con esta búsqueda.</p> }
+							</div>
+							<div class="flex items-center gap-2 text-sm">
+								<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50 dark:border-gray-700" (click)="options('products', optionPage - 1)" [disabled]="optionPage === 1">Anterior</button>
+								<span>Página {{optionPage}} · {{optionTotal}} productos</span>
+								<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50 dark:border-gray-700" (click)="options('products', optionPage + 1)" [disabled]="optionPage * 10 >= optionTotal">Siguiente</button>
+							</div>
+						}
+					</section>
+
+					<section aria-labelledby="sale-review-step" class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+						<h3 id="sale-review-step" class="font-semibold">4. Revisar</h3>
+						<dl class="grid gap-3 rounded-lg bg-gray-50 p-4 text-sm sm:grid-cols-2 dark:bg-gray-800/70">
+							<div><dt class="text-gray-500 dark:text-gray-400">Cliente</dt><dd class="font-medium">{{clientName || 'Sin seleccionar'}}</dd></div>
+							<div><dt class="text-gray-500 dark:text-gray-400">Cita</dt><dd class="font-medium">{{appointmentSelected ? date(appointmentSelected.starts_at) : 'Sin cita'}}</dd></div>
+							<div class="sm:col-span-2"><dt class="text-gray-500 dark:text-gray-400">Productos</dt><dd class="font-medium">{{lines.length ? lines.length + ' tipos seleccionados' : 'Ninguno'}}</dd></div>
+						</dl>
+						<p class="text-sm text-gray-600 dark:text-gray-300">Los servicios vinculados y el total definitivo los devuelve el servidor al guardar. Al confirmar la venta se descuenta stock; eso no confirma dinero. Los cobros de productos se registran después de confirmar.</p>
+						<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+							<button type="button" class="min-h-11 rounded-lg border border-gray-300 px-4 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="creating.set(false)" [disabled]="busy() || !!pending">Cancelar</button>
+							<button type="button" class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" (click)="create()" [disabled]="busy()">{{pending ? 'Reintentar mismo envío' : 'Guardar borrador'}}</button>
+						</div>
+					</section>
+				</fieldset>
+			</section>
+		}
+
+		@if (loading()) { <p role="status" class="py-4 text-sm text-gray-600 dark:text-gray-300">Cargando ventas…</p> }
+		@else {
+			<div class="overflow-hidden rounded-xl border border-gray-200 dark:border-gray-700">
+				@for (s of rows(); track s.id) {
+					<article class="flex flex-col gap-4 border-b border-gray-200 p-4 last:border-b-0 sm:flex-row sm:items-center sm:justify-between sm:px-5 dark:border-gray-700">
+						<div class="min-w-0 space-y-2">
+							<div class="flex flex-wrap items-center gap-2">
+								<span class="rounded-full px-2.5 py-1 text-xs font-semibold" [class.bg-warning-50]="s.status === 'DRAFT'" [class.text-warning-700]="s.status === 'DRAFT'" [class.dark:bg-warning-500/10]="s.status === 'DRAFT'" [class.dark:text-warning-400]="s.status === 'DRAFT'" [class.bg-success-50]="s.status === 'CONFIRMED'" [class.text-success-700]="s.status === 'CONFIRMED'" [class.dark:bg-success-500/10]="s.status === 'CONFIRMED'" [class.dark:text-success-400]="s.status === 'CONFIRMED'" [class.bg-gray-100]="s.status === 'CANCELLED'" [class.text-gray-700]="s.status === 'CANCELLED'" [class.dark:bg-gray-800]="s.status === 'CANCELLED'" [class.dark:text-gray-300]="s.status === 'CANCELLED'">{{label(s)}}</span>
+								@if (s.appointment_id) { <span class="text-xs text-gray-500 dark:text-gray-400">Con cita</span> } @else { <span class="text-xs text-gray-500 dark:text-gray-400">Venta de mostrador</span> }
+							</div>
+							<h2 class="truncate font-semibold text-gray-900 dark:text-white">{{s.client_name}}</h2>
+							<p class="text-sm text-gray-600 dark:text-gray-300">{{date(s.created_at)}} · {{s.items.length}} líneas</p>
+						</div>
+						<div class="flex items-center justify-between gap-4 sm:justify-end">
+							<p class="text-end"><span class="block text-xs text-gray-500 dark:text-gray-400">Total</span><strong class="text-lg">S/ {{money(s.total)}}</strong></p>
+							<button type="button" class="min-h-10 shrink-0 rounded-lg border border-brand-600 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-brand-400 dark:text-brand-300 dark:hover:bg-brand-500/10" (click)="detail(s)" [disabled]="busy()">Ver detalle</button>
+						</div>
+					</article>
+				} @empty {
+					<div class="space-y-1 p-5"><p class="font-medium">No hay ventas para mostrar.</p><p class="text-sm text-gray-600 dark:text-gray-300">Prueba otra búsqueda o crea una venta nueva.</p></div>
+				}
+			</div>
+			<nav class="flex flex-wrap items-center gap-2" aria-label="Paginación de ventas">
+				<button type="button" class="min-h-10 rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="load(page - 1)" [disabled]="page === 1 || loading()">Anterior</button>
+				<span class="inline-flex min-h-10 items-center rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium dark:bg-gray-800">Página {{page}} · {{total}} ventas</span>
+				<button type="button" class="min-h-10 rounded-lg border border-gray-300 px-4 py-2 text-sm hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="load(page + 1)" [disabled]="page * 10 >= total || loading()">Siguiente</button>
+			</nav>
+		}
+	</div>
+</app-component-card>
+
+@if (selected(); as s) {
+	<div class="fixed inset-0 z-99999 flex items-end justify-center bg-gray-950/70 p-0 sm:items-center sm:p-4">
+		<section role="dialog" aria-modal="true" aria-labelledby="sale-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="max-h-[94vh] w-full max-w-2xl overflow-y-auto rounded-t-xl bg-white p-4 text-gray-800 sm:max-h-[90vh] sm:rounded-xl sm:p-6 dark:bg-gray-900 dark:text-gray-100">
+			<header class="flex items-start justify-between gap-4 border-b border-gray-200 pb-4 dark:border-gray-700">
+				<div class="min-w-0">
+					<span class="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold dark:bg-gray-800">{{label(s)}}</span>
+					<h2 id="sale-title" class="mt-2 truncate text-xl font-semibold">{{s.client_name}}</h2>
+					<p class="text-sm text-gray-600 dark:text-gray-300">{{s.appointment_id ? 'Venta vinculada a cita' : 'Venta de mostrador'}} · {{date(s.created_at)}}</p>
+				</div>
+				<button cdkFocusInitial type="button" class="min-h-10 shrink-0 rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:hover:bg-gray-800" (click)="close()" [attr.aria-disabled]="busy() || !!pendingPayment">Cerrar</button>
+			</header>
+
+			<div class="space-y-5 pt-4">
+				<section aria-labelledby="sale-lines-title" class="space-y-3">
+					<h3 id="sale-lines-title" class="font-semibold">Líneas de venta</h3>
+					<div class="divide-y divide-gray-200 rounded-lg border border-gray-200 dark:divide-gray-700 dark:border-gray-700">
+						@for (i of s.items; track i.id) {
+							<div class="grid gap-1 p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+								<div><span class="text-xs text-gray-500 dark:text-gray-400">{{i.kind === 'SERVICE' ? 'Servicio' : 'Producto'}}</span><p class="font-medium">{{i.description}}</p></div>
+								<p class="text-sm sm:text-end">{{i.quantity}} × S/ {{money(i.unit_price)}} <strong class="ms-2">S/ {{money(i.line_total)}}</strong></p>
+							</div>
+						}
+					</div>
+					<p class="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3 dark:bg-gray-800/70"><span class="font-medium">Total de la venta</span><strong class="text-lg">S/ {{money(s.total)}}</strong></p>
+				</section>
+
+				<section aria-labelledby="sale-appointment-payments-title" class="space-y-2 border-t border-gray-200 pt-4 dark:border-gray-700">
+					<div class="flex flex-wrap items-center justify-between gap-2"><h3 id="sale-appointment-payments-title" class="font-semibold">Servicios y cobros de cita</h3>@if(s.appointment_id && auth.has('payments.read')){<a routerLink="/pagos" [queryParams]="{cita:s.appointment_id}" class="text-sm font-medium text-brand-600 underline underline-offset-2 dark:text-brand-400">Ver pagos de la cita</a>}</div>
+					<dl class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 dark:border-gray-700">
+						<div><dt class="text-sm text-gray-500 dark:text-gray-400">Servicios de la venta</dt><dd class="font-semibold">S/ {{money(s.service_total)}}</dd></div>
+						<div><dt class="text-sm text-gray-500 dark:text-gray-400">Cobrado en la cita</dt><dd class="font-semibold">S/ {{money(s.confirmed_appointment_payments)}}</dd></div>
+					</dl>
+					<p class="text-xs text-gray-500 dark:text-gray-400">Los pagos de la cita se consultan y registran por separado; no reducen el saldo de productos.</p>
+				</section>
+
+				@if (s.status === 'CONFIRMED' && hasProducts(s)) {
+					<section aria-labelledby="sale-product-payments-title" class="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4 dark:border-brand-500/30 dark:bg-brand-500/5">
+						<div class="flex flex-wrap items-start justify-between gap-3">
+							<div><h3 id="sale-product-payments-title" class="font-semibold">Cobros de productos</h3><p class="text-sm text-gray-600 dark:text-gray-300">Solo corresponden a artículos de esta venta.</p></div>
+							@if (paymentSummary(); as ps) { <p class="rounded-lg bg-white px-3 py-2 text-end shadow-sm dark:bg-gray-900"><span class="block text-xs text-gray-500 dark:text-gray-400">Saldo de productos</span><strong class="text-lg">S/ {{money(ps.product_outstanding)}}</strong></p> }
+						</div>
+						@if (paymentSummary(); as ps) {
+							<div class="grid gap-2 text-sm sm:grid-cols-2"><p>Confirmado: <strong>S/ {{money(ps.product_paid)}}</strong></p><p>Pendiente de verificar: <strong>S/ {{money(ps.product_pending)}}</strong></p></div>
+						} @else { <p class="text-sm">Subtotal de productos: <strong>S/ {{money(s.product_total)}}</strong> · confirmado: <strong>S/ {{money(s.confirmed_product_payments)}}</strong></p> }
+						@if (auth.has('sale_payments.create')) {
+							<div class="grid gap-3 border-t border-brand-200 pt-3 sm:grid-cols-2 dark:border-brand-500/30">
+								<label class="block text-sm font-medium">Importe (PEN)<input [(ngModel)]="paymentAmount" [class]="field + ' mt-1'" inputmode="decimal" [disabled]="busy() || !!pendingPayment" /></label>
+								<label class="block text-sm font-medium">Método<select [(ngModel)]="paymentMethod" [class]="field + ' mt-1'" [disabled]="busy() || !!pendingPayment"><option value="CASH">Efectivo</option><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="CARD">Tarjeta</option><option value="TRANSFER">Transferencia</option></select></label>
+								<label class="block text-sm font-medium">Operación (opcional)<input [(ngModel)]="operationCode" [class]="field + ' mt-1'" maxlength="120" [disabled]="busy() || !!pendingPayment" /></label>
+								<label class="block text-sm font-medium">Referencia (opcional)<input [(ngModel)]="externalRef" [class]="field + ' mt-1'" maxlength="120" [disabled]="busy() || !!pendingPayment" /></label>
+							</div>
+							<button type="button" class="min-h-10 rounded-lg border border-brand-600 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:border-brand-400 dark:text-brand-300 dark:hover:bg-gray-900" (click)="registerPayment()" [disabled]="busy()">{{pendingPayment ? 'Reintentar mismo cobro' : 'Registrar cobro pendiente'}}</button>
+							@if (pendingPayment) { <p role="status" class="text-sm text-warning-800 dark:text-warning-400">No se confirmó la respuesta del cobro. El mismo envío y su identificador siguen guardados aquí; reinténtalo antes de cerrar esta venta o iniciar otra.</p> }
+						}
+						<p class="text-sm text-gray-600 dark:text-gray-300">Registrar un cobro no confirma su recepción. El propietario verifica el cobro con <a routerLink="/caja" class="font-medium text-brand-600 underline underline-offset-2 dark:text-brand-400">caja abierta</a>.</p>
+						@for (p of paymentRows(); track p.id) {
+							<article class="space-y-2 border-t border-brand-200 pt-3 text-sm dark:border-brand-500/30"><strong>S/ {{money(p.amount)}} · {{paymentMethods[p.method]}} · {{paymentStatuses[p.status]}}</strong>
+								@if (p.rejection_reason) { <p>Motivo del rechazo: {{p.rejection_reason}}</p> }
+								@if (p.status === 'PENDING' && auth.has('sale_payments.verify')) {
+									<div class="flex flex-wrap gap-2"><button type="button" class="rounded-lg bg-success-600 px-3 py-2 font-medium text-white hover:bg-success-700 disabled:opacity-50" (click)="decidePayment(p, true)" [disabled]="busy()">Verificar</button><label class="min-w-48 flex-1">Motivo de rechazo<input aria-label="Motivo de rechazo" [(ngModel)]="rejectionReason" [class]="field + ' mt-1'" maxlength="500" /></label><button type="button" class="rounded-lg border border-error-600 px-3 py-2 font-medium text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" (click)="decidePayment(p, false)" [disabled]="busy()">Rechazar</button></div>
+								}
+							</article>
+						} @empty { <p class="text-sm text-gray-600 dark:text-gray-300">No hay cobros de productos en esta página.</p> }
+						<nav class="flex flex-wrap items-center gap-2 text-sm" aria-label="Paginación de cobros de productos"><button type="button" class="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50 dark:border-gray-700" (click)="loadPayments(s.id, paymentPage - 1)" [disabled]="paymentPage === 1 || busy()">Anterior</button><span>Página {{paymentPage}} · {{paymentTotal}} cobros</span><button type="button" class="rounded-lg border border-gray-300 px-3 py-2 disabled:opacity-50 dark:border-gray-700" (click)="loadPayments(s.id, paymentPage + 1)" [disabled]="paymentPage * 10 >= paymentTotal || busy()">Siguiente</button></nav>
+					</section>
+				}
+
+				@if (s.inventory_disposition) { <p class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">Mercadería al anular: {{s.inventory_disposition === 'RESTOCK' ? 'Repuesta al inventario' : 'Sin reposición'}}.</p> }
+				@if (s.requires_resolution) { <p role="status" class="rounded-lg bg-warning-50 p-3 text-sm text-warning-800 dark:bg-warning-500/10 dark:text-warning-400">Cobro conservado: requiere resolución. No se realizó una devolución automática.</p> }
+				@if (s.cancel_reason) { <p class="text-sm">Motivo de anulación: {{s.cancel_reason}}</p> }
+				@if (error()) { <p role="alert" class="rounded-lg bg-error-50 p-3 text-error-700 dark:bg-error-500/10 dark:text-error-400">{{error()}}</p> }
+				@if (conflict) { <button type="button" class="rounded-lg border border-warning-600 px-4 py-2 font-medium text-warning-800 dark:text-warning-400" (click)="reloadDetail()">Recargar venta</button> }
+
+				@if (s.status === 'DRAFT') { <p class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">Confirmar registra la venta y descuenta stock. La confirmación comercial no confirma dinero; el cobro se registra y verifica por separado.</p> }
+				@if (auth.has('sales.manage') && s.status !== 'CANCELLED') {
+					<section aria-label="Acciones de venta" class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+						<h3 class="font-semibold">Acciones</h3>
+						@if (canConfirm(s)) { <button type="button" class="min-h-11 w-full rounded-lg bg-success-600 px-4 py-2 font-semibold text-white hover:bg-success-700 focus-visible:outline-2 focus-visible:outline-success-700 disabled:opacity-50" (click)="action()" [disabled]="busy() || conflict">{{hasProducts(s) ? 'Confirmar venta y descontar stock' : 'Confirmar venta de servicios'}}</button> }
+						@if (canCancel(s)) {
+							<div class="space-y-3 rounded-lg border border-error-200 p-4 dark:border-error-500/30">
+								<h4 class="font-semibold text-error-700 dark:text-error-400">Anular venta</h4>
+								@if (needsDisposition(s)) {
+									<label class="block text-sm font-medium">Decisión sobre la mercadería al anular
+										<select name="disposition" [(ngModel)]="disposition" [class]="field + ' mt-1'" [disabled]="busy()"><option value="">Selecciona una opción</option><option value="RESTOCK">Reponer todas las unidades aptas para venta</option><option value="NO_RESTOCK">No reponer: no se recuperaron o no son aptas</option></select>
+									</label>
+								}
+								<p class="text-sm text-gray-600 dark:text-gray-300">Los pagos existentes se conservan; anular no devuelve dinero.</p>
+								<label class="block text-sm font-medium">Motivo de anulación<textarea [(ngModel)]="reason" maxlength="500" rows="2" [class]="field + ' mt-1'" [disabled]="busy()"></textarea></label>
+								<button type="button" class="min-h-10 rounded-lg border border-error-600 px-4 py-2 font-medium text-error-700 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-error-600 dark:text-error-400 dark:hover:bg-error-500/10" (click)="action(true)" [disabled]="busy() || conflict">Anular venta</button>
+							</div>
+						} @else { <p class="text-sm text-gray-600 dark:text-gray-300">Solo el propietario puede anular esta venta.</p> }
+					</section>
+				}
+			</div>
+		</section>
+	</div>
+}

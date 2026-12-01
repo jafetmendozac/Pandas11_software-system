@@ -1,15 +1,17 @@
 import { Component, Input, Output, EventEmitter, HostListener, ElementRef, OnInit, OnChanges, SimpleChanges, ViewChild } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 
 export interface CustomSelectOption {
   value: string | number;
   label: string;
+  disabled?: boolean;
 }
 
 @Component({
   selector: 'app-custom-select',
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   templateUrl: './custom-select.component.html',
 })
 export class CustomSelectComponent implements OnInit, OnChanges {
@@ -20,12 +22,15 @@ export class CustomSelectComponent implements OnInit, OnChanges {
   @Input() value: string | number | null = null;
   @Input() disabled = false;
   @Input() ariaLabel = 'Seleccionar una opción';
+  @Input() searchable = false;
+  @Input() searchPlaceholder = 'Buscar...';
   @ViewChild('trigger') private trigger?: ElementRef<HTMLButtonElement>;
 
   @Output() valueChange = new EventEmitter<string | number | null>();
 
   isOpen: boolean = false;
   selectedLabel: string = '';
+  searchTerm = '';
 
   constructor(private elementRef: ElementRef) {}
 
@@ -60,14 +65,24 @@ export class CustomSelectComponent implements OnInit, OnChanges {
   toggleDropdown() {
     if (this.disabled) return;
     this.isOpen = !this.isOpen;
+    if (!this.isOpen) this.searchTerm = '';
   }
 
   selectOption(option: CustomSelectOption) {
-    if (this.disabled) return;
+    if (this.disabled || option.disabled) return;
     this.value = option.value;
     this.selectedLabel = option.label;
     this.valueChange.emit(option.value);
     this.isOpen = false;
+    this.searchTerm = '';
+  }
+
+  get visibleOptions(): CustomSelectOption[] {
+    const term = this.searchTerm.trim().toLocaleLowerCase();
+    if (!term || !this.searchable) return this.options;
+    const digits = term.replace(/\D/g, '');
+    return this.options.filter(option => option.label.toLocaleLowerCase().includes(term)
+      || (digits.length > 0 && option.label.replace(/\D/g, '').includes(digits)));
   }
 
   @HostListener('document:keydown.escape', ['$event'])

@@ -1,33 +1,137 @@
 <app-page-breadcrumb pageTitle="Productos" />
-<app-component-card title="Catálogo de artículos"><div class="space-y-4 text-gray-800 dark:text-gray-100">
-<p>Artículos por unidad. Las ventas confirmadas descuentan existencias; los borradores no reservan stock.</p>
-<form (ngSubmit)="load()" class="flex flex-wrap gap-2"><input aria-label="Buscar productos" name="search" [(ngModel)]="search" [class]="field" placeholder="Nombre o SKU"><button [class]="button">Buscar</button>
-@if(auth.has('products.manage')){<button type="button" [class]="button" (click)="edit()">Nuevo producto</button>}</form>
-@if(auth.has('inventory.read')){<label class="flex items-center gap-2"><input type="checkbox" [(ngModel)]="lowOnly" (change)="load()"> Solo productos en mínimo o menos</label>}
-@if(error()){<p role="alert" class="text-error-600 dark:text-error-400">{{error()}}</p>}
-@if(editing()){<form (ngSubmit)="save()" class="space-y-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-<label class="block">Nombre<input name="name" [(ngModel)]="name" [class]="field" required maxlength="120"></label>
-<label class="block">SKU (opcional)<input name="sku" [(ngModel)]="sku" [class]="field" maxlength="60"></label>
-<label class="block">Precio en PEN<input name="price" [(ngModel)]="price" [class]="field" inputmode="decimal" required></label>
-<label class="block">Stock mínimo (vacío desactiva alerta)<input name="minimum" [(ngModel)]="minimum" [class]="field" type="number" min="0" max="2147483647" step="1"></label>
-<label class="block"><input type="checkbox" name="active" [(ngModel)]="active"> Activo</label>
-<button [class]="button" [disabled]="busy()">Guardar</button> <button type="button" [class]="button" [disabled]="busy()" (click)="editing.set(false)">Cancelar</button></form>}
-@if(loading()){<p role="status">Cargando…</p>}@else{
-@for(p of rows();track p.id){<div class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200 py-3 dark:border-gray-700"><div><strong>{{p.name}}</strong><p>{{p.sku || 'Sin SKU'}} · S/ {{money(p.price)}} · {{p.active ? 'Activo' : 'Inactivo'}}</p>@if(stockQuantity(p)!==null){<p>Stock: <strong>{{stockQuantity(p)}}</strong> {{stockQuantity(p)===1?'unidad':'unidades'}} · mínimo: {{p.minimum_stock===null?'Sin alerta':p.minimum_stock}}</p>}@if(isLow(p)){<p role="status" class="font-semibold text-warning-600 dark:text-warning-400">Stock en mínimo o menos</p>}</div>@if(auth.has('products.manage')){<button [class]="button" (click)="edit(p)" [disabled]="busy()">Editar</button>}@if(auth.has('inventory.read')){<button [class]="button" (click)="openStock(p)" [disabled]="busy()">Stock e historial</button>}</div>}@empty{<p>Sin productos.</p>}}
-<div class="flex flex-wrap gap-3"><button [class]="button" (click)="load(page-1)" [disabled]="page===1 || loading()">Anterior</button><span>Página {{page}} · {{total}} productos</span><button [class]="button" (click)="load(page+1)" [disabled]="page*10>=total || loading()">Siguiente</button></div>
-</div></app-component-card>
+@if(purchaseNotice()){
+  <p role="status" class="mb-4 rounded-xl border border-success-200 bg-success-50 px-4 py-3 text-sm text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-400">{{purchaseNotice()}}</p>
+}
+<section class="overflow-hidden rounded-2xl border border-gray-200 bg-white text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-100">
+  <header class="flex flex-col gap-4 border-b border-gray-200 p-5 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-gray-800">
+    <h2 class="text-lg font-semibold">Catálogo de productos</h2>
+    <div class="flex flex-wrap items-center gap-2">
+      @if(auth.has('products.manage')){
+        <button type="button" (click)="edit()" [disabled]="busy()" [class]="button">Nuevo producto</button>
+      }
+      @if(auth.has('inventory.receive')){
+        <button type="button" (click)="openPurchase()" [disabled]="busy()" [class]="primaryButton">
+          <svg aria-hidden="true" class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          Registrar compra
+        </button>
+      }
+    </div>
+  </header>
+  <div class="flex flex-col gap-4 border-b border-gray-100 p-5 sm:flex-row sm:items-end sm:justify-between sm:px-6 dark:border-gray-800">
+    <label class="block w-full sm:max-w-sm">
+      <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Buscar producto</span>
+      <span class="relative mt-1.5 block">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-gray-400"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+        <input type="search" name="search" [(ngModel)]="search" (ngModelChange)="load()" placeholder="Buscar por nombre o SKU" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent ps-10 pe-3 text-sm outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:text-white" />
+      </span>
+    </label>
+    @if(auth.has('inventory.read')){
+      <label class="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm font-medium" [class.border-brand-300]="lowOnly" [class.bg-brand-50]="lowOnly" [class.text-brand-700]="lowOnly" [class.dark:bg-brand-500/10]="lowOnly" [class.dark:text-brand-300]="lowOnly" [class.border-gray-200]="!lowOnly" [class.dark:border-gray-700]="!lowOnly">
+        <input type="checkbox" [(ngModel)]="lowOnly" (change)="load()" class="size-4 accent-brand-600" />
+        Stock bajo
+      </label>
+    }
+  </div>
+  @if(error()){<p role="alert" class="m-5 rounded-lg bg-error-50 p-3 text-sm text-error-700 dark:bg-error-500/10 dark:text-error-400">{{error()}}</p>}
+  @if(loading()){
+    <div role="status" class="flex items-center justify-center gap-3 px-6 py-16 text-sm text-gray-500 dark:text-gray-400"><span aria-hidden="true" class="size-5 animate-spin rounded-full border-2 border-gray-200 border-t-brand-500 motion-reduce:animate-none dark:border-gray-700 dark:border-t-brand-400"></span>Cargando productos…</div>
+  }@else if(rows().length){
+    <div class="hidden overflow-x-auto md:block">
+      <table class="w-full text-sm">
+        <thead class="border-b border-gray-100 bg-gray-50 text-xs font-medium text-gray-500 dark:border-gray-800 dark:bg-gray-950/40 dark:text-gray-400">
+          <tr><th scope="col" class="px-6 py-3 text-start font-medium">Producto / SKU</th><th scope="col" class="px-4 py-3 text-end font-medium">Precio de venta</th><th scope="col" class="px-4 py-3 text-start font-medium">Existencias</th><th scope="col" class="px-4 py-3 text-start font-medium">Estado</th><th scope="col" class="px-6 py-3 text-end font-medium">Acciones</th></tr>
+        </thead>
+        <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+          @for(p of rows(); track p.id){
+            <tr class="transition hover:bg-gray-50/70 dark:hover:bg-gray-800/40">
+              <td class="max-w-64 px-6 py-4"><span class="block break-words font-semibold">{{p.name}}</span><span class="mt-1 block text-xs text-gray-500 dark:text-gray-400">{{p.sku || 'Sin SKU'}}</span></td>
+              <td class="whitespace-nowrap px-4 py-4 text-end font-medium tabular-nums">S/ {{money(p.price)}}</td>
+              <td class="px-4 py-4"><ng-container [ngTemplateOutlet]="stockInfo" [ngTemplateOutletContext]="{$implicit:p}" /></td>
+              <td class="px-4 py-4"><ng-container [ngTemplateOutlet]="productState" [ngTemplateOutletContext]="{$implicit:p}" /></td>
+              <td class="px-6 py-4"><ng-container [ngTemplateOutlet]="productActions" [ngTemplateOutletContext]="{$implicit:p}" /></td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <div class="divide-y divide-gray-100 md:hidden dark:divide-gray-800">
+      @for(p of rows(); track p.id){
+        <article class="space-y-4 p-5" [attr.aria-label]="p.name">
+          <div class="flex items-start justify-between gap-3"><div class="min-w-0"><h3 class="break-words font-semibold">{{p.name}}</h3><p class="mt-1 text-xs text-gray-500 dark:text-gray-400">{{p.sku || 'Sin SKU'}}</p></div><ng-container [ngTemplateOutlet]="productState" [ngTemplateOutletContext]="{$implicit:p}" /></div>
+          <div class="flex items-start justify-between gap-4"><div><p class="mb-1 text-xs text-gray-500 dark:text-gray-400">Precio de venta</p><p class="font-semibold tabular-nums">S/ {{money(p.price)}}</p></div><ng-container [ngTemplateOutlet]="stockInfo" [ngTemplateOutletContext]="{$implicit:p}" /></div>
+          <ng-container [ngTemplateOutlet]="productActions" [ngTemplateOutletContext]="{$implicit:p}" />
+        </article>
+      }
+    </div>
+  }@else{
+    <div class="px-6 py-14 text-center">
+      <h3 class="font-semibold">{{search || lowOnly ? 'No se encontraron productos' : 'Tu catálogo está vacío'}}</h3>
+      <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{search || lowOnly ? 'Prueba otro nombre o cambia el filtro de stock.' : 'Añade tu primer producto para empezar a registrar mercadería.'}}</p>
+      @if(search || lowOnly){<button type="button" [class]="button + ' mt-4'" (click)="search='';lowOnly=false;load()">Limpiar filtros</button>}
+    </div>
+  }
+  @if(total > 0 && !loading()){
+    <footer class="flex flex-col items-center justify-between gap-3 border-t border-gray-200 px-5 py-4 sm:flex-row sm:px-6 dark:border-gray-800">
+      <p class="text-sm text-gray-500 dark:text-gray-400">{{total}} {{total === 1 ? 'producto' : 'productos'}} · Página {{page}} de {{totalPages}}</p>
+      <nav aria-label="Páginas de productos" class="flex flex-wrap items-center justify-center gap-1">
+        <button type="button" [class]="button" (click)="load(page-1)" [disabled]="page <= 1">Anterior</button>
+        @for(n of pages; track n){<button type="button" class="hidden size-9 items-center justify-center rounded-lg text-sm focus-visible:outline-2 focus-visible:outline-brand-500 sm:inline-flex" [class.bg-brand-600]="n === page" [class.text-white]="n === page" [attr.aria-current]="n === page ? 'page' : null" (click)="load(n)" [disabled]="n === page">{{n}}</button>}
+        <button type="button" [class]="button" (click)="load(page+1)" [disabled]="page >= totalPages">Siguiente</button>
+      </nav>
+    </footer>
+  }
+</section>
+
+<ng-template #stockInfo let-p>
+  <div class="min-w-28 space-y-1">
+    @if(stockQuantity(p); as quantity){
+      <p class="font-medium tabular-nums" [class.text-warning-700]="isLow(p)" [class.dark:text-warning-400]="isLow(p)">{{quantity}} {{quantity === 1 ? 'unidad' : 'unidades'}}</p>
+      <p class="text-xs text-gray-500 dark:text-gray-400">{{isLow(p) ? 'Stock bajo · ' : ''}}{{p.minimum_stock === null ? 'Sin mínimo' : 'Mínimo ' + p.minimum_stock}}</p>
+    }@else if(stockQuantity(p) === 0){
+      <p class="font-medium text-error-700 dark:text-error-400">Agotado</p><p class="text-xs text-gray-500 dark:text-gray-400">0 unidades</p>
+    }@else{<p class="text-sm text-gray-500 dark:text-gray-400">Sin información</p>}
+  </div>
+</ng-template>
+<ng-template #productState let-p><span class="inline-flex shrink-0 items-center rounded-md bg-gray-100 px-2 py-1 text-xs font-medium dark:bg-gray-800" [class.text-gray-600]="!p.active" [class.dark:text-gray-400]="!p.active" [class.text-success-700]="p.active" [class.dark:text-success-400]="p.active">{{p.active ? 'Activo' : 'Inactivo'}}</span></ng-template>
+<ng-template #productActions let-p>
+  <div class="flex flex-wrap items-center gap-1 md:justify-end">
+    @if(auth.has('inventory.read')){<button type="button" [class]="button" (click)="openPurchase(p)" [disabled]="busy()" [attr.aria-label]="'Costos y precio de ' + p.name">Costos y precio</button><button type="button" [class]="button" (click)="openStock(p)" [disabled]="busy()" [attr.aria-label]="'Movimientos de ' + p.name">Movimientos</button>}
+    @if(auth.has('products.manage')){<button type="button" [class]="button" (click)="edit(p)" [disabled]="busy()" [attr.aria-label]="'Editar ' + p.name">Editar</button>}
+  </div>
+</ng-template>
+
+@if(editing()){
+  <div class="fixed inset-0 z-99999 flex items-center justify-center bg-gray-950/70 p-3 sm:p-6">
+    <section role="dialog" aria-modal="true" aria-labelledby="product-editor-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeEditor()" class="flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-2xl bg-white text-gray-800 shadow-xl dark:bg-gray-900 dark:text-gray-100">
+      <header class="flex items-center justify-between gap-4 border-b border-gray-200 px-5 py-4 sm:px-6 dark:border-gray-800"><h2 id="product-editor-title" class="text-lg font-semibold">{{id ? 'Editar producto' : 'Nuevo producto'}}</h2><button type="button" [class]="button" (click)="closeEditor()" [disabled]="busy()">Cerrar</button></header>
+      <form (ngSubmit)="save()" class="flex min-h-0 flex-col">
+        <div class="space-y-5 overflow-y-auto p-5 sm:p-6">
+          @if(editorError()){<p role="alert" class="rounded-lg bg-error-50 p-3 text-sm text-error-700 dark:bg-error-500/10 dark:text-error-400">{{editorError()}}</p>}
+          <fieldset [disabled]="busy()" class="space-y-4">
+            <label class="block text-sm font-medium">Nombre del producto<input cdkFocusInitial name="productName" [(ngModel)]="name" [class]="field" maxlength="120" autocomplete="off" required /></label>
+            <label class="block text-sm font-medium">SKU o código <span class="font-normal text-gray-500 dark:text-gray-400">(opcional)</span><input name="sku" [(ngModel)]="sku" [class]="field" maxlength="60" /></label>
+            <div class="grid gap-4 sm:grid-cols-2"><label class="block text-sm font-medium">Precio de venta (S/)<input name="productPrice" [(ngModel)]="price" inputmode="decimal" [class]="field" required /></label><label class="block text-sm font-medium">Stock mínimo <span class="font-normal text-gray-500 dark:text-gray-400">(opcional)</span><input name="minimumStock" type="text" inputmode="numeric" [(ngModel)]="minimum" [class]="field" aria-describedby="minimum-help" /></label></div>
+            <p id="minimum-help" class="text-xs text-gray-500 dark:text-gray-400">El mínimo sirve para identificar productos que necesitas reponer.</p>
+            <label class="flex items-center gap-3 text-sm font-medium"><input name="productActive" type="checkbox" [(ngModel)]="active" class="size-4 accent-brand-600" />Producto activo</label>
+          </fieldset>
+        </div>
+        <footer class="flex shrink-0 justify-end gap-2 border-t border-gray-200 px-5 py-4 sm:px-6 dark:border-gray-800"><button type="button" [class]="button" (click)="closeEditor()" [disabled]="busy()">Cancelar</button><button type="submit" [class]="primaryButton" [disabled]="busy()">{{busy() ? 'Guardando…' : 'Guardar producto'}}</button></footer>
+      </form>
+    </section>
+  </div>
+}
+
 @if(stockProduct();as p){
-<div class="fixed inset-0 z-99999 flex items-center justify-center bg-gray-950/70 p-4">
-<section role="dialog" aria-modal="true" aria-labelledby="inventory-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeStock()" class="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-white p-5 text-gray-800 dark:bg-gray-900 dark:text-gray-100">
-<button cdkFocusInitial [class]="button" (click)="closeStock()" [attr.aria-disabled]="busy() || !!pendingMovement">Cerrar</button>
-<h2 id="inventory-title" class="my-4 text-xl font-semibold">{{p.name}} · Stock e historial</h2>
+<div class="fixed inset-0 z-99999 flex items-center justify-center bg-gray-950/70 p-3 sm:p-6">
+<section role="dialog" aria-modal="true" aria-labelledby="inventory-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeStock()" class="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 text-gray-800 shadow-xl sm:p-6 dark:bg-gray-900 dark:text-gray-100">
+<header class="mb-5 flex items-start justify-between gap-4 border-b border-gray-200 pb-4 dark:border-gray-800"><div><h2 id="inventory-title" class="text-lg font-semibold">Movimientos</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{p.name}}</p></div><button cdkFocusInitial [class]="button" (click)="closeStock()" [disabled]="busy() || !!pendingMovement">Cerrar</button></header>
 @if(balances()[p.id];as b){<p>Disponible: <strong>{{b.quantity}}</strong> {{b.quantity===1?'unidad':'unidades'}}.</p>}
 @if(stockError()){<p role="alert" class="my-3 text-error-600 dark:text-error-400">{{stockError()}}</p>}
 @if(pendingMovement){<p role="status" class="my-3 text-sm text-warning-700 dark:text-warning-400">El resultado anterior no se confirmó. Reintenta el mismo movimiento para comprobarlo; los datos quedan bloqueados hasta resolverlo.</p>}
 <button [class]="button" (click)="refreshStock()" [disabled]="busy() || !!pendingMovement">Recargar stock</button>
 @if(p.active && (auth.has('inventory.receive') || canAdjust())){
 <h3 class="mt-5 text-lg font-semibold">Registrar movimiento</h3>
-<form (ngSubmit)="recordStock()" class="my-4 space-y-3 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
+<form (ngSubmit)="recordStock()" class="my-4 space-y-4 rounded-xl border border-gray-200 bg-gray-50/50 p-4 dark:border-gray-700 dark:bg-gray-800/30">
 <fieldset [disabled]="busy() || !!pendingMovement" class="space-y-3">
 <label class="block">Movimiento<select name="kind" [(ngModel)]="kind" [class]="field">
 @if(auth.has('inventory.receive')){
@@ -38,7 +142,7 @@
 @if(kind==='ADJUSTMENT'){<label class="block">Dirección del ajuste<select name="adjustDirection" [(ngModel)]="adjustDirection" [class]="field"><option value="IN">Aumentar stock</option><option value="OUT">Disminuir stock</option></select></label>}
 <label class="block">Unidades que {{kind==='ADJUSTMENT' && adjustDirection==='OUT' ? 'se retiran' : 'ingresan'}}<input type="number" name="delta" [(ngModel)]="delta" [class]="field" min="1" max="2147483647" step="1" required></label>
 <label class="block">Motivo<textarea name="stockReason" [(ngModel)]="stockReason" [class]="field" maxlength="500" required></textarea></label>
-</fieldset><button [class]="button" [disabled]="busy()">{{pendingMovement ? 'Reintentar mismo movimiento' : 'Registrar movimiento'}}</button>
+</fieldset><button [class]="primaryButton" [disabled]="busy()">{{pendingMovement ? 'Reintentar mismo movimiento' : 'Registrar movimiento'}}</button>
 </form>}@else{<p class="my-3">Consulta de movimientos. No se registran entradas manuales sobre productos inactivos.</p>}
 <details class="my-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
 <summary class="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-brand-500">Historial de movimientos</summary>
@@ -58,3 +162,6 @@
 <div class="flex flex-wrap gap-3"><button [class]="button" (click)="loadHistory(historyQuery.page-1)" [disabled]="historyLoading() || historyQuery.page===1">Anterior</button><span>Página {{historyQuery.page}} · {{historyTotal}} movimientos</span><button [class]="button" (click)="loadHistory(historyQuery.page+1)" [disabled]="historyLoading() || historyQuery.page*10>=historyTotal">Siguiente</button></div>
 </details>
 </section></div>}
+
+
+@if(purchaseDialog()){<app-purchase-dialog [product]="costProduct()" (closed)="purchaseDialog.set(false)" (changed)="purchaseChanged($event)" />}

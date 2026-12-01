@@ -5,13 +5,16 @@ import { PersonalizedTable, TableColumn, TableRow } from '../../shared/component
 import { Service, ServiciosService } from '../../shared/services/servicios.service';
 import { AuthorizationService } from '../../shared/services/authorization.service';
 import type { PageQuery } from '../../shared/services/clientes.service';
-@Component({selector:'app-servicios',standalone:true,imports:[ComponentCardComponent,PageBreadcrumbComponent,PersonalizedTable],templateUrl:'./servicios.component.html'})
+import { ServiceSimulatorComponent } from '../../shared/components/services/service-simulator/service-simulator.component';
+import { ServicePricingEditorComponent } from '../../shared/components/services/service-pricing-editor/service-pricing-editor.component';
+@Component({selector:'app-servicios',standalone:true,imports:[ComponentCardComponent,PageBreadcrumbComponent,PersonalizedTable,ServiceSimulatorComponent,ServicePricingEditorComponent],templateUrl:'./servicios.component.html'})
 export class ServiciosComponent implements OnInit {
   readonly authorization=inject(AuthorizationService);
   private readonly services=inject(ServiciosService);
   @ViewChild('table') table?:PersonalizedTable;
   readonly tableData=signal<Service[]>([]);readonly total=signal(0);readonly loading=signal(false);readonly errorMessage=signal('');
-  private query:PageQuery={search:'',page:1,size:5}; private revision=0;
+  readonly selectedService=signal<Service|null>(null);
+  private query:PageQuery={search:'',page:1,size:10}; private revision=0;
   columns: TableColumn[] = [
     {
       key: 'name',
@@ -27,11 +30,19 @@ export class ServiciosComponent implements OnInit {
     },
     {
       key: 'base_price',
-      label: 'Precio base (S/)',
+      label: 'Precio desde (S/)',
       type: 'text',
       placeholder: 'Ej. 75',
       helpText: 'Precio en soles, máximo dos decimales (ej. 12.50). Se permite cero.',
     },
+    { key: 'base_max_price', label: 'Precio hasta (S/)', type: 'text', placeholder: 'Ej. 75',
+      helpText: 'Usa el mismo importe en ambos campos cuando el precio sea fijo.' },
+    { key: 'kind', label: 'Tipo', options: [
+      { label: 'Principal', value: 'MAIN' }, { label: 'Adicional', value: 'ADD_ON' },
+    ] },
+    { key: 'can_sell_alone', label: 'Se vende solo', options: [
+      { label: 'No', value: 'false' }, { label: 'Sí', value: 'true' },
+    ] },
     {
       key: 'base_duration_minutes',
       label: 'Duración (min)',
@@ -83,4 +94,6 @@ export class ServiciosComponent implements OnInit {
     if(mode==='create'){this.query={...this.query,page:1};if(this.table)this.table.currentPage=1;}
     await this.loadServices();
   };
+  openPricing(row:TableRow):void{this.selectedService.set(row as Service);}
+  closePricing():void{this.selectedService.set(null);}
 }

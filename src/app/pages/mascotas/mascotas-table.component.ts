@@ -1,18 +1,22 @@
 import { ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { ActivatedRoute, Router } from '@angular/router';
 import { ComponentCardComponent } from '../../shared/components/common/component-card/component-card.component';
 import { PageBreadcrumbComponent } from '../../shared/components/common/page-breadcrumb/page-breadcrumb.component';
 import { PersonalizedTable, TableColumn, TableRow } from '../../shared/components/tables/basic-tables/personalize-table/personalized-table.component';
 import { ClientesService, PageQuery } from '../../shared/services/clientes.service';
 import { MascotasService, Pet } from '../../shared/services/mascotas.service';
+import { PetBreed, PetBreedsService } from '../../shared/services/pet-breeds.service';
 import { AuthorizationService } from '../../shared/services/authorization.service';
-import { RecordDetailsComponent } from '../../shared/components/records/record-details/record-details.component';
 @Component({ selector: 'app-mascotas-table', standalone: true,
-    imports: [ComponentCardComponent, PageBreadcrumbComponent, PersonalizedTable, RecordDetailsComponent], templateUrl: './mascotas-table.component.html' })
+    imports: [ComponentCardComponent, PageBreadcrumbComponent, PersonalizedTable], templateUrl: './mascotas-table.component.html' })
 export class MascotasTableComponent implements OnInit {
     readonly authorization = inject(AuthorizationService);
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly pets = inject(MascotasService);
+    private readonly router = inject(Router);
+    private readonly route = inject(ActivatedRoute);
     private readonly clients = inject(ClientesService);
+    private readonly petBreeds = inject(PetBreedsService);
     @ViewChild('petsTable')
     petsTable?: PersonalizedTable;
     tableData: Pet[] = [];
@@ -20,10 +24,10 @@ export class MascotasTableComponent implements OnInit {
     archived = false;
     errorMessage = '';
     loading = false;
-    selectedPet: Pet | null = null;
-    query: PageQuery = { search: '', page: 1, size: 5 };
+    query: PageQuery = { search: '', page: 1, size: 10 };
     private revision = 0;
     columns: TableColumn[] = [
+        { key: 'photo_signed_url', label: 'Foto', editable: false, display: 'image', hideHeader: true },
         {
             key: 'name',
             label: 'Nombre',
@@ -35,13 +39,6 @@ export class MascotasTableComponent implements OnInit {
             label: 'Cliente',
             helpText: 'Selecciona el dueño de la mascota.',
             options: [],
-        },
-        {
-            key: 'breed',
-            label: 'Raza',
-            placeholder: 'Ej. Pomerania',
-            helpText: 'Indica la raza, si la conoces.',
-            required: false,
         },
         {
             key: 'pet_sex',
@@ -62,27 +59,28 @@ export class MascotasTableComponent implements OnInit {
             required: false,
             options: [
                 { label: 'No especificado', value: '' },
-                { label: 'Miniatura', value: 'TOY' },
+                { label: 'Toy', value: 'TOY' },
                 { label: 'Pequeño', value: 'SMALL' },
                 { label: 'Mediano', value: 'MEDIUM' },
-                { label: 'Grande', value: 'LARGE' },
-                { label: 'Extra grande', value: 'EXTRA_LARGE' },
+                { label: 'Mediano grande', value: 'LARGE' },
+                { label: 'Grande - extra', value: 'EXTRA_LARGE' },
             ],
         },
         {
-            key: 'pet_coat_type',
-            label: 'Tipo de pelo',
-            helpText: 'Define el pelaje de la mascota.',
+            key: 'breed_id',
+            label: 'Raza',
+            helpText: 'Selecciona la raza de la mascota.',
             required: false,
-            options: [
-                { label: 'No especificado', value: '' },
-                { label: 'Corto', value: 'SHORT' },
-                { label: 'Medio', value: 'MEDIUM' },
-                { label: 'Largo', value: 'LONG' },
-                { label: 'Cerda', value: 'WIRE' },
-                { label: 'Rizado', value: 'CURLY' },
-                { label: 'Sin pelo', value: 'HAIRLESS' },
-            ],
+            options: [],
+        },
+        {
+            key: 'breed_custom_name',
+            label: 'Otra raza',
+            helpText: 'Escribe el nombre de la raza si no está en la lista.',
+            placeholder: 'Ej. Shitzu, Poodle, Labrador',
+            required: false,
+            showWhen: (row: TableRow) => row['breed_id'] === '',
+            formOnly: true,
         },
         {
             key: 'weight_kg',
@@ -95,6 +93,7 @@ export class MascotasTableComponent implements OnInit {
         {
             key: 'allergies',
             label: 'Alergias',
+            control: 'radio',
             options: [{ label: 'No', value: 'false' }, { label: 'Sí', value: 'true' }],
             helpText: 'Indica si tiene alergias. Los detalles se registran en notas internas.',
             required: false,
@@ -102,6 +101,7 @@ export class MascotasTableComponent implements OnInit {
         {
             key: 'bites',
             label: 'Muerde',
+            control: 'radio',
             helpText: 'Indica si la mascota tiende a morder.',
             required: false,
             options: [
@@ -133,6 +133,8 @@ export class MascotasTableComponent implements OnInit {
         {
             key: 'active',
             label: 'Estado',
+            control: 'radio',
+            display: 'status-indicator',
             helpText: 'Define si la mascota sigue activa en el negocio.',
             options: [
                 { label: 'Activo', value: 'true' },
@@ -142,10 +144,18 @@ export class MascotasTableComponent implements OnInit {
         {
             key: 'created_at',
             label: 'Creado el',
+            display: 'date-short',
             editable: false,
         },
     ];
     async ngOnInit(): Promise<void> {
+        const page = Number(this.route.snapshot.queryParamMap.get('page'));
+        this.archived = this.route.snapshot.queryParamMap.get('archived') === '1';
+        this.query = {
+            search: this.route.snapshot.queryParamMap.get('q') ?? '',
+            page: Number.isInteger(page) && page > 0 ? page : 1,
+            size: 10,
+        };
         if (this.authorization.has('pets.manage')) {
             try {
                 const clients = await this.clients.getAll();
@@ -154,6 +164,13 @@ export class MascotasTableComponent implements OnInit {
             catch {
                 this.errorMessage = 'No se pudieron cargar los clientes.';
             }
+        }
+        try {
+            const breedRows = await this.petBreeds.getAll();
+            this.columns = this.columns.map(c => c.key === 'breed_id' ? { ...c, options: [{ label: 'Otro', value: '' }, ...breedRows.map(b => ({ label: b.name, value: b.id }))] } : c);
+        }
+        catch {
+            this.errorMessage = 'No se pudieron cargar las razas.';
         }
         await this.loadPets();
     }
@@ -179,19 +196,48 @@ export class MascotasTableComponent implements OnInit {
             this.cdr.markForCheck();
         }
     }
-    async toggleArchive(): Promise<void> { this.archived = !this.archived; this.selectedPet = null; if (this.petsTable)
+    async toggleArchive(): Promise<void> { this.archived = !this.archived; if (this.petsTable)
         this.petsTable.currentPage = 1; await this.loadPets({ ...this.query, page: 1 }); }
-    selectPet(row: TableRow): void { this.selectedPet = row as Pet; }
+    selectPet(row: TableRow): void {
+        const pet = row as Pet;
+        void this.router.navigate(['/mascotas', pet.id], { queryParams: { q: this.query.search || undefined, page: this.query.page, archived: this.archived ? '1' : undefined } });
+    }
     readonly savePet = async (row: TableRow, mode: 'create' | 'update' | 'delete'): Promise<void> => {
         if (this.archived || !this.authorization.has('pets.manage'))
             throw new Error('Operación no permitida.');
+        if (mode === 'create' || mode === 'update') {
+            const breedId = row['breed_id'] ?? '';
+            const customName = this.formatName(String(row['breed_custom_name'] ?? ''));
+            if (!breedId && customName) {
+                try {
+                    const created = await this.petBreeds.create({ name: customName, active: true } as PetBreed);
+                    (row as Pet).breed_id = created.id;
+                }
+                catch {
+                    throw new Error('No se pudo crear la raza. Inténtalo de nuevo.');
+                }
+            }
+            delete row['breed_custom_name'];
+        }
         await (mode === 'create' ? this.pets.create(row) : mode === 'update' ? this.pets.update(row) : this.pets.remove(row));
-        this.selectedPet = null;
         if (mode !== 'update') {
             this.query = { ...this.query, page: 1 };
             if (this.petsTable)
                 this.petsTable.currentPage = 1;
         }
         await this.loadPets();
+        await this.reloadBreedOptions();
     };
+
+    private async reloadBreedOptions(): Promise<void> {
+        try {
+            const breedRows = await this.petBreeds.getAll();
+            this.columns = this.columns.map(c => c.key === 'breed_id' ? { ...c, options: [{ label: 'Otro', value: '' }, ...breedRows.map(b => ({ label: b.name, value: b.id }))] } : c);
+        }
+        catch { /* no bloquea si falla la recarga de opciones */ }
+    }
+
+    private formatName(value: string): string {
+        return value.trim().split(/\s+/).map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()).join(' ');
+    }
 }

@@ -1,0 +1,124 @@
+import { Component, EventEmitter, Input, Output, OnInit, OnDestroy, inject, signal } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { A11yModule } from '@angular/cdk/a11y';
+import { Temporal } from 'temporal-polyfill';
+import { PurchasesService, PurchaseCosts, PurchaseInput } from '../../../services/purchases.service';
+import { SalesService } from '../../../services/sales.service';
+import { Product } from '../../../services/sale.models';
+import { AuthorizationService } from '../../../services/authorization.service';
+import { decimalLabel } from '../../../services/service-pricing.models';
+interface PurchaseLine { key: number; product_id: string; quantity: number | null; unit_cost: string; }
+@Component({
+  selector: 'app-purchase-dialog', standalone: true, imports: [FormsModule, A11yModule],
+  templateUrl: './purchase-dialog.component.html',
+})
+export class PurchaseDialogComponent implements OnInit, OnDestroy {
+  @Input() product: Product | null = null;
+  @Output() closed = new EventEmitter<void>();
+  @Output() changed = new EventEmitter<string>();
+  readonly auth = inject(AuthorizationService);
+  private readonly api = inject(PurchasesService);
+  private readonly sales = inject(SalesService);
+  readonly products = signal<Product[]>([]);
+  readonly costs = signal<PurchaseCosts | null>(null);
+  readonly busy = signal(false);
+  readonly loading = signal(false);
+  readonly error = signal('');
+  readonly notice = signal('');
+  readonly money = decimalLabel;
+  readonly field = 'mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5 text-sm text-gray-900 outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white';
+  readonly button = 'inline-flex items-center justify-center rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800';
+  readonly primaryButton = 'inline-flex items-center justify-center rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50';
+  readonly today = Temporal.Now.plainDateISO('America/Lima').toString();
+  purchasedOn = this.today;
+  lines: PurchaseLine[] = [{ key: 0, product_id: '', quantity: 1, unit_cost: '' }];
+  private nextKey = 1;
+  pending: PurchaseInput | null = null;
+  pendingPrice: { expected: string; price: string } | null = null;
+  price = '';
+  page = 1;
+  private revision = 0;
+  private opener: HTMLElement | null = null;
+  async ngOnInit(): Promise<void> {
+    this.opener = document.activeElement as HTMLElement;
+    if (this.product) { await this.loadCosts(); return; }
+    this.loading.set(true);
+    try {
+      const rows: Product[] = [];
+      for (let page = 1;;page++) {
+        const result = await this.sales.products('', page, 100, true);
+        rows.push(...result.rows);
+        if (rows.length >= result.total || !result.rows.length) break;
+      }
+      this.products.set(rows);
+    } catch (e) { this.error.set(this.message(e)); }
+    finally { this.loading.set(false); }
+  }
+  ngOnDestroy(): void { this.revision++; this.opener?.focus(); }
+  close(): void { if (!this.busy() && !this.pending && !this.pendingPrice) this.closed.emit(); }
+  addLine(): void {
+    if (this.lines.length < 100) this.lines.push({key: this.nextKey++, product_id: '', quantity: 1, unit_cost: ''});
+  }
+  removeLine(key: number): void { this.lines = this.lines.filter(line => line.key !== key); }
+  private lineCents(line: PurchaseLine): bigint {
+    if (!/^\d{1,12}(\.\d{1,2})?$/.test(line.unit_cost) || !Number.isInteger(line.quantity) || line.quantity! < 1) return 0n;
+    const [whole, fraction = ''] = line.unit_cost.split('.');
+    return (BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'))) * BigInt(line.quantity!);
+  }
+  private decimal(cents: bigint): string { return `${cents / 100n}.${(cents % 100n).toString().padStart(2, '0')}`; }
+  subtotal(line: PurchaseLine): string { return this.decimal(this.lineCents(line)); }
+  total(): string { return this.decimal(this.lines.reduce((sum, line) => sum + this.lineCents(line), 0n)); }
+  private message(e: unknown): string { return (e as {message?: string})?.message || 'No se pudo completar la operación.'; }
+  private isDefinite(e: unknown): boolean { return /^(22|23|40|42)/.test((e as {code?: string}).code || ''); }
+  async savePurchase(): Promise<void> {
+    if (this.busy() || !this.auth.has('inventory.receive')) return;
+    if (!this.pending) {
+      if (!this.purchasedOn || this.purchasedOn > this.today || !this.lines.length ||
+        new Set(this.lines.map(line => line.product_id)).size !== this.lines.length ||
+        this.lines.some(line => !line.product_id || !Number.isInteger(line.quantity) ||
+          line.quantity! < 1 || line.quantity! > 1000000 || !/^\d{1,12}(\.\d{1,2})?$/.test(line.unit_cost) || Number(line.unit_cost) <= 0)) {
+        this.error.set('Revisa la fecha, los productos sin repetir, las cantidades enteras y los costos positivos con hasta dos decimales.'); return;
+      }
+      this.pending = {request_id: crypto.randomUUID(), purchased_on: this.purchasedOn,
+        items: this.lines.map(line => ({product_id: line.product_id, quantity: line.quantity!, unit_cost: line.unit_cost}))};
+    }
+    this.busy.set(true); this.error.set('');
+    try {
+      await this.api.record(this.pending);
+      this.pending = null;
+      this.changed.emit('Compra registrada e inventario actualizado.'); this.closed.emit();
+    } catch (e) {
+      if (this.isDefinite(e)) this.pending = null;
+      this.error.set(this.message(e));
+    } finally { this.busy.set(false); }
+  }
+  async loadCosts(page = 1): Promise<void> {
+    if (!this.product || this.pendingPrice) return;
+    const revision = ++this.revision;
+    this.loading.set(true); this.error.set('');
+    try {
+      const result = await this.api.costs(this.product.id, page);
+      if (revision !== this.revision) return;
+      this.costs.set(result); this.page = page; this.price = result.price;
+    } catch (e) { if (revision === this.revision) this.error.set(this.message(e)); }
+    finally { if (revision === this.revision) this.loading.set(false); }
+  }
+  useSuggested(): void { this.price = this.costs()?.suggested_price ?? this.price; }
+  async savePrice(): Promise<void> {
+    const costs = this.costs();
+    if (!this.product || !costs || this.busy() || !this.auth.has('products.manage')) return;
+    if (!this.pendingPrice) {
+      if (!/^\d{1,12}(\.\d{1,2})?$/.test(this.price)) { this.error.set('Indica un precio con hasta dos decimales.'); return; }
+      this.pendingPrice = {expected: costs.price, price: this.price};
+    }
+    this.busy.set(true); this.error.set(''); this.notice.set('');
+    try {
+      await this.api.setPrice(this.product.id, this.pendingPrice.expected, this.pendingPrice.price);
+      this.pendingPrice = null; this.changed.emit('Precio de venta guardado.'); await this.loadCosts(this.page);
+      this.notice.set('Precio de venta guardado.');
+    } catch (e) {
+      if (this.isDefinite(e)) this.pendingPrice = null;
+      this.error.set(this.message(e));
+    } finally { this.busy.set(false); }
+  }
+}

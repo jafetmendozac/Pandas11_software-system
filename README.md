@@ -87,6 +87,14 @@ supabase start
 Then open:
 👉 `http://localhost:4200`
 
+### Despliegue de Pandas11 en Vercel
+
+1. Importa el repositorio en Vercel con la raíz del repositorio como directorio del proyecto. La configuración de compilación y rutas está en `vercel.json`.
+2. Configura `SUPABASE_URL` con la URL HTTPS del proyecto Supabase y `SUPABASE_PUBLISHABLE_KEY` con su clave pública `sb_publishable_…`. Para Preview, usa un proyecto Supabase de pruebas. El comando de Vercel genera el entorno de Angular durante la compilación.
+3. Comprueba que el proyecto Supabase de destino tenga las migraciones requeridas, las políticas RLS y los permisos de los módulos que vas a usar. La compilación de Angular no aplica migraciones.
+4. En Supabase, configura **Authentication → URL Configuration → Site URL** con el dominio del despliegue que corresponda. Comprueba que el correo de confirmación vuelva a la aplicación.
+5. Valida el despliegue con cuentas sintéticas. Abre `/signin` directamente, recarga una ruta interna y comprueba el acceso con los roles previstos.
+
 ---
 
 ## Angualr.js Tailwind Components

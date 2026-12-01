@@ -4,7 +4,7 @@ Fecha: 2026-10-17. Estado: aprobado mediante «Vamos procede» e implementado en
 
 ## Decisiones y alcance
 
-Confirmado por el usuario: gestión de citas solo OWNER/ADMIN, STAFF consulta; varias mascotas del mismo cliente según capacidad; etapas con relevo y minutos definidos por recepción respetando el total del servicio. Las políticas operativas adicionales de [requirements.md](requirements.md) se presentan para aprobar con este plan.
+Confirmado por el usuario: gestión de citas solo OWNER/ADMIN, STAFF consulta; una mascota por cita interna nueva o reprogramada; etapas con relevo y minutos definidos por recepción respetando el total del servicio. Las políticas operativas adicionales de [requirements.md](requirements.md) se presentan para aprobar con este plan.
 
 Se adapta la agenda existente en `/calendario`, no se reconstruye el proyecto ni se amplía el calendario de demostración `/calendar`. Tablas del alcance: appointments, appointment_items, appointment_item_staff y appointment_internal; dependencias de Fases 0–3. No se implementan pagos, autorreserva online ni tareas automáticas de transporte.
 
@@ -87,7 +87,7 @@ Matriz de requisitos: OWNER/ADMIN gestionan, STAFF lee, CLIENT/anon/inactivos de
 
 Reescribir los tipos y consultas de AppointmentsService para el modelo aprobado; eliminar su dependencia funcional de appointment_services sin borrar una tabla remota. Reutilizar búsquedas de clientes/mascotas, empleados y tarifas ya migradas; seleccionar solo activos al crear. Conservar lectura histórica por RPC controlada de la cita incluso si después se retira una ficha.
 
-Adaptar CalendarioComponent y su formulario para cliente fijo, varias mascotas, servicios/items, asignación y tiempos por etapa, cotización, disponibilidad, estados y cancelación. Observaciones internas en sección aparte por permiso; no utilizarlas como título del evento. Guardado asíncrono confirmado, campos preservados ante error, bloqueo de doble envío y respuestas obsoletas descartadas. Deshabilitar arrastre/resize si no pasan por el mismo contrato transaccional.
+Adaptar CalendarioComponent y su formulario para cliente fijo, una mascota, varios servicios/items, asignación y tiempos por etapa, cotización, disponibilidad, estados y cancelación. Observaciones internas en sección aparte por permiso; no utilizarlas como título del evento. Guardado asíncrono confirmado, campos preservados ante error, bloqueo de doble envío y respuestas obsoletas descartadas. Deshabilitar arrastre/resize si no pasan por el mismo contrato transaccional.
 
 Cargar por rango visible con paginación estable y completa, también para catálogos/opciones; probar más de1000 registros sin truncado silencioso. Representar asignaciones/etapas de forma que no parezca que un trabajador ocupa toda una cita paralela cuando solo cubre un tramo. Ficha agrupada por cita y filtros por empleado/estado.
 
@@ -133,3 +133,15 @@ Autorizada expresamente por el usuario tras la explicación de la diferencia vis
 Representar eventos con las tarjetas y colores de plantilla mediante nodos DOM/textContent: nunca interpolar nombres en HTML. Acomodar los filtros y textos de ayuda a los componentes y tokens existentes. Conservar íntegro el formulario de reservas y los límites laborales; al seleccionar un día mensual/anual usar inicio07:00 local como sugerencia, que el servidor vuelve a validar. Mantener arrastre/resize deshabilitados.
 
 Sin impacto en las cuatro tablas de Pandas11.sql ni necesidad de cambios SQL, servicios, dependencias o RLS. Verificar TypeScript, build y pruebas Angular existentes; adaptar la prueba con FullCalendar real para recorrer las vistas recuperadas, abrir etapas y verificar seguridad de texto y final después18. Documentar límites visuales sin presentar comprobaciones de componente como E2E real con Supabase.
+
+## Controles y varios servicios por mascota — 2026-11-06
+
+Plan aprobado por el usuario: adaptar `CalendarioComponent` y el contrato de validación del formulario; reutilizar `CustomSelectComponent`, entradas, texto, casilla, fecha y hora. Añadir a los controles existentes las capacidades de opciones deshabilitadas y valores controlados/lectura necesarias para la agenda sin cambiar los valores predeterminados de sus otros usos. Los selectores de fecha y hora mantienen la representación local de Lima y segundos; sus paneles deben poder abrirse sobre el modal en móvil.
+
+Cada acción «Añadir otro servicio» crea una fila para la misma mascota y sugiere como inicio el mayor fin calculable de sus servicios. Si falta duración o fecha, deja el inicio pendiente. Se conserva la validación del servidor, las tarifas históricas y las restricciones de una combinación mascota/servicio. Verificar componentes Angular, estados sin permiso, disponibilidad, valores de tiempo y ventana móvil; compilar y documentar. Sin migración ni cambios de RLS.
+
+## Agrupación por mascota y filtros — 2026-11-06
+
+La solicitud posterior sustituyó la presentación de una tarjeta por servicio por una tarjeta por mascota. El cambio aprobado el 2026-11-13 la limita finalmente a una única tarjeta de mascota por cita. `MultiSelectComponent` conserva la selección de varios servicios y cada servicio sigue siendo un `DraftItem` independiente para preservar el contrato RPC y sus etapas.
+
+Sugerir la secuencia al resolver las cotizaciones, incluso cuando respondan fuera de orden; actualizar solo los inicios automáticos y conservar las horas editadas por el usuario. Al desmarcar y volver a marcar un servicio ya guardado durante la misma edición, conservar su identificador y snapshot. Los filtros y vistas de la agenda reutilizan `CustomSelectComponent`. Verificar alta, edición, permisos, snapshot, disponibilidad y vista móvil; documentar resultados sin migración ni cambios remotos.

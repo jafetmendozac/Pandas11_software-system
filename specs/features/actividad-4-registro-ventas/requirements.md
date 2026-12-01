@@ -20,6 +20,8 @@ Los encabezados de requisitos/plan de 4.1 todavía indican implementación en cu
 | RV-06 | Catálogo en `/productos`: búsqueda, paginación, alta, edición y activación/desactivación con permisos de productos y rol OWNER/ADMIN. Nombre, SKU opcional y precio decimal según contrato existente; sin eliminación física ni campos de stock ficticios. | RN-12, RN-20, RN-21 |
 | RV-07 | Desde una venta con cita, acceso a `/pagos?cita=…` solo con permiso de pagos. El cobro sigue perteneciendo a la cita; nunca se presenta como saldo combinado ni se vuelve a registrar automáticamente. | RN-02, RN-16, RN-17, RN-18, RN-19 |
 | RV-08 | Formularios conservados ante error; doble envío bloqueado; reintento de la misma creación conserva UUID y contenido. Modales con foco controlado, móvil, oscuro y RTL; respuestas antiguas no sobrescriben selección actual. | RN-12, RN-19, RN-21 |
+| RV-09 | Listado prioriza «Nueva venta» y muestra búsqueda etiquetada, cliente, estado, total y fecha. El borrador agrupa Cliente → Cita opcional → Productos → Revisar; las selecciones permanecen visibles y corregibles. El detalle separa líneas/total, cobros de cita, saldo/cobros de productos y acciones; confirmar y anular tienen énfasis distinto, con decisión de reposición explícita. | RN-19, RN-21, RN-24–RN-28 |
+| RV-10 | El selector pagina citas internas completadas del cliente seleccionado con filtro `client_id` aplicado en servidor antes de paginar; el conteo y los resultados pertenecen al mismo cliente. La RPC exige `appointments.read` y `sales.manage` y solo OWNER/ADMIN acceden. Al cambiar entre Clientes, Citas y Productos se limpia el término compartido; al buscar o paginar dentro de una sección se conserva. | RN-13, RN-19, RN-21 |
 
 ## Límites y decisiones posteriores
 

@@ -1,0 +1,11 @@
+# Validación
+
+Fecha: 2026-11-24 (America/Lima).
+
+| Criterio | Evidencia | Resultado |
+|---|---|---|
+| HUC-01, HUC-04 | Prueba Angular: controles juntos, bloque anterior ausente, botón general no omite el horario pendiente. | Correcto. |
+| HUC-02–03 | Prueba SQL transaccional local: mueve un item de 08:00–08:30 a 08:10–08:55 y comprueba extremos, 45 minutos previstos, duración cotizada 120 y precio S/ 125.55. | Correcto tras migración de referencia. |
+| HUC-02–04 | Suite de agenda y `npm run build`. | 40/40 pruebas y compilación correctas. |
+
+Las primeras ejecuciones de la suite tuvieron timeouts intermitentes en esperas `requestAnimationFrame` de pruebas antiguas de FullCalendar. Se sustituyeron por esperas de tarea y la suite completa pasó. Las pruebas SQL usan datos sintéticos y `ROLLBACK`. Migraciones aplicadas solo a Supabase local; sin despliegue remoto ni recorrido visual manual.

@@ -77,7 +77,7 @@ export const calendarAppearance: CalendarOptions = {
     },
     timeGridWeek: {
       slotDuration: '01:00:00',
-      slotMinHeight: 56,
+      slotMinHeight: 112,
       expandRows: true,
       allDaySlot: false,
       dayHeaderFormat: { weekday: 'short', day: 'numeric' },
@@ -92,7 +92,8 @@ export const calendarAppearance: CalendarOptions = {
       slotHeaderDividerClass:
         'border-e! border-s-0! border-y-0! border-gray-200! dark:border-gray-800!',
       slotHeaderClass:
-        'px-3! py-2! text-start! text-xs! font-medium! text-gray-400! dark:text-gray-500!',
+        'justify-end! px-3! py-2! text-end! text-xs! font-medium! text-gray-400! dark:text-gray-500!',
+      slotHeaderInnerClass: 'min-w-[60px]! text-end!',
       slotLaneClass: 'border-gray-100! dark:border-gray-800/60!',
       dayLaneClass: (data) =>
         `border-gray-200! dark:border-gray-800! ${
@@ -105,7 +106,7 @@ export const calendarAppearance: CalendarOptions = {
     },
     timeGridDay: {
       slotDuration: '00:30:00',
-      slotMinHeight: 48,
+      slotMinHeight: 64,
       expandRows: true,
       allDaySlot: false,
       dayHeaderFormat: { weekday: 'short', day: 'numeric' },
@@ -120,7 +121,8 @@ export const calendarAppearance: CalendarOptions = {
       slotHeaderDividerClass:
         'border-e! border-s-0! border-y-0! border-gray-200! dark:border-gray-800!',
       slotHeaderClass:
-        'px-3! py-2! text-start! text-xs! font-medium! text-gray-400! dark:text-gray-500!',
+        'justify-end! px-3! py-2! text-end! text-xs! font-medium! text-gray-400! dark:text-gray-500!',
+      slotHeaderInnerClass: 'min-w-[78px]! text-end!',
       slotLaneClass: 'border-gray-100! dark:border-gray-800/60!',
       dayLaneClass: (data) =>
         `border-gray-200! dark:border-gray-800! ${
@@ -136,6 +138,7 @@ export const calendarAppearance: CalendarOptions = {
   borderless: true,
   expandRows: true,
   slotMinHeight: 56,
+  slotHeaderFormat: { hour: '2-digit', minute: '2-digit', hour12: false },
   slotHeaderDividerClass:
     'border-e! border-s-0! border-y-0! border-gray-200! dark:border-gray-800!',
   allDayDividerClass:

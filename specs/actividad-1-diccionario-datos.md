@@ -12,7 +12,7 @@ PK = clave primaria; FK = foránea; UK = unicidad inline. «Obligatorio» indica
 |---|---|
 | `pet_sex` | MALE, FEMALE, UNKNOWN |
 | `pet_size` | TOY, SMALL, MEDIUM, LARGE, EXTRA_LARGE |
-| `pet_coat_type` | SHORT, MEDIUM, LONG, WIRE, CURLY, HAIRLESS |
+| `pet_coat_type` | Eliminado. Se usa `pet_breeds` (tabla gestionable con razas: Shitzu, Schnauzer, Poodle, Siberiano, Husky Siberiano, Golden Retriever, Labrador, Rottweiler y otras que el negocio agregue) |
 | `skill_level` | ALL_SERVICES, ASSISTANT |
 | `appointment_status` | REQUESTED, PENDING, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED, NO_SHOW |
 | `appointment_source` | INTERNAL, ONLINE |
@@ -177,10 +177,9 @@ PK = clave primaria; FK = foránea; UK = unicidad inline. «Obligatorio» indica
 | `id` | `uuid` | Sí | PK | `gen_random_uuid()` |
 | `client_id` | `uuid` | Sí | FK | — |
 | `name` | `text` | Sí | — | — |
-| `breed` | `text` | No | — | — |
+| `breed_id` | `uuid` | No | FK pet_breeds | — |
 | `pet_sex` | `pet_sex` | No | — | — |
 | `pet_size` | `pet_size` | No | — | — |
-| `pet_coat_type` | `pet_coat_type` | No | — | — |
 | `photo_url` | `text` | No | — | — |
 | `weight_kg` | `numeric` | No | — | — |
 | `allergies` | `boolean` | Sí | — | `false` |
@@ -193,7 +192,7 @@ PK = clave primaria; FK = foránea; UK = unicidad inline. «Obligatorio» indica
 | `created_at` | `timestamptz` | Sí | — | `now()` |
 | `updated_at` | `timestamptz` | Sí | — | `now()` |
 
-### `pet_vaccinations` — Vacunas de mascota
+### `pet_dewormings` — Desparasitaciones de mascota
 
 **Estado:** con migración local.
 
@@ -201,11 +200,12 @@ PK = clave primaria; FK = foránea; UK = unicidad inline. «Obligatorio» indica
 |---|---|---|---|---|
 | `id` | `uuid` | Sí | PK | `gen_random_uuid()` |
 | `pet_id` | `uuid` | Sí | FK | — |
-| `vaccine` | `text` | Sí | — | — |
+| `treatment` | `text` | Sí | — | — |
 | `applied_on` | `date` | Sí | — | — |
-| `valid_until` | `date` | No | — | — |
-| `document_url` | `text` | No | — | — |
+| `next_due_on` | `date` | No | — | — |
 | `created_at` | `timestamptz` | Sí | — | `now()` |
+
+`next_due_on` no puede ser anterior a `applied_on`. La migración de 2026-11-13 retiró `pet_vaccinations` del esquema local tras comprobar que solo contenía los dos fixtures DEMO conocidos. La migración original de Fase 1 se conserva como historial.
 
 ### `client_internal` — Notas privadas de cliente
 
@@ -257,7 +257,7 @@ PK = clave primaria; FK = foránea; UK = unicidad inline. «Obligatorio» indica
 | `created_at` | `timestamptz` | Sí | — | `now()` |
 | `updated_at` | `timestamptz` | Sí | — | `now()` |
 
-### `service_prices` — Tarifas por tamaño y pelaje
+### `service_prices` — Tarifas por tamaño
 
 **Estado:** con migración local.
 
@@ -265,10 +265,11 @@ PK = clave primaria; FK = foránea; UK = unicidad inline. «Obligatorio» indica
 |---|---|---|---|---|
 | `id` | `uuid` | Sí | PK | `gen_random_uuid()` |
 | `service_id` | `uuid` | Sí | FK | — |
-| `pet_size` | `pet_size` | No | — | — |
-| `pet_coat_type` | `pet_coat_type` | No | — | — |
+| `pet_size` | `pet_size` | Sí | — | — |
 | `price` | `numeric` | Sí | — | — |
 | `duration_minutes` | `integer` | Sí | — | — |
+
+Cada servicio puede tener como máximo una tarifa por tamaño. Si no existe una tarifa para el tamaño consultado, se usan `services.base_price` y `services.base_duration_minutes`. La raza se conserva como dato de la mascota, pero no interviene en precios.
 
 ### `appointments` — Cabecera de cita
 
@@ -280,7 +281,7 @@ PK = clave primaria; FK = foránea; UK = unicidad inline. «Obligatorio» indica
 | `client_id` | `uuid` | Sí | FK | — |
 | `starts_at` | `timestamptz` | Sí | — | — |
 | `ends_at` | `timestamptz` | Sí | — | — |
-| `requires_pickup` | `boolean` | Sí | — | `false` |
+| `pickup_type` | `pickup_type` | Sí | — | `'NONE'` |
 | `pickup_address` | `text` | No | — | — |
 | `pickup_fee` | `numeric` | Sí | — | `0` |
 | `status` | `appointment_status` | Sí | — | `'CONFIRMED'` |
@@ -427,7 +428,7 @@ PK = clave primaria; FK = foránea; UK = unicidad inline. «Obligatorio» indica
 - `profiles.id` referencia `auth.users.id`, administrada por Supabase Auth; esa tabla externa no aparece en el SQL raíz.
 - `role_permissions` y `user_roles` tienen claves primarias compuestas; cada componente también es FK.
 - `appointment_items(appointment_id, client_id)` referencia `appointments(id, client_id)` y `(pet_id, client_id)` referencia `pets(id, client_id)`: esto impide mezclar mascota y cita de clientes distintos.
-- `service_prices` tiene unicidad por servicio, tamaño y pelaje con `NULLS NOT DISTINCT`; tamaño/pelaje nulos representan comodines.
+- `service_prices` tiene unicidad por servicio, tamaño y raza con `NULLS NOT DISTINCT`; tamaño/raza nulos representan comodines.
 - `employee_schedules` y `business_hours` restringen día de semana a 1–6, intervalos positivos y unicidad de hora inicial por día.
 - `time_blocks.employee_id` nulo expresa bloqueo global; los rangos de bloqueo y cita requieren fin posterior al inicio.
 - `appointment_item_staff.stage` acepta SERVICE, BATH o CUT; el intervalo de etapa mide minutos enteros.

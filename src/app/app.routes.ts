@@ -24,9 +24,8 @@ import { CalendarioComponent } from './pages/agenda/calendario.component';
 import { ClientesTableComponent } from './pages/clientes/clientes-table.component';
 import { MascotasTableComponent } from './pages/mascotas/mascotas-table.component';
 import { ServiciosComponent } from './pages/servicios/servicios.component';
-import { TarifasComponent } from './pages/tarifas/tarifas.component';
 import { EmpleadosComponent } from './pages/empleados/empleados.component';
-import { authGuard, profileGuard, selectedRoleGuard } from './shared/guards/auth.guard';
+import { authGuard, guestGuard, profileGuard, selectedRoleGuard } from './shared/guards/auth.guard';
 
 import { salesGuard } from './shared/guards/sales.guard';
 
@@ -69,10 +68,22 @@ export const routes: Routes = [
           'Spa & Boutique Pandas 11',
       },
       {
+        path:'clientes/:id',
+        data: { permission: 'clients.read' },
+        loadComponent: () => import('./pages/clientes/client-detail.component').then(m => m.ClientDetailComponent),
+        title:'Ficha de cliente | Spa & Boutique Pandas 11'
+      },
+      {
         path:'clientes',
         data: { permission: 'clients.read' },
         component:ClientesTableComponent,
         title:'Angular Clientes Table | TailAdmin - Angular Admin Dashboard Template'
+      },
+      {
+        path:'mascotas/:id',
+        data: { permission: 'pets.read' },
+        loadComponent: () => import('./pages/mascotas/pet-detail.component').then(m => m.PetDetailComponent),
+        title:'Ficha de mascota | Spa & Boutique Pandas 11'
       },
       {
         path:'mascotas',
@@ -81,22 +92,32 @@ export const routes: Routes = [
         title:'Mascotas | Spa & Boutique Pandas 11'
       },
       {
-        path:'servicios',
+        path:'servicios-y-tarifas',
         data: { permission: 'services.read' },
         component:ServiciosComponent,
-        title:'Servicios | Spa & Boutique Pandas 11'
+        title:'Servicios y tarifas | Spa & Boutique Pandas 11'
+      },
+      {
+        path:'servicios',
+        redirectTo:'servicios-y-tarifas',
+        pathMatch:'full'
       },
       {
         path:'tarifas',
-        data: { permission: 'service_prices.read' },
-        component:TarifasComponent,
-        title:'Tarifas | Spa & Boutique Pandas 11'
+        redirectTo:'servicios-y-tarifas',
+        pathMatch:'full'
       },
       {
-        path:'empleados',
+        path:'razas',
+        data: { permission: 'service_prices.manage' },
+        loadComponent: () => import('./pages/servicios/pet-breeds.component').then(m => m.PetBreedsComponent),
+        title:'Razas de mascota | Spa & Boutique Pandas 11'
+      },
+      {
+        path:'empleados-y-horarios',
         data: { permission: 'employees.read' },
         component:EmpleadosComponent,
-        title:'Empleados | Spa & Boutique Pandas 11'
+        title:'Empleados y horarios | Spa & Boutique Pandas 11'
       },
       {
         path:'calendar',
@@ -187,6 +208,7 @@ export const routes: Routes = [
   {
     path:'signin',
     component:SignInComponent,
+    canActivate: [guestGuard],
     title:'Iniciar sesión | Spa Boutique Pandas 11'
   },
   {

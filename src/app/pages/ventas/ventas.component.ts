@@ -30,8 +30,8 @@ export class VentasComponent implements OnDestroy {
  readonly clientsApi=inject(ClientesService);
  rows=signal<Sale[]>([]); selected=signal<Sale|null>(null); creating=signal(false);
  clients=signal<Client[]>([]); appointments=signal<Appointment[]>([]); products=signal<Product[]>([]);
- optionSearch=''; optionPage=1; optionTotal=0; optionKind: 'clients'|'appointments'|'products'='clients'; private optionRevision=0;
- clientId=''; clientName=''; appointmentId=''; lines:{product_id:string;quantity:number;name:string}[]=[];
+ optionSearch=''; optionPage=1; optionTotal=0; optionKind: 'clients'|'appointments'|'products'='clients'; clientPickerOpen=false; private optionRevision=0;
+ clientId=''; clientName=''; appointmentId=''; appointmentSelected:Appointment|null=null; lines:{product_id:string;quantity:number;name:string}[]=[];
  disposition: InventoryDisposition | '' = '';
  reason=''; pending:SaleDraftInput|null=null; conflict=false;
  readonly paymentSummary=signal<SalePaymentSummary|null>(null);
@@ -40,9 +40,10 @@ export class VentasComponent implements OnDestroy {
  paymentAmount=''; paymentMethod:PaymentMethod='CASH'; operationCode=''; externalRef=''; rejectionReason='';
  pendingPayment:{sale_id:string;amount:string;method:PaymentMethod;operation_code:string|null;external_ref:string|null;request_id:string}|null=null;
  private opener:HTMLElement|null=null;
+ private readonly saleDateFormatter=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
  constructor(){void this.load();}
  async load(page=1){const rev=++this.revision;this.page=page;this.loading.set(true);this.error.set('');try{const r=await this.api.search(this.search,page);if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;}}catch(e){if(rev===this.revision)this.error.set(this.message(e));}finally{if(rev===this.revision)this.loading.set(false);}}
- async detail(s:Sale){if(this.busy())return;this.opener=document.activeElement as HTMLElement;this.busy.set(true);this.error.set('');try{this.selected.set(await this.api.get(s.id));this.reason='';this.disposition='';this.conflict=false;await this.loadPayments(s.id);}catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
+ async detail(s:Sale){if(this.busy())return;if(this.pendingPayment&&this.pendingPayment.sale_id!==s.id){this.error.set('Resuelve primero el cobro pendiente antes de abrir otra venta.');return;}this.opener=document.activeElement as HTMLElement;this.busy.set(true);this.error.set('');try{this.selected.set(await this.api.get(s.id));this.reason='';this.disposition='';this.conflict=false;await this.loadPayments(s.id);}catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
  async loadPayments(id:string,page=1){if(!this.auth.has('sale_payments.read'))return;const [summary,list]=await Promise.all([this.commercial.saleSummary(id),this.commercial.salePayments(id,page)]);this.paymentSummary.set(summary);this.paymentRows.set(list.rows);this.paymentPage=page;this.paymentTotal=list.total;}
  async registerPayment(){const s=this.selected();if(!s||this.busy()||!this.auth.has('sale_payments.create'))return;
    if(!this.pendingPayment){if(!/^\d+(\.\d{1,2})?$/.test(this.paymentAmount)||Number(this.paymentAmount)<=0||this.operationCode.length>120||this.externalRef.length>120){this.error.set('Importe positivo con máximo dos decimales; referencias de hasta 120 caracteres.');return;}
@@ -53,13 +54,16 @@ export class VentasComponent implements OnDestroy {
    if(!verify&&!this.rejectionReason.trim()){this.error.set('Escribe el motivo del rechazo.');return;}
    this.busy.set(true);this.error.set('');try{if(verify)await this.commercial.verifySalePayment(p);else await this.commercial.rejectSalePayment(p,this.rejectionReason.trim());this.rejectionReason='';await this.loadPayments(s.id);this.selected.set(await this.api.get(s.id));}
    catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
- close(){if(this.busy())return;this.selected.set(null);this.paymentSummary.set(null);this.paymentRows.set([]);this.pendingPayment=null;this.opener?.focus();}
- start(){if(this.busy()||this.pending||!this.auth.has('sales.manage'))return;this.pending=null;this.clientId='';this.clientName='';this.appointmentId='';this.lines=[];this.creating.set(true);void this.options('clients');}
- async options(kind=this.optionKind,page=1){const rev=++this.optionRevision;this.optionKind=kind;this.optionPage=page;this.error.set('');this.clients.set([]);this.appointments.set([]);this.products.set([]);
+ close(){if(this.busy())return;if(this.pendingPayment){this.error.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selected.set(null);this.paymentSummary.set(null);this.paymentRows.set([]);this.opener?.focus();}
+ start(){if(this.busy()||this.pending||this.pendingPayment||!this.auth.has('sales.manage'))return;this.pending=null;this.clientId='';this.clientName='';this.appointmentId='';this.appointmentSelected=null;this.lines=[];this.optionSearch='';this.clientPickerOpen=true;this.creating.set(true);void this.options('clients');}
+ async options(kind=this.optionKind,page=1){if(kind!==this.optionKind)this.optionSearch='';const rev=++this.optionRevision;this.optionKind=kind;this.optionPage=page;this.error.set('');this.clients.set([]);this.appointments.set([]);this.products.set([]);
  try{if(kind==='clients'){const r=await this.clientsApi.search({search:this.optionSearch,page,size:10});if(rev===this.optionRevision){this.clients.set(r.rows);this.optionTotal=r.total;}}
- else if(kind==='appointments'){const r=await this.api.appointments(this.optionSearch,page);if(rev===this.optionRevision){this.appointments.set(r.rows.filter(a=>a.client_id===this.clientId&&a.source==='INTERNAL'));this.optionTotal=r.total;}}
+ else if(kind==='appointments'){const r=await this.api.completedAppointmentsForClient(this.clientId,this.optionSearch,page,10);if(rev===this.optionRevision){this.appointments.set(r.rows);this.optionTotal=r.total;}}
  else{const r=await this.api.products(this.optionSearch,page,10,true);if(rev===this.optionRevision){this.products.set(r.rows);this.optionTotal=r.total;}}}catch(e){if(rev===this.optionRevision)this.error.set(this.message(e));}}
- chooseClient(c:Client){this.clientId=c.id;this.clientName=c.first_name+' '+(c.last_name||'');this.appointmentId='';}
+ chooseClient(c:Client){this.clientId=c.id;this.clientName=c.first_name+' '+(c.last_name||'');this.clientPickerOpen=false;this.clearAppointment();}
+ showClients(){this.clientPickerOpen=true;void this.options('clients',1);}
+ chooseAppointment(a:Appointment){this.appointmentSelected=a;this.appointmentId=a.id;}
+ clearAppointment(){this.appointmentSelected=null;this.appointmentId='';}
  add(p:Product){if(!this.lines.some(l=>l.product_id===p.id))this.lines.push({product_id:p.id,quantity:1,name:p.name});}
  async create(){if(this.busy()||!this.auth.has('sales.manage'))return;
  if(!this.pending){if(!this.clientId||(!this.appointmentId&&!this.lines.length)||this.lines.some(l=>!Number.isInteger(l.quantity)||l.quantity<1||l.quantity>1000000)){this.error.set('Selecciona cliente y servicios o productos con cantidades enteras positivas.');return;}
@@ -78,4 +82,5 @@ export class VentasComponent implements OnDestroy {
  this.busy.set(true);this.error.set('');try{this.selected.set(await(cancel?this.api.cancel(s,this.reason.trim(),this.needsDisposition(s) ? this.disposition as InventoryDisposition : null):this.api.confirm(s)));await this.load(this.page);}catch(e){this.conflict=(e as {code?:string}).code==='40001';this.error.set(this.message(e));}finally{this.busy.set(false);}}
  async reloadDetail(){const s=this.selected();if(s)await this.detail(s);}
  label(s:Sale){return {DRAFT:'Borrador',CONFIRMED:'Confirmada',CANCELLED:'Anulada'}[s.status];}
+ date(value:string){return this.saleDateFormatter.format(new Date(value));}
 }

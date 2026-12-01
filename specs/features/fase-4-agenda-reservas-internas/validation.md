@@ -4,7 +4,7 @@ Fecha: 2026-10-17 (America/Lima). Estado: implementación local validada tras au
 
 ## Alcance y aprobación
 
-El usuario confirmó OWNER/ADMIN gestionan, STAFF consulta; varias mascotas del mismo cliente según capacidad; etapas y relevo con tiempos definidos por recepción respetando el total del servicio. Después aprobó el plan y sus ampliaciones al modelo, estados, continuidad, snapshots y tratamiento manual de recojos.
+La validación original cubrió varias mascotas del mismo cliente según la decisión vigente en 2026-10-17. Esa regla fue sustituida el 2026-11-13: las altas y reprogramaciones aceptan una mascota con varios servicios; los históricos múltiples se conservan. La evidencia vigente está en [Cita interna con una sola mascota](../cita-interna-una-mascota/validation.md).
 
 Al iniciar la implementación estaban pendientes únicamente cambios documentales de esta misma fase: business-rules.md y el nuevo directorio de especificaciones. Se conservaron y continuaron. Preflight local de solo lectura confirmó ausencia de appointments, appointment_items, appointment_item_staff, appointment_internal, appointment_services y sus enums; había cuatro migraciones anteriores.
 
@@ -15,7 +15,7 @@ La migración `20261017220427_internal_appointments.sql` se creó con Supabase C
 | Criterio | Resultado |
 |---|---|
 | F4-01 | Quinta migración incremental, enums, defaults/NOT NULL, FKs compuestas, índices, minutos enteros por etapa, snapshot de habilidad y version; modelo actualizado y datos previos conservados |
-| F4-02 | OWNER/ADMIN registran y modifican, STAFF lee, CLIENT/anon/inactivos denegados por RLS/RPC. Si se desactiva un administrador mientras espera el mutex, se vuelve a comprobar su permiso antes de escribir y no se crea la cita. Se prueban varias mascotas del mismo cliente y rechazo de mascota ajena |
+| F4-02 | Evidencia histórica de permisos y atomicidad conservada. La cardinalidad vigente —una mascota por alta/reprogramación e históricos múltiples solo consulta— se valida en el paquete correctivo del 2026-11-13 |
 | F4-03 | save_internal_appointment escribe cabecera/items/etapas dentro de una transacción; fallo del segundo item o edición inválida revierte y conserva el estado anterior completo |
 | F4-04 | Tarifa por mascota en SQL, price/duration/requires_specialist_snapshot persistidos. Se prueba catálogo modificado después de reservar sin alterar snapshots/IDs al reprogramar, precio una sola vez por item y rechazo de importes/origen/autor enviados por cliente |
 | F4-05 | SERVICE o BATH→CUT consecutivos; empleado distinto o mismo en ambas etapas; suma exacta al total y minutos positivos. Cada etapa exige un número entero positivo de minutos en SQL, incluso si un payload con segundos suma el total correcto. Asistente no corta ni puede recibir un servicio especializado disfrazado de solo baño. Conflictos de mascota dentro/fuera de la cita denegados |
@@ -104,3 +104,19 @@ Sin cambios de SQL, modelo, servicios, RLS, dependencias o base de datos. No se 
 ## Consulta histórica de Actividad 3.5 — 2026-10-21
 
 Alcance confirmado: consultar citas pasadas y canceladas. Dos nuevas regresiones de FullCalendar y siete comprobaciones API de consulta/persistencia, sin cambios productivos. Suite Angular completa 92/92 y API de agenda 82 comprobaciones correctas; build correcto con advertencia CSS en portada no modificada. Conciliación, comandos, entorno y límites en [validación actual](../revision-modelo-base-datos/validation.md). Falta recorrido humano y aceptación; no se requiere auditoría por modificación.
+
+## Controles y varios servicios por mascota — 2026-11-06
+
+F4-UI-01/F4-UI-02: la ficha usa componentes compartidos para seleccionar cliente, mascota, servicio y trabajador, fecha/hora, texto, minutos y relevo. El selector compartido admite opciones deshabilitadas; los selectores de fecha/hora conservan valores controlados, segundos de Lima y se cierran al deshabilitarse durante un guardado. Sus paneles se abren sobre el modal. La lectura de observaciones internas mantiene el estado de solo lectura para STAFF.
+
+Una acción añade un servicio para la misma mascota y propone el fin calculado del último servicio como inicio. Sin duración o fecha disponible deja el inicio vacío. El formulario evita repetir la misma combinación mascota/servicio y mantiene la validación definitiva de continuidad, permisos y disponibilidad en servidor (RN-01/RN-03/RN-11/RN-12/RN-13/RN-14/RN-15).
+
+Resultados: 29/29 pruebas focalizadas de agenda, modelos, selector y simulador en ChromeHeadless; 16/16 de agenda con launcher configurado a 375 × 667 px, incluyendo apertura sobre el modal y cierre al guardar; `npx ngc -p tsconfig.app.json --noEmit`, TypeScript de specs y build correctos. El build advierte sobre el presupuesto CSS previo de Inicio y el módulo CommonJS de idioma español de Flatpickr. `git diff --check` correcto. No se hizo una revisión visual manual ni un recorrido con Supabase desde navegador, y no se ejecutaron migraciones ni cambios remotos. Se conservó el cambio preexistente de `personalized-table.component.html`.
+
+## Agrupación por mascota y filtros — 2026-11-06
+
+F4-UI-03/F4-UI-04: cada mascota se representa mediante una tarjeta con un selector múltiple; los detalles de cada servicio permanecen dentro de ella. Una segunda mascota genera otra tarjeta. Se impide elegir la misma mascota en dos tarjetas y se permite elegir el mismo servicio para mascotas distintas. Los filtros de empleado, estado y vista usan el selector compartido y conservan «Todos» y la navegación del calendario.
+
+Cada servicio continúa como item independiente en el contrato de la cita. Los inicios automáticos se recalculan cuando terminan las cotizaciones, aunque lleguen fuera de orden; si el usuario edita una hora, se conserva. Al desmarcar y restaurar un servicio ya guardado durante la edición se recuperan su ID y tarifa, incluso si dejó de estar activo. La consulta de disponibilidad espera a que terminen las cotizaciones; la comprobación final de continuidad y disponibilidad sigue en servidor.
+
+Validación: 30/30 pruebas focalizadas de agenda, modelos y selectores; 21/21 pruebas de agenda y selector múltiple con ChromeHeadless configurado a 375 × 667 px. Se comprobó selección de varios servicios en una tarjeta, segunda mascota, horarios automáticos, cotizaciones fuera de orden, conservación de horas manuales y snapshots, permisos, filtros, disponibilidad y Escape. `npx ngc -p tsconfig.app.json --noEmit`, TypeScript de specs y build correctos; el build conserva las advertencias de CSS de Inicio y CommonJS del idioma de Flatpickr. No hubo recorrido manual con Supabase ni inspección visual en un dispositivo físico; no se realizaron cambios remotos ni migraciones.

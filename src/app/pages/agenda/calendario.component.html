@@ -1,5 +1,6 @@
 <app-page-breadcrumb pageTitle="Agenda y reservas internas" />
 <div class="space-y-4 text-gray-800 dark:text-white/90">
+  @if(notice() && !isOpen()){<p role="status" class="rounded-xl border border-success-200 bg-success-50 p-4 text-sm text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-400">{{ notice() }}</p>}
   @if(error()){<p role="alert" class="rounded-xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400">{{ error() }}</p>}
   @if(loading() || optionsLoading()){<p role="status" class="text-sm text-gray-500 dark:text-gray-400">Cargando agenda…</p>}
   <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
@@ -18,100 +19,209 @@
       <h2 aria-live="polite" class="text-center text-lg font-medium text-gray-800 dark:text-white/90">{{ calendarTitle() }}</h2>
       <div class="flex items-center justify-center gap-2 sm:justify-end">
         <button type="button" (click)="navigate('today')" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Hoy</button>
-        <label for="agenda-view" class="sr-only">Vista del calendario</label>
-        <select id="agenda-view" [ngModel]="currentView()" (ngModelChange)="changeView($event)" class="h-10 rounded-lg border border-gray-300 bg-white ps-3 pe-8 text-sm font-medium text-gray-700 shadow-theme-xs focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
-          @for(view of viewOptions;track view.key){<option [value]="view.key">{{ view.label }}</option>}
-        </select>
+        <div class="w-32"><app-custom-select [options]="viewSelectOptions" [value]="currentView()" (valueChange)="selectView($event)" ariaLabel="Vista del calendario" /></div>
       </div>
     </nav>
     <div class="mt-5 flex flex-wrap items-end gap-4 border-y border-gray-100 bg-gray-50/50 px-6 py-4 dark:border-gray-800 dark:bg-gray-900/30">
-      <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Empleado
-        <select [(ngModel)]="employeeFilter" (ngModelChange)="loadRange()" class="mt-1.5 block h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"><option value="">Todos</option>@for(e of employees();track e.id){<option [value]="e.id">{{ e.employee_name }}</option>}</select>
-      </label>
-      <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Estado
-        <select [(ngModel)]="statusFilter" (ngModelChange)="loadRange()" class="mt-1.5 block h-11 rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"><option value="">Todos</option><option value="CONFIRMED">Confirmada</option><option value="IN_PROGRESS">En atención</option><option value="COMPLETED">Completada</option><option value="CANCELLED">Cancelada</option><option value="NO_SHOW">No asistió</option></select>
-      </label>
+      <div class="w-40 text-sm font-medium text-gray-700 dark:text-gray-300"><span class="mb-1.5 block">Empleado</span>
+        <app-custom-select [options]="employeeFilterOptions()" [value]="employeeFilter" (valueChange)="setEmployeeFilter($event)" ariaLabel="Filtrar por empleado" />
+      </div>
+      <div class="w-40 text-sm font-medium text-gray-700 dark:text-gray-300"><span class="mb-1.5 block">Estado</span>
+        <app-custom-select [options]="statusSelectOptions" [value]="statusFilter" (valueChange)="setStatusFilter($event)" ariaLabel="Filtrar por estado" />
+      </div>
       <label class="min-w-0 flex-1 text-sm font-medium text-gray-700 dark:text-gray-300">Cliente o mascota
         <input type="search" [(ngModel)]="search" (ngModelChange)="loadRange()" placeholder="Buscar cliente o mascota…" class="mt-1.5 block h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-gray-500" />
       </label>
       <button type="button" (click)="loadRange()" class="h-11 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Actualizar</button>
     </div>
-    <div class="custom-calendar relative"><full-calendar [options]="options()" /></div>
+    <div class="custom-calendar relative" [class.hidden]="currentView()==='timeGridDay'"><full-calendar [options]="options()" /></div>
+    @if(currentView()==='timeGridDay'){
+      @if(dayColumns();as columns){
+        @if(columns.length){
+          <div class="max-h-[70vh] overflow-auto custom-scrollbar" role="region" aria-label="Agenda del día por empleado" tabindex="0">
+            <div class="flex min-w-max">
+              <div class="sticky start-0 z-30 w-20 shrink-0 border-e border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900">
+                <div class="sticky top-0 z-30 flex h-14 items-center justify-end border-b border-gray-200 bg-gray-50 pe-3 text-xs font-semibold text-gray-500 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400">Hora</div>
+                @for(slot of daySlots;track slot){
+                  <div class="h-16 border-t border-gray-100 pe-3 pt-1 text-end text-xs font-medium text-gray-500 dark:border-gray-800 dark:text-gray-400">@if(slot%2===0){ {{ daySlotTime(slot) }} }</div>
+                }
+              </div>
+              @for(column of columns;track column.id){
+                <section class="w-64 min-w-64 flex-1 border-e border-gray-200 dark:border-gray-800" [attr.aria-label]="'Agenda de ' + column.name">
+                  <h3 class="sticky top-0 z-20 flex h-14 items-center justify-center border-b border-gray-200 bg-gray-50 px-3 text-center text-sm font-semibold text-gray-800 dark:border-gray-800 dark:bg-gray-900 dark:text-white/90">{{ column.name }}</h3>
+                  <div class="relative">
+                    @for(slot of daySlots;track slot){
+                      @if(authorization.has('appointments.manage')){
+                        <button type="button" class="block h-16 w-full border-t border-gray-100 bg-white text-start hover:bg-brand-50 focus-visible:relative focus-visible:z-10 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-800 dark:bg-gray-900 dark:hover:bg-brand-500/10" [attr.aria-label]="'Añadir cita para ' + column.name + ' a las ' + daySlotTime(slot)" (click)="openDaySlot(slot,column.id)"></button>
+                      } @else {
+                        <div class="h-16 border-t border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900"></div>
+                      }
+                    }
+                    @for(event of column.events;track event.id){
+                      <button type="button" class="absolute inset-x-1 z-10 overflow-hidden rounded-lg border px-2 py-1 text-start shadow-theme-xs focus-visible:outline-2 focus-visible:outline-brand-500" [class]="dayEventClasses(event)" [style.top.px]="event.top" [style.height.px]="event.height" [attr.aria-label]="event.time + ' · ' + event.title + ' · ' + event.subtitle + ' · ' + statuses[event.status]" [title]="event.time + ' · ' + event.title + ' · ' + event.subtitle" (click)="openAppointment(event.appointmentId)">
+                        <span class="block truncate text-xs font-semibold">{{ event.time }} · {{ event.title }}</span>
+                        <span class="block truncate text-xs">{{ event.subtitle }}</span>
+                      </button>
+                    }
+                  </div>
+                </section>
+              }
+            </div>
+          </div>
+        } @else {
+          <p class="p-6 text-sm text-gray-500 dark:text-gray-400">No hay empleados para mostrar en este día.</p>
+        }
+      }
+    }
     <div class="space-y-2 border-t border-gray-100 px-6 py-4 text-sm text-gray-500 dark:border-gray-800 dark:text-gray-400">
-      <p>Hora de Lima. Cada evento representa una etapa y un trabajador; selecciónalo para abrir la cita.</p>
+      <p>Cada evento representa una etapa y un trabajador; selecciónalo para abrir la cita.</p>
       <p>Las citas canceladas o no asistidas no ocupan horario. Los recojos se registran como bloqueos manuales; consultar disponibilidad no reserva capacidad.</p>
     </div>
   </div>
 </div>
-<app-modal [isOpen]="isOpen()" (close)="close()" className="max-w-[1000px] p-5 lg:p-8">
-  <div class="max-h-[85vh] space-y-5 overflow-y-auto text-gray-800 dark:text-white/90 custom-scrollbar">
-    <h2 class="text-xl font-semibold">{{ current() ? 'Ficha de cita' : 'Nueva cita interna' }}</h2>
-    @if(formError()){<p role="alert" class="text-error-600 dark:text-error-400">{{ formError() }}</p>}
+<app-modal [isOpen]="isOpen()" (close)="close()" className="max-w-[1000px] p-4 sm:p-5 lg:p-7">
+  <div class="max-h-[88vh] space-y-5 overflow-y-auto text-gray-800 dark:text-white/90 custom-scrollbar">
+    <div class="flex items-start justify-between gap-4 border-b border-gray-100 pb-4 dark:border-gray-800">
+      <div>
+        <p class="text-xs font-medium uppercase tracking-wide text-brand-600 dark:text-brand-400">Agenda interna</p>
+        <h2 class="mt-1 text-xl font-semibold">{{ current() ? (canEdit ? 'Editar cita' : 'Ficha de cita') : 'Nueva cita interna' }}</h2>
+      </div>
+      <button type="button" [disabled]="pending()" (click)="close()" aria-label="Cerrar formulario" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 text-xl leading-none text-gray-500 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800">×</button>
+    </div>
+    @if(isOpen() && notice()){<p role="status" class="rounded-lg border border-success-200 bg-success-50 p-3 text-sm text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-400">{{ notice() }}</p>}
     @if(detailLoading()){<p role="status">Cargando ficha…</p>}
     @if(!detailLoading()){
       @if(current();as a){
         <p class="font-medium">{{ a.client_name }} · {{ statuses[a.status] }} · Total S/ {{ money(a.total_price) }}</p>
         @if(authorization.has('payments.read')){<a routerLink="/pagos" [queryParams]="{cita:a.id}" class="inline-flex rounded-lg border border-brand-200 px-4 py-2 text-sm text-brand-600 dark:border-brand-500/30 dark:text-brand-400">Consultar pagos y saldo</a>}
-        <p>{{ label(a.starts_at) }} — {{ label(a.ends_at) }} (Lima). Sin adelanto obligatorio; cobro al finalizar.</p>
+        @if(canEdit){
+          <div class="rounded-xl border border-brand-200 bg-brand-50/50 p-4 dark:border-brand-500/30 dark:bg-brand-500/10">
+            <p class="text-sm font-semibold">Horario de la cita</p>
+            <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Horario guardado: {{ label(a.starts_at) }} — {{ label(a.ends_at) }}</p>
+            <p class="mt-3 text-sm font-medium">Fecha de atención: {{ items()[0] ? appointmentDate(items()[0]) : label(a.starts_at).slice(0,10) }}</p>
+            <div class="mt-3 grid gap-3 sm:grid-cols-2">
+              <app-time-picker id="schedule-start-time" label="Hora de inicio" [value]="scheduleStartTime" [disabled]="pending()" [use24Hour]="true" [aboveModal]="true" (timeChange)="scheduleStartTime=$event" />
+              <app-time-picker id="planned-end-time" label="Hora prevista de término" [value]="plannedEndTime" [disabled]="pending()" [use24Hour]="true" [aboveModal]="true" (timeChange)="plannedEndTime=$event" />
+            </div>
+            <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">Se comprobarán los turnos y otras reservas al guardar.</p>
+            <button type="button" [disabled]="pending() || !scheduleStartTime || !plannedEndTime" (click)="saveSchedule()" class="mt-3 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">Guardar horario</button>
+            @if(adjustError()){<p role="alert" class="mt-2 text-sm text-error-700 dark:text-error-400">{{ adjustError() }}</p>}
+          </div>
+        } @else {
+          <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800/40"><p class="font-semibold">Horario</p><p class="mt-1">{{ label(a.starts_at) }} — {{ label(a.ends_at) }}</p></div>
+        }
+        <div class="rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-800/40"><p class="font-semibold">Cobro</p><p class="mt-1">Sin adelanto obligatorio; cobro al finalizar.</p></div>
         @if(a.needs_attention && (a.status==='CONFIRMED' || a.status==='IN_PROGRESS')){<p role="alert" class="text-warning-600 dark:text-warning-400">Revisar disponibilidad: hay trabajadores, perfiles o intervalos sin cobertura. Reasigna o resuelve la incidencia antes de atender.</p>}
+        @if(historicalMultiPet){<p role="status" class="rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-400">Esta cita histórica contiene varias mascotas. Puedes consultarla y cambiar su estado, pero no reprogramarla ni reemplazar sus servicios.</p>}
+        @if(a.items.some(item=>item.service_id===null)){<p role="status" class="rounded-lg border border-warning-200 bg-warning-50 p-3 text-sm text-warning-700 dark:border-warning-500/30 dark:bg-warning-500/10 dark:text-warning-400">Esta cita conserva servicios retirados del catálogo. Sus nombres, importes y tiempos siguen disponibles para consulta; no se reprograma.</p>}
         @if(a.cancel_reason){<p>Motivo de cancelación: {{ a.cancel_reason }}</p>}
+        @if(a.status==='NO_SHOW'){<p>Motivo de cancelación: No asistió.</p>}
         <button type="button" [disabled]="pending()" (click)="openAppointment(a.id)" class="rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">Recargar ficha</button>
       }
       <form (ngSubmit)="save()" class="space-y-5">
         <fieldset [disabled]="pending() || !canEdit" class="space-y-5">
           @if(!current()){
-            <label class="block">Cliente<select name="client" [(ngModel)]="clientId" (ngModelChange)="changeClient()" required class="mt-1 block w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900"><option value="">Selecciona cliente</option>@for(c of clients();track c.id){<option [value]="c.id">{{ c.first_name }} {{ c.last_name }}</option>}</select></label>
+            <div class="rounded-xl border border-gray-200 bg-gray-50/60 p-4 dark:border-gray-700 dark:bg-gray-800/40">
+              <span class="mb-1.5 block text-sm font-semibold">Cliente</span>
+              <app-custom-select [options]="clientOptions()" [value]="clientId" [disabled]="pending() || !canEdit" [searchable]="true" searchPlaceholder="Buscar por nombre o WhatsApp" (valueChange)="setClient($event)" placeholder="Selecciona cliente" ariaLabel="Cliente" />
+            </div>
           }
-          <label class="block">Notas de la cita (comunicables al cliente)<textarea name="notes" [(ngModel)]="notes" (ngModelChange)="touch()" class="mt-1 w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900"></textarea></label>
-          @for(item of items();track item.key){
-            <section class="space-y-4 rounded-xl border border-gray-200 p-4 dark:border-gray-700">
-              @if(item.id){<h3 class="font-semibold">{{ item.pet_name }} · {{ item.service_name }} (tarifa conservada)</h3>}
-              @else{
-                <div class="grid gap-3 sm:grid-cols-2">
-                  <label>Mascota<select [name]="'pet-'+item.key" [(ngModel)]="item.pet_id" (ngModelChange)="quote(item)" required class="mt-1 block w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900"><option value="">Selecciona mascota del cliente</option>@for(p of filteredPets();track p.id){<option [value]="p.id">{{ p.name }}</option>}</select></label>
-                  <label>Servicio<select [name]="'service-'+item.key" [(ngModel)]="item.service_id" (ngModelChange)="quote(item)" required class="mt-1 block w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900"><option value="">Selecciona servicio</option>@for(s of services();track s.id){<option [value]="s.id">{{ s.name }}</option>}</select></label>
+          <div><span class="mb-1.5 block text-sm font-semibold">Notas de la cita (comunicables al cliente)</span><app-text-area name="notes" ariaLabel="Notas de la cita" placeholder="Añade una nota" [value]="notes" [disabled]="pending() || !canEdit" (valueChange)="notes=$event; touch()" /></div>
+          @for(group of petGroups();track group.key){
+            <section class="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs dark:border-gray-700 dark:bg-gray-900/30">
+              <div class="grid gap-3 lg:grid-cols-[1fr_1.2fr_1.25fr]">
+                <div class="rounded-xl border border-gray-200 p-3 dark:border-gray-700"><div class="mb-2 flex items-center justify-between"><span class="text-sm font-semibold">Mascota</span><span class="text-xs text-gray-400">{{ group.pet_name || 'Nueva' }}</span></div><app-custom-select [options]="petOptions(group)" [value]="group.pet_id" [disabled]="pending() || !canEdit || group.items.some(i=>!!i.id)" (valueChange)="setGroupPet(group,$event)" placeholder="Selecciona mascota del cliente" [ariaLabel]="'Mascota ' + (group.pet_name || '')" /></div>
+                <div class="rounded-xl border border-gray-200 p-3 dark:border-gray-700"><span class="mb-2 block text-sm font-semibold">Servicio principal y adicionales</span><p class="mb-2 text-xs text-gray-600 dark:text-gray-400">Elige un principal primero y luego sus adicionales.</p><app-multi-select [options]="serviceOptions(group)" [selected]="selectedServices(group)" [disabled]="pending() || !canEdit || !group.pet_id" placeholder="Selecciona un servicio" (selectionChange)="setGroupServices(group,$event)" /></div>
+              @if(!current() && group.pet_id && group.items[0];as firstItem){
+                <div class="rounded-xl border border-gray-200 bg-gray-50/60 p-3 dark:border-gray-700 dark:bg-gray-800/40">
+                  <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Asignación para {{ group.pet_name || 'la mascota' }}</p>
+                  @if(group.items.some(item=>item.service_id)){
+                    <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                      <div class="sm:col-span-2"><span class="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">Trabajador para toda la atención</span><app-custom-select [options]="groupEmployeeOptions(group)" [value]="groupEmployeeId(group)" [disabled]="pending() || !canEdit" (valueChange)="setGroupEmployee(group,$event)" placeholder="Selecciona trabajador cualificado" [ariaLabel]="'Trabajador para toda la atención de ' + (group.pet_name || 'la mascota')" /></div>
+                    </div>
+                  }
                 </div>
               }
-              @if(item.quoting){<p role="status">Calculando tarifa…</p>}
-              @if(item.duration_minutes){<p>S/ {{ money(item.price) }} · {{ item.duration_minutes }} minutos en total. El servidor confirma tarifa y cobertura al guardar.</p>}
-              <label class="block">Inicio del servicio (Lima)<input type="datetime-local" step="1" [name]="'start-'+item.key" [(ngModel)]="item.start" (ngModelChange)="touch()" required class="mt-1 block w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900" /></label>
-              @if(item.specialist){<label class="flex gap-2"><input type="checkbox" [name]="'split-'+item.key" [ngModel]="item.stages.length===2" (ngModelChange)="split(item,$event)" />Desglosar baño y corte con relevo (define ambos tiempos)</label>}
-              @for(stage of item.stages;track $index;let index=$index){
-                <div class="grid gap-3 rounded-lg bg-gray-50 p-3 dark:bg-gray-800 sm:grid-cols-2">
-                  <label>{{ stages[stage.stage] }} · minutos<input type="number" min="1" step="1" [name]="'minutes-'+item.key+'-'+index" [(ngModel)]="stage.minutes" [readOnly]="item.stages.length===1" (ngModelChange)="touch()" required class="mt-1 block w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900" /></label>
-                  <label>Trabajador<select [name]="'employee-'+item.key+'-'+index" [(ngModel)]="stage.employee_id" (ngModelChange)="touch()" required class="mt-1 block w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900"><option value="">Selecciona trabajador cualificado</option>@if(stage.employee_id && !candidates(item,index).some(e=>e.id===stage.employee_id)){<option [value]="stage.employee_id" disabled>{{ assignedName(item,index) }} · No habilitado</option>}@for(e of candidates(item,index);track e.id){<option [value]="e.id" [disabled]="unavailable(item,index,e.id)">{{ e.employee_name }} · {{ availabilityLabel(item,index,e.id) }}</option>}</select></label>
-                  @if(interval(item,index);as range){<p class="sm:col-span-2">{{ range.starts_local.replace('T',' ') }} — {{ range.ends_local.replace('T',' ') }} (Lima)</p>}
+              </div>
+              @if(!current() && group.pet_id && group.items[0];as firstItem){
+                <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900/30">
+                  <p class="text-sm font-semibold text-gray-800 dark:text-white/90">Fecha de atención: {{ appointmentDate(firstItem) }}</p>
+                  <div class="mt-3 grid gap-3 sm:grid-cols-2">
+                    <app-time-picker [id]="'time-'+firstItem.key" label="Hora de inicio" placeholder="Selecciona hora" [value]="itemTime(firstItem)" [disabled]="pending() || !canEdit" [required]="true" [enableSeconds]="true" [use24Hour]="true" [customOnMobile]="true" [aboveModal]="true" (timeChange)="setItemTime(firstItem,$event)" />
+                    @if(!current() && groupInterval(group)){
+                      <app-time-picker [id]="'new-planned-end-'+group.key" label="Hora prevista de término" [value]="newPlannedEndValue(group)" [disabled]="pending() || group.items.some(i=>i.quoting)" [use24Hour]="true" [customOnMobile]="true" [aboveModal]="true" (timeChange)="setNewPlannedEndTime($event)" />
+                    }
+                  </div>
+                  @if(newItemError()){<p class="mt-2 text-sm text-error-600 dark:text-error-400" role="alert">{{ newItemError() }}</p>}
+                  @if(!current() && groupInterval(group)){
+                    <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">La hora elegida define la duración total de todos los servicios. Se comprobarán los turnos y la disponibilidad al crear la cita.</p>
+                  }
                 </div>
               }
-              <label class="block">Observaciones del servicio<input type="text" [name]="'item-notes-'+item.key" [(ngModel)]="item.notes" (ngModelChange)="touch()" class="mt-1 block w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900" /></label>
-              @if(canEdit){<button type="button" (click)="removeItem(item.key)" class="text-error-600 dark:text-error-400">Retirar este servicio de la cita</button>}
+              @if(group.items.some(item=>item.service_id||item.id)){
+                <section class="mt-4 overflow-hidden rounded-xl border border-gray-200 bg-gray-50/40 dark:border-gray-700 dark:bg-gray-900/20">
+                  <div class="border-b border-gray-200 px-4 py-3 text-xs font-bold uppercase tracking-wide text-gray-700 dark:border-gray-700 dark:text-gray-300">Servicios incluidos</div>
+                  <div class="grid gap-3 p-3 sm:grid-cols-2">
+                    @for(item of group.items;track item.key){
+                      @if(item.service_id||item.id){
+                        <div class="relative flex min-h-[72px] items-center gap-3 rounded-xl border border-gray-200 bg-white px-3 py-3 dark:border-gray-700 dark:bg-gray-900/50">
+                          <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-50 text-brand-500 dark:bg-brand-500/10 dark:text-brand-400">
+                            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-5 w-5"><circle cx="6" cy="6" r="2.5"/><circle cx="6" cy="18" r="2.5"/><path d="m8 7.5 10 5.5M8 16.5 18 11"/></svg>
+                          </span>
+                          <div class="min-w-0 flex-1 pe-5">
+                            <span class="block truncate text-sm font-semibold text-gray-800 dark:text-white/90" [title]="item.service_name || 'Servicio'">{{ item.service_name || 'Servicio' }}</span>
+                            @if(!item.id && item.max_price && !item.quoting && item.service_id !== nailCutServiceId){
+                              <label class="mt-2 block text-xs font-medium text-gray-700 dark:text-gray-300">Precio final (S/ {{ formatPrice(item.min_price) }}{{ item.max_price !== item.min_price ? '–' + formatPrice(item.max_price) : '' }})
+                                <input [value]="item.price" (input)="setItemPrice(item,$any($event.target).value)" inputmode="decimal" [disabled]="pending() || !canEdit" class="mt-1 block w-32 rounded-lg border border-gray-300 bg-white px-2 py-1 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" />
+                              </label>
+                            } @else if(item.quoting){
+                              <span class="mt-2 block text-xs text-gray-500 dark:text-gray-400">Precio final (calculando…)</span>
+                            } @else {
+                              <span class="mt-2 block text-xs text-gray-500 dark:text-gray-400">@if(item.price){Precio final (S/ {{ formatPrice(item.price) }})}@else{Precio final pendiente}</span>
+                            }
+                          </div>
+                          @if(canEdit){<button type="button" (click)="setGroupServices(group, selectedServices(group).filter(id=>id!==item.service_id))" [disabled]="pending() || item.quoting" [attr.aria-label]="'Quitar ' + (item.service_name || 'servicio')" class="absolute end-2 top-2 flex h-6 w-6 items-center justify-center rounded-full text-lg leading-none text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-50 dark:text-gray-500 dark:hover:bg-gray-800 dark:hover:text-gray-200">×</button>}
+                        </div>
+                      }
+                    }
+                  </div>
+                  <div class="flex flex-col gap-3 border-t border-gray-200 bg-brand-50/70 px-4 py-4 sm:flex-row sm:items-center sm:justify-end dark:border-gray-700 dark:bg-brand-500/10">
+                    @if(groupInterval(group);as total){<span class="me-auto inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-5 w-5 shrink-0"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span>Horario previsto: {{ total.starts_local.slice(11,16) }} — {{ !current() && newPlannedEndEdited ? newPlannedEndTime : total.ends_local.slice(11,16) }}</span></span>}
+                    <div class="text-end"><span class="block text-xl font-bold leading-tight text-gray-900 dark:text-white">TOTAL: S/ {{ formatPrice(groupTotalPrice(group)) }}</span><span class="mt-1 block text-sm font-medium text-gray-700 dark:text-gray-300">@if(!current() && newPlannedDuration(group) === null){Revisa la hora prevista}@else{Duración prevista: {{ !current() ? newPlannedDuration(group) : groupDuration(group) }} min}</span></div>
+                  </div>
+                </section>
+              }
             </section>
           }
-          @if(canEdit){<button type="button" [disabled]="!clientId" (click)="addItem()" class="rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">Añadir servicio por mascota</button>}
+          @if(items().length){}
         </fieldset>
+        @if(formError()){<p role="alert" class="rounded-lg border border-error-200 bg-error-50 p-3 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400">{{ formError() }}</p>}
+        @if(availabilitySummary()){
+          <p role="status" [class]="availabilitySummary().startsWith('No disponible') ? 'rounded-lg border border-error-200 bg-error-50 p-3 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400' : 'rounded-lg border border-success-200 bg-success-50 p-3 text-sm text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-400'">{{ availabilitySummary() }}</p>
+        }
         @if(canEdit){
-          <div class="flex flex-wrap gap-3">
-            <button type="button" [disabled]="pending() || checking() || !items().length" (click)="checkAvailability()" class="rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">{{ checking() ? 'Comprobando…' : 'Comprobar disponibilidad' }}</button>
-            <button type="submit" [disabled]="pending() || items().some(i=>i.quoting)" class="rounded-lg bg-brand-500 px-4 py-2 text-white disabled:opacity-50">{{ pending() ? 'Guardando…' : 'Guardar cita' }}</button>
+          <div class="flex flex-wrap gap-3 w-full">
+            <button type="button" [disabled]="pending()" (click)="close()" class="flex-1 rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">Cerrar</button>
+            <button type="button" [disabled]="pending() || checking() || !items().length || items().some(i=>i.quoting) || !newItemValid()" (click)="checkAvailability()" class="flex-1 rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">{{ checking() ? 'Comprobando…' : 'Comprobar disponibilidad' }}</button>
+            <button type="submit" [disabled]="pending() || items().some(i=>i.quoting) || !newItemValid()" class="flex-1 rounded-lg bg-brand-500 px-4 py-2 text-white disabled:opacity-50">{{ pending() ? 'Guardando…' : (current() ? 'Editar cita' : 'Crear cita') }}</button>
           </div>
         }
       </form>
       @if(current();as a){
         <section class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
           @if(a.status==='CONFIRMED'){
-            @if(authorization.has('appointments.status')){<button type="button" [disabled]="pending()" (click)="transition('IN_PROGRESS')" class="me-3 rounded-lg bg-brand-500 px-4 py-2 text-white">Iniciar atención</button><button type="button" [disabled]="pending()" (click)="transition('NO_SHOW')" class="rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">Marcar no asistió</button>}
-            @if(authorization.has('appointments.cancel')){<label class="block">Motivo para cancelar<input type="text" [(ngModel)]="cancelReason" [disabled]="pending()" class="mt-1 block w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900" /></label><button type="button" [disabled]="pending() || !cancelReason.trim()" (click)="transition('CANCELLED')" class="rounded-lg border border-error-300 px-4 py-2 text-error-600 dark:border-error-500 dark:text-error-400">Cancelar reserva</button>}
+            @if(authorization.has('appointments.status')){<button type="button" [disabled]="pending()" (click)="transition('COMPLETED')" class="me-3 rounded-lg bg-brand-500 px-4 py-2 text-white">Marcar atendida</button>}
+            @if(authorization.has('appointments.cancel')){<div><span class="mb-1 block">Motivo para cancelar</span><app-input-field ariaLabel="Motivo para cancelar" [value]="cancelReason" [disabled]="pending()" (valueChange)="cancelReason=''+$event" /></div><button type="button" [disabled]="pending() || !cancelReason.trim()" (click)="transition('CANCELLED')" class="rounded-lg border border-error-300 px-4 py-2 text-error-600 dark:border-error-500 dark:text-error-400">Cancelar reserva</button>}
           }
-          @if(a.status==='IN_PROGRESS' && authorization.has('appointments.status')){<button type="button" [disabled]="pending()" (click)="transition('COMPLETED')" class="rounded-lg bg-brand-500 px-4 py-2 text-white">Completar atención</button>}
+          @if(a.status==='IN_PROGRESS' && authorization.has('appointments.status')){<button type="button" [disabled]="pending()" (click)="transition('COMPLETED')" class="rounded-lg bg-brand-500 px-4 py-2 text-white">Marcar atendida</button>}
         </section>
         @if(authorization.has('appointment_internal.read')){
           <section class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700"><h3 class="font-semibold">Observaciones internas (solo personal autorizado)</h3>
-            <textarea [(ngModel)]="internalNotes" [readOnly]="!authorization.has('appointment_internal.manage') || pending() || !internalLoaded" class="w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900"></textarea>
+            <app-text-area ariaLabel="Observaciones internas" placeholder="Añade una observación interna" [value]="internalNotes" [readOnly]="!authorization.has('appointment_internal.manage') || pending() || !internalLoaded" (valueChange)="internalNotes=$event" />
             @if(authorization.has('appointment_internal.manage')){<button type="button" [disabled]="pending() || !internalLoaded" (click)="saveInternal()" class="rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">Guardar observación interna</button>}
           </section>
         }
       }
     }
-    <button type="button" [disabled]="pending()" (click)="close()" class="rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">Cerrar</button>
   </div>
 </app-modal>

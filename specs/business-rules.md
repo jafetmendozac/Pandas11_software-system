@@ -10,12 +10,12 @@ Fuente: solicitud inicial y respuestas posteriores del usuario. Estas definicion
 
 | ID | Regla | Estado de definición |
 |---|---|---|
-| RN-01 | Atención de lunes a sábado, incluidos feriados, con horario disponible de 07:00 a 18:00. Domingo es descanso. Se permite que un servicio termine después de las 18:00 | Confirmado: último inicio a las 17:00 y zona America/Lima (plan de Fase 3 aprobado) |
+| RN-01 | Atención de lunes a sábado, incluidos feriados; domingo es descanso. El inicio debe pertenecer al horario del local configurado y toda la atención debe estar cubierta por el turno del trabajador. Puede terminar después del cierre solo con turno explícito, sin cruzar de día. | La regla histórica de último inicio a las 17:00 fue sustituida por la aprobación de horarios configurables del 2026-11-18; zona America/Lima |
 | RN-02 | Medios de pago: Yape, Plin, efectivo, tarjeta o transferencia | Ampliado por solicitud explícita de Fase 5 el 2026-10-18; no implica integración bancaria ni implementación actual |
 | RN-03 | Actualmente trabajan dos personas; pueden avanzar con hasta dos perros diferentes simultáneamente, uno por trabajador, sujeto a sus habilidades | Confirmado; no equivale a dos ingresos por hora ni define un máximo de perros por cita |
-| RN-04 | Baño y corte tiene una referencia inicial de 2 horas, pero la duración depende del tamaño del perro | Aclarado; falta definir duraciones por tamaño y posibles ajustes |
-| RN-05 | Solo baño tiene una referencia inicial de 1 hora, pero la duración depende del tamaño; un perro muy pequeño puede requerir menos tiempo | Aclarado; falta definir duraciones por tamaño y posibles ajustes |
-| RN-06 | Recojo significa transportar al perro hacia el local; no incluye llevarlo de regreso. El administrador fija el precio del transporte según la hora y la distancia | Confirmado: un trabajador realiza el recojo y queda ocupado durante el traslado; estimación de tiempo pendiente |
+| RN-04 | Baño y corte varía por tamaño: Toy 90, Pequeño 105, Mediano 120, Grande 150 y Extra grande 180 minutos iniciales | Actualizado por aprobación del catálogo principal/adicional del 2026-11-19; la duración prevista de una cita puede ajustarse según el plan aprobado |
+| RN-05 | Baño estético varía por tamaño: Toy 45, Pequeño 60, Mediano 75, Grande 90 y Extra grande 120 minutos iniciales | Actualizado por aprobación del catálogo principal/adicional del 2026-11-19 |
+| RN-06 | Transporte de mascota: solo recojo (hacia el local), solo regreso (desde el local a casa) o recojo y regreso (ida y vuelta). El administrador fija el precio del transporte según la hora y la distancia | Confirmado: un trabajador realiza el transporte y queda ocupado durante el traslado; estimación de tiempo pendiente |
 | RN-07 | Un trabajador puede cortar y bañar; el otro solo puede bañar. Un trabajador sin habilidad de corte no puede realizar ese servicio | Confirmado; Fase 3 usa ALL_SERVICES para baño/corte y ASSISTANT para baño |
 | RN-08 | Cuando el cliente reserva por sí mismo, se solicita un adelanto fijo de S/ 20 (PEN). La cita queda confirmada cuando el propietario (owner) verifica el pago | Confirmado; vencimiento y liberación de reserva pendientes |
 | RN-09 | Cuando el personal registra la cita, se cobra al final del servicio, tanto si el cliente tiene cuenta como si no | Confirmado; no se exige el adelanto de autorreserva en este flujo |
@@ -25,8 +25,8 @@ Reglas de Fase 2 aprobadas el 2026-10-17:
 
 | ID | Regla | Estado |
 |---|---|---|
-| RN-11 | Resolver tarifa por prioridad: tamaño+pelaje exactos, solo tamaño, solo pelaje, general (ambos NULL), valores base. Si una dimensión se desconoce, solo aplican comodines en esa dimensión | Confirmado por aprobación del plan de Fase 2 |
-| RN-12 | La tarifa ganadora aporta precio y duración completos, sin mezclar campos de reglas. Precio en PEN no negativo, cero válido, máximo dos decimales; minutos enteros positivos. Servicio inactivo no se calcula; cliente solo calcula servicios activos y visibles | Confirmado por aprobación del plan de Fase 2 |
+| RN-11 | Resolver tarifa por prioridad: tamaño exacto y, si no existe, valores base del servicio. La raza no interviene. Las etiquetas globales de TOY/SMALL/MEDIUM/LARGE/EXTRA_LARGE son Toy/Pequeño/Mediano/Mediano grande/Grande - extra | Actualizado por aprobación del catálogo de nueve servicios el 2026-11-20 |
+| RN-12 | La tarifa ganadora aporta rango de precio y duración completos. En cita se autocompleta el mínimo por tamaño y recepción puede elegir otro importe dentro del rango; si la tarifa es fija puede modificarlo sin ese límite, excepto Corte de uñas, cuyo precio permanece fijo. El importe se expresa en PEN con máximo dos decimales; minutos enteros positivos. La cita nueva exige tamaño de mascota. Servicio inactivo no se calcula; cliente solo ve activos y visibles | Aclarado por el usuario el 2026-11-24 para el precio final de citas nuevas |
 
 Las referencias de 1 y 2 horas no son duraciones fijas universales. No se inventan tiempos por tamaño ni una fórmula automática de transporte. Los nombres administrador y owner describen responsabilidades del negocio; sus permisos técnicos deben especificarse antes de implementar.
 
@@ -46,13 +46,13 @@ Las referencias de 1 y 2 horas no son duraciones fijas universales. No se invent
 | ID | Pregunta | Reglas afectadas |
 |---|---|---|
 | PN-01 | Resuelto por aprobación del plan de Fase 3: America/Lima | RN-01 |
-| PN-02 | ¿Cuánto dura baño y baño con corte para cada tamaño? ¿Quién puede ajustar la duración de una cita? | RN-04, RN-05 |
+| PN-02 | Resuelto para el catálogo del 2026-11-19: duraciones iniciales por tamaño aprobadas y ajuste del fin previsto de cita ya implementado | RN-04, RN-05 |
 | PN-03 | ¿Cómo se estima la duración del recojo y qué trabajador puede realizarlo? | RN-06, RN-03 |
 | PN-04 | Resuelto para Fase 4: recepción define minutos respetando duración total y las etapas son consecutivas; espera entre etapas fuera del contrato aprobado | RN-03, RN-07, RN-10, RN-15 |
 | PN-05 | ¿Cuándo vence el plazo para pagar el adelanto o verificarlo y cuándo se libera la reserva? | RN-08 |
 | PN-06 | Resuelto: las citas registradas por personal se cobran al final, tenga o no cuenta el cliente | RN-09 |
 | PN-07 | ¿Qué reglas aplican a cancelaciones, reprogramaciones, retrasos y devoluciones del adelanto? | RN-01, RN-08 |
-| PN-08 | Resuelto: varias mascotas del mismo cliente según capacidad real de trabajadores; sin máximo fijo de dos por cita | RN-03, RN-14 |
+| PN-08 | Sustituido para citas internas nuevas y reprogramadas: una sola mascota por cita; las citas históricas con varias mascotas se conservan | RN-03, RN-14 |
 
 Las respuestas deben incorporarse aquí sin convertir propuestas del agente en decisiones confirmadas.
 
@@ -61,7 +61,7 @@ Las respuestas deben incorporarse aquí sin convertir propuestas del agente en d
 - La restricción de domingos observada en la agenda coincide con RN-01; no acredita cumplimiento completo de feriados, horario o finalización posterior a las 18:00.
 - La duración en agenda se obtiene de los servicios seleccionados; eso no acredita que sus valores almacenados correspondan a RN-04/RN-05.
 - Inicialmente el enum SQL local contemplaba más medios de pago que RN-02 (Yape/efectivo). La solicitud de Fase 5 del 2026-10-18 amplía RN-02 a los cinco métodos existentes; no autoriza por sí misma una migración o modificación de datos. La portada todavía menciona Yape/efectivo y no se actualiza automáticamente.
-- El modelo de citas Angular difiere del SQL local, como registra [architecture.md](architecture.md). Debe resolverse el contrato antes de implementar capacidad o citas con varios perros.
+- El contrato Angular vigente usa `appointment_items` y permite varios servicios para una sola mascota por cita; la capacidad paralela se consigue mediante citas distintas y trabajadores disponibles.
 - No se ha validado una implementación de límite de capacidad o cálculo/cotización de recojo.
 
 Estas diferencias quedan informadas, sin modificar código o base de datos.
@@ -103,16 +103,16 @@ Fuente: respuestas del usuario a las tres preguntas de esta sesión. Definen req
 | ID | Regla | Estado |
 |---|---|---|
 | RN-13 | En la agenda interna, OWNER y ADMIN crean, reprograman, cambian estados y cancelan. STAFF solo consulta | Confirmado por respuesta explícita; no concede gestión laboral ni de seguridad |
-| RN-14 | Una cita puede incluir varias mascotas del mismo cliente según capacidad real de los trabajadores; no fijar dos como máximo por cita | Confirmado por respuesta explícita |
-| RN-15 | Incluir relevo por etapas de baño a corte en Fase 4; recepción define minutos de cada etapa respetando la duración total configurada del servicio | Confirmado por respuesta explícita; no inventar reparto de tiempos |
+| RN-14 | Una cita interna nueva o reprogramada incluye una sola mascota; las citas históricas con varias mascotas se conservan para consulta | Confirmado por cambio aprobado el 2026-11-13 |
+| RN-15 | Incluir relevo por etapas de baño a corte en Fase 4; recepción define minutos de cada etapa. En una cita nueva, si elige un fin previsto distinto, el intervalo elegido define la duración planificada total y se distribuye entre las etapas sin alterar la duración cotizada | Ampliado por la prioridad del fin previsto aprobada el 2026-11-23; ver [requisitos](features/fin-previsto-todos-servicios/requirements.md) |
 
 No se confirmaron todavía espera entre etapas, transiciones detalladas de estados, cancelación durante atención, excepciones de último inicio, reglas de retrasos ni transporte automático. Las propuestas constan en [requisitos de Fase 4](features/fase-4-agenda-reservas-internas/requirements.md) y necesitan aprobación del plan antes de incorporarse como reglas operativas implementadas.
 
 ## Fase 4 aprobada e implementada localmente — 2026-10-17
 
-El usuario aprobó el plan y las ampliaciones mediante «Vamos procede». RN-13/RN-14/RN-15 ya tienen implementación local con permisos, citas con varias mascotas, etapas SERVICE o BATH→CUT y relevo. Recepción define minutos de baño/corte; suma igual al snapshot y sin huecos. ALL_SERVICES puede ambas, ASSISTANT solo baño.
+El usuario aprobó el plan y las ampliaciones mediante «Vamos procede». RN-13/RN-15 mantienen permisos, etapas SERVICE o BATH→CUT y relevo. Desde el cambio aprobado el 2026-11-13, las altas y reprogramaciones internas aceptan una sola mascota; las filas históricas con varias mascotas no se eliminan ni se modifican automáticamente. Recepción define minutos de baño/corte; suma igual al snapshot y sin huecos. ALL_SERVICES puede ambas, ASSISTANT solo baño.
 
-- RN-01: primera atención de cada mascota dentro de horario comercial hasta17; continuaciones pueden iniciar más tarde. Cada etapa exige turno explícito y cobertura completa, incluidos finales después18. Sin cruces de medianoche.
+- RN-01: la aclaración histórica fijaba el primer inicio hasta las 17:00. La aprobación de horarios configurables del 2026-11-18 reemplazó ese corte: el inicio debe pertenecer al horario comercial configurado. Cada etapa exige turno explícito y cobertura completa, incluidos finales después del cierre. Sin cruces de medianoche.
 - RN-09: origen INTERNAL, confirmación directa y adelanto obligatorio0, con o sin cuenta del cliente. Cobro al finalizar es regla de negocio; el módulo de pagos no se implementa aquí.
 - Estados: CONFIRMED permite editar, iniciar, cancelar o marcar no asistió. IN_PROGRESS solo completa. Inicio/NO_SHOW requieren haber llegado la hora programada. Terminales no se reabren; cancelación requiere motivo y conserva detalle/autor/fecha. CANCELLED/NO_SHOW liberan; COMPLETED conserva sus intervalos programados.
 - Precios, minutos y habilidad se guardan como snapshots de servicio. Reprogramar conserva items intactos; nuevos items se cotizan en servidor. No se inventan tiempos por tamaño ni se duplican precios por etapa/trabajador.
@@ -217,7 +217,7 @@ El usuario aprobó el [plan de gráficos](features/actividad-5-dashboard-grafico
 
 | ID | Regla aprobada |
 |---|---|
-| RN-34 | «Servicios realizados» cuenta una vez cada `appointment_item` de cita `COMPLETED` por mes de `starts_at` programado. Varias mascotas/items cuentan por separado; etapas y trabajadores no multiplican el item. El ranking muestra hasta cinco servicios por cantidad descendente, desempate por ID, con nombre actual del catálogo. |
+| RN-34 | «Servicios realizados» cuenta una vez cada `appointment_item` de cita `COMPLETED` por mes de `starts_at` programado. Cada servicio/item cuenta por separado, incluidos históricos anteriores con varias mascotas; etapas y trabajadores no multiplican el item. El ranking muestra hasta cinco servicios por cantidad descendente, desempate por ID; tras el borrado físico aprobado del catálogo antiguo usa el nombre guardado en el item histórico. |
 | RN-35 | «Productos vendidos» cuenta unidades de movimientos `SALE` por mes de `created_at` cuando la venta sigue `CONFIRMED`. Una venta anulada sale del ranking con RESTOCK o NO_RESTOCK, mientras su cobro `PAID` sigue en RN-32 si no hubo devolución. El ranking muestra hasta cinco productos por cantidad descendente, desempate por ID, con nombre actual. |
 | RN-36 | El panel muestra 12 meses de cobros confirmados separados entre servicios y productos, incluidos meses vacíos en cero. Las cifras y rankings se reservan a OWNER/ADMIN activos con `analytics.read`; STAFF puede usar `/panel` para enlaces operativos permitidos, sin analítica financiera. |
 
@@ -246,3 +246,29 @@ El usuario aprobó el [plan 5.4](features/actividad-5-reportes-retencion/plan.md
 | RN-42 | Solo OWNER/ADMIN activos con `analytics.read` consultan y exportan reportes. STAFF, CLIENT, anon y roles personalizados con permiso delegado no acceden. Los cobros y citas por mes conservan las fórmulas RN-32/RN-33. |
 
 La retención mide repetición entre meses consecutivos; no representa cohortes de primera visita, seguimiento a 30 días ni causa de abandono. Un mes histórico puede cambiar si cambian registros operativos; la etiqueta «Histórico» no significa cierre contable.
+
+## Ajuste del fin previsto — aprobación 2026-11-18
+
+El usuario aprobó acortar o alargar solo el fin previsto de una cita interna programada, incluso después de su inicio si el nuevo fin sigue en el futuro. No se registra fin real ni se exige motivo. RN-04/RN-05/RN-12 conservan duración cotizada y precio como referencia; RN-15 permite que la última etapa planificada difiera de esa duración. RN-01/RN-03/RN-13 exigen cobertura laboral, ausencia de conflictos y permiso OWNER/ADMIN; STAFF solo consulta. RN-09/RN-18 mantienen el cobro al finalizar. La migración incremental y la interfaz se aplicaron únicamente en el entorno local.
+
+El usuario aprobó también elegir el fin previsto al crear la cita. La validación toma el intervalo elegido, no exige que esté libre toda la duración cotizada; un conflicto o error revierte la creación completa. Se conserva la duración cotizada como referencia. La ampliación del 2026-11-23 da prioridad al fin elegido para todos los servicios de una cita nueva: conserva los minutos cotizados de los adicionales cuando el principal puede absorber el ajuste; si no, distribuye el total proporcionalmente entre todas las etapas, con un mínimo de un minuto por etapa. La disponibilidad se consulta para esas etapas planificadas. El ajuste posterior de una cita existente conserva por ahora su regla de modificar solo la última etapa.
+
+## Servicios principales y adicionales — aprobación 2026-11-19
+
+| ID | Regla aprobada |
+|---|---|
+| RN-43 | Los principales son Baño estético, Baño y corte y Corte estético. Los baños medicados para parásitos externos y piel delicada se añaden a Baño estético o Baño y corte, pero no se venden solos. Corte higiénico solo se añade a Baño estético o se vende solo. Desparasitación, Cepillado y Corte de uñas se añaden a cualquier principal o se venden solos. Una cita nueva tiene un principal y adicionales compatibles, o una prestación vendible sola. |
+| RN-44 | Recepción puede ajustar el precio autocompletado dentro del rango por tamaño o prestación; en tarifas fijas puede elegir otro importe no negativo, salvo Corte de uñas, que conserva S/ 5. El precio admite dos decimales como máximo. Los cinco tamaños son Toy, Pequeño, Mediano, Mediano grande y Grande - extra. Cada baño medicado añade S/ 5–15 y 15 min; Corte higiénico S/ 5–20 y 20 min; Desparasitación S/ 5–30 y 15 min. Cepillado tiene tarifa de referencia S/ 5/5/10/15/20 y dura 10/10/15/20/25 min; Corte de uñas cuesta S/ 5 y dura 10 min en todos. Las duraciones de los tres principales permanecen en [requisitos del catálogo inicial](features/servicios-principales-adicionales/requirements.md). |
+| RN-45 | Los servicios antiguos aprobados se eliminan físicamente tras preservar nombre, precio y duración de sus citas y ventas. Los históricos conservan lectura y los servicios retirados no se reprograman como si fueran vigentes. El cambio se aplica solo a Supabase local. |
+
+Requisitos, tarifas completas y validación: [servicios principales y adicionales](features/servicios-principales-adicionales/requirements.md).
+
+La ampliación aprobada el 2026-11-20 está en [catálogo de nueve servicios](features/catalogo-nueve-servicios/requirements.md); el plan previo describe el estado anterior de seis prestaciones.
+
+## Compras y costos — aprobación 2026-11-26
+
+| ID | Regla aprobada |
+|---|---|
+| RN-46 | El costo promedio del producto es la suma de los costos unitarios de todas sus compras registradas dividida entre el número de compras, cada compra cuenta una vez por producto. Cantidad y ventas no ponderan el cálculo. Precio sugerido = doble del promedio completo, redondeado al final a dos decimales; precio vigente requiere confirmación explícita. Entradas históricas sin costo, ajustes y reposiciones por anulación no participan. |
+
+Amplía el alcance histórico de inventario con costos comerciales para sugerencia de precio. RN-22–RN-26 siguen rigiendo unidades, permisos, atomicidad e historial. Ver [requisitos](features/compras-costos-productos/requirements.md).

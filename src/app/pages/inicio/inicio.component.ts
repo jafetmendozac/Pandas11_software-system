@@ -17,17 +17,20 @@ export class InicioComponent implements OnInit, OnDestroy {
   constructor(_theme: ThemeService) {}
 
   @ViewChild('menuToggle') private menuToggle?: ElementRef<HTMLButtonElement>;
+  @ViewChild('siteHome') private siteHome?: ElementRef<HTMLAnchorElement>;
   private readonly flyerApi = inject(HomeFlyersService);
   private readonly zone = inject(NgZone);
   private flyerRevision = 0;
   private dayTimer?: ReturnType<typeof setInterval>;
+  private welcomeTimer?: ReturnType<typeof setTimeout>;
   readonly menuOpen = signal(false);
+  readonly welcomeVisible = signal(false);
   readonly activeFlyer = signal<{ row: HomeFlyer; url: string } | null>(null);
   readonly flyerExpanded = signal(false);
   readonly flyerDays = HOME_FLYER_DAYS;
   private displayedDay = weekdayInLima(new Date());
   readonly year = new Date().getFullYear();
-  readonly whatsapp = 'https://wa.me/51972704860';
+  readonly whatsapp = 'https://wa.me/51976079212';
   readonly maps = 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(
     'Calle General Urco Mz. C Lote 11, Urbanización Los Laureles, Trujillo, La Libertad, Perú',
   );
@@ -38,18 +41,40 @@ export class InicioComponent implements OnInit, OnDestroy {
     { href: '#visitanos', label: 'Visítanos' },
   ];
   readonly services = [
-    { number: '01', title: 'Baño', tag: 'Un momento para mimarlo', tone: 'aqua',
+    { number: '01', title: 'Baño estético', tag: 'Servicio principal', tone: 'aqua',
       description: 'Higiene y cuidado para que tu engreído se vea y se sienta bien. Coordinamos la atención según su tamaño y pelaje.',
-      icon: 'M3 12h18M5 12v4a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4v-4M7 20v2m10-2v2M5 12V5a3 3 0 0 1 6 0M9 6h4M15 8v1m4-3v1' },
-    { number: '02', title: 'Estilismo y corte', tag: 'Su personalidad, su estilo', tone: 'pink',
+          icon: 'M3 12h18M5 12v4a4 4 0 0 0 4 4h6a4 4 0 0 0 4-4v-4M7 20v2m10-2v2M5 12V5a3 3 0 0 1 6 0M9 6h4M15 8v1m4-3v1',
+          price: 'Desde S/ 25' },
+    { number: '02', title: 'Baño medicado para parásitos externos', tag: 'Adicional a servicios de baño', tone: 'mint',
+      description: 'Se añade a Baño estético o Baño y corte. Recargo de S/ 5 a S/ 15.',
+      icon: 'M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3Zm0 5v6m-3-3h6' },
+    { number: '03', title: 'Desparasitación', tag: 'Adicional o servicio solo', tone: 'gold',
+      description: 'Disponible por separado o junto con un servicio principal, de S/ 5 a S/ 30.',
+      icon: 'M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3Zm-3 9 2 2 4-4' },
+    { number: '04', title: 'Baño y corte', tag: 'Servicio principal', tone: 'pink',
       description: 'Baño y corte para renovar su look, con atención al tipo de pelaje y a lo que buscas para tu compañero.',
-      icon: 'M9 9 20 20M9 15 20 4M4 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z' },
-    { number: '03', title: 'Corte higiénico', tag: 'Los detalles también cuentan', tone: 'purple',
-      description: 'Un cuidado enfocado en su higiene y presentación. Consúltanos para coordinar la atención que necesita tu perro.',
+        price: 'Desde S/ 45',
+        icon: 'M9 9 20 20M9 15 20 4M4 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z' },
+    { number: '05', title: 'Corte higiénico', tag: 'Adicional o servicio solo', tone: 'purple',
+      description: 'Disponible por separado o junto con baño estético, de S/ 5 a S/ 20.',
       icon: 'm12 3 2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3l-5.6 2.9L7.5 14 3 9.6l6.2-.9L12 3Z' },
+    { number: '06', title: 'Corte estético', tag: 'Servicio principal', tone: 'pink',
+      description: 'Corte según el tamaño de tu mascota, desde S/ 25.',
+      price: 'Desde S/ 25',
+      icon: 'M9 9 20 20M9 15 20 4M4 4a3 3 0 1 0 0 6 3 3 0 0 0 0-6Zm0 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6Z' },
+    { number: '07', title: 'Baño medicado para piel delicada', tag: 'Adicional a servicios de baño', tone: 'mint',
+      description: 'Se añade a Baño estético o Baño y corte. Recargo de S/ 5 a S/ 15.',
+      icon: 'M12 3 4 6v5c0 5 3.4 8.5 8 10 4.6-1.5 8-5 8-10V6l-8-3Zm0 5v6m-3-3h6' },
+    { number: '08', title: 'Cepillado', tag: 'Adicional o servicio solo', tone: 'aqua',
+      description: 'Disponible por separado o junto con un servicio principal. Desde S/ 5 según el tamaño.',
+      icon: 'M5 5h14M5 9h14M7 9v10m5-10v10m5-10v10M4 19h16' },
+    { number: '09', title: 'Corte de uñas', tag: 'Adicional o servicio solo', tone: 'purple',
+      description: 'Disponible por separado o junto con un servicio principal. S/ 5 para todos los tamaños.',
+      icon: 'M5 5h14M5 9h14M7 9v10m5-10v10m5-10v10M4 19h16' },
   ];
 
   ngOnInit(): void {
+    this.startWelcome();
     void this.loadFlyer();
     this.zone.runOutsideAngular(() => {
       this.dayTimer = setInterval(() => {
@@ -68,6 +93,40 @@ export class InicioComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.flyerRevision++;
     if (this.dayTimer) clearInterval(this.dayTimer);
+    if (this.welcomeTimer) clearTimeout(this.welcomeTimer);
+  }
+
+  skipWelcome(): void {
+    this.finishWelcome(true);
+  }
+
+  private startWelcome(): void {
+    const storageKey = 'pandas11-welcome-seen';
+    try {
+      if (sessionStorage.getItem(storageKey) || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        sessionStorage.setItem(storageKey, 'true');
+        return;
+      }
+    } catch {
+      // Si el navegador bloquea Storage, la bienvenida sigue siendo omitible.
+    }
+
+    this.welcomeVisible.set(true);
+    this.zone.runOutsideAngular(() => {
+      this.welcomeTimer = setTimeout(() => this.zone.run(() => this.finishWelcome()), 6_000);
+    });
+  }
+
+  private finishWelcome(restoreFocus = false): void {
+    if (!this.welcomeVisible()) return;
+    if (this.welcomeTimer) clearTimeout(this.welcomeTimer);
+    this.welcomeVisible.set(false);
+    try {
+      sessionStorage.setItem('pandas11-welcome-seen', 'true');
+    } catch {
+      // No se requiere persistencia para navegar por la portada.
+    }
+    if (restoreFocus) setTimeout(() => this.siteHome?.nativeElement.focus());
   }
 
   private async loadFlyer(): Promise<void> {

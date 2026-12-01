@@ -1,11 +1,12 @@
 import { CommonModule } from '@angular/common';
-import { ChangeDetectorRef, Optional, Component, EventEmitter, Input, Output } from '@angular/core';
+import { ChangeDetectorRef, Optional, Component, EventEmitter, Input, Output, TemplateRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ButtonComponent } from '../../../ui/button/button.component';
 import { TableDropdownComponent } from '../../../common/table-dropdown/table-dropdown.component';
 import { BadgeComponent } from '../../../ui/badge/badge.component';
 import { ModalComponent } from '../../../ui/modal/modal.component';
 import { CustomSelectComponent } from '../../../form/custom-select/custom-select.component';
+import { RadioOptionsComponent } from '../../../form/input/radio-options.component';
 export type TableRow = Record<string, unknown>;
 
 export interface TableColumn {
@@ -17,9 +18,12 @@ export interface TableColumn {
   helpText?: string;
   type?: 'text' | 'number' | 'date' | 'time' | 'datetime-local';
   control?: 'radio';
-  display?: 'status-indicator' | 'visibility-indicator';
+  display?: 'status-indicator' | 'visibility-indicator' | 'date-short' | 'image';
+  hideHeader?: boolean;
   createOnly?: boolean;
   options?: Array<{ label: string; value: string }>;
+  showWhen?: (formData: TableRow) => boolean;
+  formOnly?: boolean;
 }
 
 type PaginationItem = number | 'ellipsis';
@@ -34,12 +38,13 @@ type PaginationItem = number | 'ellipsis';
     BadgeComponent,
     ModalComponent,
     CustomSelectComponent,
+    RadioOptionsComponent,
   ],
   templateUrl: './personalized-table.component.html',
   styles: ``
 })
 export class PersonalizedTable {
-  constructor(@Optional() private readonly cdr?: ChangeDetectorRef) {}
+  constructor(@Optional() readonly cdr?: ChangeDetectorRef) {}
   @Input() serverTotal: number | null = null;
   @Input() saveAction?: (row: TableRow, mode: 'create' | 'update' | 'delete') => Promise<void>;
   @Output() queryChanged = new EventEmitter<{ search: string; page: number; size: number }>();
@@ -57,7 +62,15 @@ export class PersonalizedTable {
   @Input() tableData: TableRow[] = [];
   @Input() searchKey = '';
   @Input() searchPlaceholder = 'Buscar...';
+  @Input() showSearch = true;
+  @Input() showPagination = true;
   @Input() detailsLabel = '';
+
+  @Input() expandable = false;
+  @Input() expandedRowId: string | null = null;
+  @Input() expandRowTemplate?: TemplateRef<any>;
+  @Input() columnFormatters: Record<string, (value: unknown, item: TableRow) => string> = {};
+  @Output() rowToggle = new EventEmitter<string>();
 
   @Output() rowCreated = new EventEmitter<TableRow>();
   @Output() rowUpdated = new EventEmitter<TableRow>();
@@ -72,8 +85,10 @@ export class PersonalizedTable {
   formData: TableRow = {};
 
   get totalPages(): number {
+    if (!this.showPagination) return 1;
     return Math.ceil((this.serverTotal ?? this.filteredTableData.length) / this.itemsPerPage);
   }
+  rowId(item: TableRow): string { return typeof item['id'] === 'string' ? item['id'] : ''; }
 
   get filteredTableData(): TableRow[] {
     if (this.serverTotal !== null) return this.tableData;
@@ -99,6 +114,7 @@ export class PersonalizedTable {
   }
 
   get currentItems(): TableRow[] {
+    if (!this.showPagination) return this.filteredTableData;
     if (this.serverTotal !== null) return this.tableData;
     const start = (this.currentPage - 1) * this.itemsPerPage;
     return this.filteredTableData.slice(start, start + this.itemsPerPage);
@@ -132,12 +148,33 @@ export class PersonalizedTable {
 
   getCellValue(row: TableRow, key: string, column?: TableColumn): string {
     const value = row[key];
+    if (this.columnFormatters?.[key]) {
+      return this.columnFormatters[key](value, row);
+    }
     if (column?.options?.length) {
       const selectedOption = column.options.find((option) => String(option.value) === String(value ?? ''));
       return selectedOption?.label ?? String(value ?? '');
     }
     if (typeof value === 'boolean') return value ? 'Sí' : 'No';
+    if (column?.type === 'time' && value) return String(value).replace(/:\d{2}$/, '');
     return String(value ?? '');
+  }
+
+  get visibleColumnsCount(): number {
+    return this.columns.filter((column) => !column.formOnly).length;
+  }
+
+  get mobileImageColumn(): TableColumn | undefined {
+    return this.columns.find((column) => column.display === 'image');
+  }
+
+  getImageTitle(row: TableRow): string {
+    const title = this.getCellValue(row, this.mobileTitleColumn?.key || '');
+    return title || 'mascota';
+  }
+
+  getImageInitial(row: TableRow): string {
+    return this.getImageTitle(row).slice(0, 1).toUpperCase();
   }
 
   getFormValue(key: string): string {
@@ -146,6 +183,17 @@ export class PersonalizedTable {
 
   isTruthy(value: unknown): boolean {
     return value === true || value === 'true';
+  }
+
+  formatShortDate(value: unknown): string {
+    if (!value) return '';
+    const date = new Date(String(value));
+    if (Number.isNaN(date.getTime())) return String(value);
+    return new Intl.DateTimeFormat('es-PE', {
+      day: 'numeric',
+      month: 'short',
+      year: 'numeric',
+    }).format(date).replace('.', '');
   }
 
   goToPage(page: number): void {
@@ -237,7 +285,11 @@ export class PersonalizedTable {
 
   private createEmptyRow(): TableRow {
     return this.columns.reduce((row, column) => {
-      row[column.key] = column.options?.[0]?.value ?? '';
+      if (column.showWhen) {
+        row[column.key] = null;
+      } else {
+        row[column.key] = column.options?.[0]?.value ?? '';
+      }
       return row;
     }, {} as TableRow);
   }

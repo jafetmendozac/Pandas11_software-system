@@ -8,6 +8,8 @@ import { Availability, WorkCalendar, WorkCalendarService, WEEKDAYS, WORK_NOTICE,
 @Component({selector:'app-work-calendar',standalone:true,imports:[FormsModule,PersonalizedTable,ComponentCardComponent],templateUrl:'./work-calendar.component.html'})
 export class WorkCalendarComponent implements OnChanges,OnDestroy {
   @Input() employee:Employee|null=null;
+  @Input() employees:Employee[]=[];
+  @Input() employeeOnly=false;
   @ViewChild('shiftTable') shiftTable?:PersonalizedTable;
   @ViewChild('businessTable') businessTable?:PersonalizedTable;
   @ViewChild('blockTable') blockTable?:PersonalizedTable;
@@ -29,9 +31,9 @@ export class WorkCalendarComponent implements OnChanges,OnDestroy {
     for(const table of [this.shiftTable,this.businessTable,this.blockTable])table?.closeForm();
     this.data.set({schedules:[],business:[],blocks:[]});this.invalidate();
     this.blockColumns=[
-      {key:'employee_id',label:'Ámbito',required:false,options:[{value:'',label:'Todo el local'},...(this.employee?[{value:this.employee.id,label:this.employee.employee_name||'Empleado seleccionado'}]:[])]},
-      {key:'starts_local',label:'Inicio (Lima)',type:'datetime-local'},
-      {key:'ends_local',label:'Fin (Lima)',type:'datetime-local'},
+      {key:'employee_id',label:'Ámbito',required:false,options:[{value:'',label:'Todo el local'},...this.employees.map(employee=>({value:employee.id,label:employee.employee_name||'Empleado'}))]},
+      {key:'starts_local',label:'Inicio',type:'datetime-local'},
+      {key:'ends_local',label:'Fin',type:'datetime-local'},
       {key:'reason',label:'Motivo',helpText:'Ej. descanso, ausencia o recojo; bloquea todo el intervalo.'},
     ];
     void this.load();
@@ -63,6 +65,6 @@ export class WorkCalendarComponent implements OnChanges,OnDestroy {
   };
   readonly label=limaDateTime;
   reasonLabel(reason:string):string{
-    return ({INACTIVE_EMPLOYEE:'Empleado inactivo',INACTIVE_PROFILE:'Perfil vinculado inactivo',SKILL_REQUIRED:'El servicio requiere habilidad de corte',CLOSED:'Local cerrado ese día',NO_SHIFT:'No tiene turno ese día',OUTSIDE_WORKING_HOURS:'El intervalo no está cubierto por el turno y horario del local',BLOCKED:'Hay un bloqueo en el intervalo',CLOSED_AT_START:'El local está cerrado a la hora de inicio',LATE_START:'El último inicio de servicio es a las 17:00'} as Record<string,string>)[reason]??reason;
+    return ({INACTIVE_EMPLOYEE:'Empleado inactivo',INACTIVE_PROFILE:'Perfil vinculado inactivo',SKILL_REQUIRED:'El servicio requiere habilidad de corte',CLOSED:'Local cerrado ese día',NO_SHIFT:'No tiene turno ese día',OUTSIDE_WORKING_HOURS:'El intervalo no está cubierto por el turno y horario del local',BLOCKED:'Hay un bloqueo en el intervalo',CLOSED_AT_START:'El local está cerrado a la hora de inicio',LATE_START:'El inicio está fuera del horario configurado del local'} as Record<string,string>)[reason]??reason;
   }
 }

@@ -13,7 +13,7 @@ export class TarifasComponent implements OnInit {
   private readonly prices=inject(TarifasService);private readonly services=inject(ServiciosService);
   @ViewChild('table') table?:PersonalizedTable;
   readonly tableData=signal<ServicePrice[]>([]);readonly total=signal(0);readonly loading=signal(false);readonly errorMessage=signal('');
-  private query:PageQuery={search:'',page:1,size:5};private revision=0;
+  private query:PageQuery={search:'',page:1,size:10};private revision=0;
   columns: TableColumn[] = [
     {
       key: 'service_id',
@@ -22,30 +22,16 @@ export class TarifasComponent implements OnInit {
       options: [],
     },
     {
-      key: 'pet_size', required: false,
+      key: 'pet_size',
       label: 'Tamaño',
-      helpText: 'Elige un tamaño o «Todos los tamaños» si la regla se aplica a cualquiera.',
+      helpText: 'Elige el tamaño al que se aplica esta tarifa.',
       options: [
-        { label: 'Todos los tamaños', value: '' },
-        { label: 'Miniatura', value: 'TOY' },
+        { label: 'Selecciona un tamaño', value: '' },
+        { label: 'Toy', value: 'TOY' },
         { label: 'Pequeño', value: 'SMALL' },
         { label: 'Mediano', value: 'MEDIUM' },
-        { label: 'Grande', value: 'LARGE' },
-        { label: 'Extra grande', value: 'EXTRA_LARGE' },
-      ],
-    },
-    {
-      key: 'pet_coat_type', required: false,
-      label: 'Tipo de pelo',
-      helpText: 'Elige un tipo de pelo o «Todos los pelajes» si la regla se aplica a cualquiera.',
-      options: [
-        { label: 'Todos los pelajes', value: '' },
-        { label: 'Corto', value: 'SHORT' },
-        { label: 'Medio', value: 'MEDIUM' },
-        { label: 'Largo', value: 'LONG' },
-        { label: 'Cerda', value: 'WIRE' },
-        { label: 'Rizado', value: 'CURLY' },
-        { label: 'Sin pelo', value: 'HAIRLESS' },
+        { label: 'Mediano grande', value: 'LARGE' },
+        { label: 'Grande - extra', value: 'EXTRA_LARGE' },
       ],
     },
     {

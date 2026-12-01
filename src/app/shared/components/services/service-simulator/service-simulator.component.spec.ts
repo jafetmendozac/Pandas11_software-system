@@ -2,23 +2,28 @@ import { TestBed } from '@angular/core/testing';
 import { ServiceSimulatorComponent } from './service-simulator.component';
 import { ServiciosService } from '../../../services/servicios.service';
 import { TarifasService, ServiceQuote } from '../../../services/tarifas.service';
+import { SupabaseService } from '../../../services/supabase.service';
+
+const mockSupabase = { client: { from: () => ({ select: () => ({ ilike: () => ({ order: () => ({ range: () => Promise.resolve({ data: [], error: null, count: 0 }) }) }) }) }) } };
+
 describe('Simulador de precios',()=>{
   let pricing:{quote:jasmine.Spy};
   beforeEach(()=>{
-    pricing={quote:jasmine.createSpy().and.resolveTo({service_id:'service',price:'0',duration_minutes:45,source:'SIZE_COAT',rule_id:'rule'})};
+    pricing={quote:jasmine.createSpy().and.resolveTo({service_id:'service',price:'0',max_price:'0',duration_minutes:45,source:'SIZE',rule_id:'rule'})};
     TestBed.configureTestingModule({imports:[ServiceSimulatorComponent],providers:[
+      {provide:SupabaseService,useValue:mockSupabase},
       {provide:ServiciosService,useValue:{getAll:async()=>[{id:'service',name:'Baño',active:true,visible_to_clients:true},{id:'hidden',name:'Oculto',active:true,visible_to_clients:false}]}},
       {provide:TarifasService,useValue:pricing},
     ]});
   });
   it('muestra precio cero, duración y origen devueltos por SQL',async()=>{
     const f=TestBed.createComponent(ServiceSimulatorComponent);f.detectChanges();await f.whenStable();
-    expect(f.nativeElement.querySelectorAll('app-custom-select').length).toBe(3);
+    expect(f.nativeElement.querySelectorAll('app-custom-select').length).toBe(2);
     expect(f.nativeElement.querySelectorAll('select').length).toBe(0);
-    f.componentInstance.serviceId='service';f.componentInstance.size='TOY';f.componentInstance.coat='LONG';
+    f.componentInstance.serviceId='service';f.componentInstance.size='TOY';
     await f.componentInstance.calculate();f.detectChanges();
-    expect(pricing.quote).toHaveBeenCalledWith('service','TOY','LONG');
-    expect(f.nativeElement.textContent).toContain('0.00');expect(f.nativeElement.textContent).toContain('45 minutos');expect(f.nativeElement.textContent).toContain('Tamaño y pelaje');
+    expect(pricing.quote).toHaveBeenCalledWith('service','TOY');
+    expect(f.nativeElement.textContent).toContain('0.00');expect(f.nativeElement.textContent).toContain('45 minutos');expect(f.nativeElement.textContent).toContain('Tarifa por tamaño');
   });
   it('catálogo propio solo ofrece servicios visibles',async()=>{
     const f=TestBed.createComponent(ServiceSimulatorComponent);f.componentRef.setInput('publicOnly',true);f.detectChanges();await f.whenStable();
@@ -28,12 +33,12 @@ describe('Simulador de precios',()=>{
     const f=TestBed.createComponent(ServiceSimulatorComponent);f.detectChanges();await f.whenStable();
     let resolve!:(quote:ServiceQuote)=>void;pricing.quote.and.callFake(()=>new Promise(r=>resolve=r));f.componentInstance.serviceId='service';
     const pending=f.componentInstance.calculate();f.componentInstance.size='TOY';f.componentInstance.invalidate();
-    resolve({service_id:'service',price:'1',duration_minutes:30,source:'BASE',rule_id:null});await pending;
+    resolve({service_id:'service',price:'1',max_price:'1',duration_minutes:30,source:'BASE',rule_id:null});await pending;
     expect(f.componentInstance.quote()).toBeNull();expect(f.componentInstance.calculating()).toBeFalse();
   });
   it('sin dimensiones envía NULL y limpia resultado si el servicio es denegado',async()=>{
     const f=TestBed.createComponent(ServiceSimulatorComponent);f.detectChanges();await f.whenStable();f.componentInstance.serviceId='service';
     pricing.quote.and.rejectWith(new Error('No disponible'));await f.componentInstance.calculate();
-    expect(pricing.quote).toHaveBeenCalledWith('service',null,null);expect(f.componentInstance.quote()).toBeNull();expect(f.componentInstance.error()).toBe('No disponible');
+    expect(pricing.quote).toHaveBeenCalledWith('service',null);expect(f.componentInstance.quote()).toBeNull();expect(f.componentInstance.error()).toBe('No disponible');
   });
 });

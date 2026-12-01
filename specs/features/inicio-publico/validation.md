@@ -7,7 +7,7 @@ Fecha: 2026-10-18. Estado: **implementado y validado localmente**, tras aprobaci
 - Árbol de rutas: raíz privada con dashboard; login/registro existentes y catálogo protegido.
 - Destinos de login/registro y enlaces a raíz en shell/breadcrumb identificados para evitar regresión al introducir la portada.
 - Modelo local y reglas de negocio consultados; no se conoce esquema remoto ni precios comerciales o stock.
-- Oferta, WhatsApp972704860, Trujillo/La Libertad y texto del horario confirmados por el usuario mediante respuestas a las tres preguntas iniciales; incorporados a requirements.md/plan.md.
+- Oferta, WhatsApp976079212, Trujillo/La Libertad y texto del horario confirmados por el usuario mediante respuestas a las tres preguntas iniciales; incorporados a requirements.md/plan.md.
 - Logos locales identificados; imágenes del establecimiento y coordenadas exactas sin verificar. No se atribuye un distrito o punto geográfico que el usuario no haya precisado.
 - Referencias públicas consultadas y registradas en plan.md. No se descargan/copían sus recursos ni contenido comercial.
 - Se crean únicamente requirements.md, plan.md y validation.md de esta funcionalidad. Sin cambios de código, dependencias, entornos, Auth o base de datos.
@@ -23,7 +23,7 @@ Fecha: 2026-10-18. Estado: **implementado y validado localmente**, tras aprobaci
 | IP-02/09, contenido | Servicios, artículos, dirección, teléfono y horario contrastados con respuestas del usuario y RN-01/02/04/05/06; sin datos DEMO o precios inventados |
 | IP-03/07/10, diseño | Capturas reales a1440px y390px revisadas: turquesa dominante, acentos rosa/morado, logo local, modo oscuro; sin desborde horizontal en LTR o RTL. Menú móvil abre/cierra, Escape y navegación de anclas comprobados |
 | IP-03/07, accesibilidad | H1 único, encabezados por sección, salto a contenido, foco visible, botones/enlaces con nombre y destino, alt del logo. Contraste comprobado para colores principales, no auditoría integral WCAG |
-| IP-09, contacto | Enlaces a wa.me/51972704860; búsqueda de mapas por dirección y tel:+51972704860. No se pulsa WhatsApp ni se envían mensajes durante las pruebas |
+| IP-09, contacto | Enlaces a wa.me/51976079212; búsqueda de mapas por dirección y tel:+51976079212. No se pulsa WhatsApp ni se envían mensajes durante las pruebas |
 | IP-07, recursos | Solo Logo.png ya existente, inspeccionado y coherente con las referencias enviadas. Sin fotografías, carteles con número distinto o material ajeno incorporado |
 | IP-08, regresión | TypeScript app/spec sin emisión, build producción y77/77 pruebas Angular correctas; revisión de espacios/diff |
 
@@ -39,7 +39,7 @@ No se ejecutan SQL/migraciones ni se modifica la base. Los nuevos tests de login
 
 ## Límites y decisiones conservadas
 
-El WhatsApp972704860 confirmado por escrito prevalece sobre976079212 de los carteles de referencia. No se infiere una ubicación geográfica exacta ni se incrusta un mapa con marcador supuesto. Los horarios y oferta de la portada son contenido comercial aprobado: no se sincronizan automáticamente con business_hours, services o inventario. El logotipo es real; no se presentan fotografías genéricas como infraestructura o equipo propios.
+El WhatsApp976079212 confirmado por escrito prevalece sobre972704860 de los carteles de referencia. No se infiere una ubicación geográfica exacta ni se incrusta un mapa con marcador supuesto. Los horarios y oferta de la portada son contenido comercial aprobado: no se sincronizan automáticamente con business_hours, services o inventario. El logotipo es real; no se presentan fotografías genéricas como infraestructura o equipo propios.
 
 La página no agrega autorreserva, adelantos, ecommerce, inventario o integración automática de transporte. Permanecen pendientes las funciones de negocio correspondientes y la adopción/despliegue remoto. Sin instalación de dependencias, commits o pushes.
 
@@ -63,3 +63,22 @@ Header público cambiado de sticky a fixed, con espacio superior reservado81px e
 - Chrome sobre build a1440px y390px: header con position fixed y top0 en scroll0,650 y1800. Altura89px/81px respectivamente; inicio y sección Servicios sin quedar cubiertos. Menú móvil y anclas operativos, sin desbordes LTR/RTL ni excepciones; WhatsApp permanece en su posición anterior.
 - Revisión temporal y capturas: `/private/tmp/pandas11-public-review-OxksCL/`. Cero solicitudes Supabase y ningún mensaje enviado.
 - `git diff --check`: correcto.
+## Bienvenida animada — 2026-11-09
+
+Implementada en `InicioComponent` con los cuatro recursos autorizados en `public/images/inicio/apertura/`. La capa de bienvenida se muestra antes del panfleto semanal, desaparece sola en seis segundos o mediante «Omitir bienvenida» y registra únicamente `pandas11-welcome-seen` en `sessionStorage`. La preferencia de movimiento reducido la omite. No hubo consultas ni cambios de datos, Supabase, permisos, rutas o dependencias.
+
+| Criterio | Evidencia |
+|---|---|
+| IP-13 | Overlay de pantalla completa con portada, logo, panda y dos paneles animados; al cerrarlo se mantiene intacta la portada pública existente. |
+| IP-14 | Prueba agregada comprueba aparición, botón de omisión y persistencia de la marca de sesión. El control tiene foco inicial, trampa de foco y devuelve el foco al enlace principal. |
+| IP-15 | `prefers-reduced-motion` evita iniciar el overlay. El panfleto conserva su z-index existente y queda debajo de la bienvenida mientras esta se muestra. |
+
+### Comprobaciones ejecutadas
+
+- `npx tsc --noEmit -p tsconfig.app.json`: correcto.
+- `git diff --check`: correcto.
+- Verificación de los cuatro recursos copiados: formatos y dimensiones esperados.
+- `npm run build`: bloqueado por un error preexistente ajeno en `src/app/pages/agenda/calendario.component.html`: la plantilla usa `Number`, que no pertenece al contexto de `CalendarioComponent`.
+- Prueba focalizada de inicio: bloqueada antes de ejecutar casos porque la compilación global encuentra un error preexistente en `src/app/shared/components/form/multi-select/multi-select.component.spec.ts`; llama `removeOption` con un argumento y el método actual requiere dos.
+
+No se realizó recorrido visual en navegador porque la compilación Angular no completó. Las comprobaciones bloqueadas no modificaron archivos ajenos.

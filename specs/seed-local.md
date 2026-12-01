@@ -10,12 +10,26 @@ Requiere Docker, Supabase CLI, `psql` y las dependencias ya instaladas. Desde la
 supabase start
 supabase migration up --local
 npm run seed:local
+npm run seed:contacts
 npm run seed:commercial
 node scripts/test-commercial-seed.mjs
 npm run start:local
 ```
 
-Ambos comandos rechazan otra URL de API o PostgreSQL distinta de `127.0.0.1:55321/55322`. El seed base comprueba sus cinco migraciones antes de crear cuentas; el comercial comprueba las migraciones de pagos, ventas, inventario y caja. Ninguno ejecuta migraciones, reset, link ni push. El comando de migración anterior aplica únicamente migraciones locales pendientes y es independiente de los seeds.
+Los tres comandos de seed rechazan otra URL de API o PostgreSQL distinta de `127.0.0.1:55321/55322`. El seed base comprueba sus cinco migraciones antes de crear cuentas; el comercial comprueba las migraciones de pagos, ventas, inventario y caja. Ninguno ejecuta migraciones, reset, link ni push. El comando de migración anterior aplica únicamente migraciones locales pendientes y es independiente de los seeds.
+
+`npm run seed:local` también carga seis oportunidades ficticias para `/por-contactar`. `npm run seed:contacts` permite cargarlas o verificarlas por separado después del seed base. Requiere la migración local `20261029130000_contact_queue.sql`. Usa la cuenta `demo.fases.owner@example.test` para entrar a `/por-contactar` y buscar «Caso». Los números `000000000` y `0000000000` son ficticios: **no llames ni envíes WhatsApp**.
+
+| Caso visible | Qué permite comprobar |
+|---|---|
+| Caso Recordatorio | Cita confirmada para mañana, contacto por teléfono. |
+| Caso WhatsApp | Recordatorio para mañana con consentimiento escrito vigente y enlace de WhatsApp. |
+| Caso Sin respuesta | Recordatorio para mañana con intento telefónico `NO_ANSWER`; permanece visible como intentado. |
+| Caso Seguimiento | Última cita completada hace 35 días, sin cita futura. |
+| Caso Treinta días | Seguimiento justo al cumplir 30 días. |
+| Caso Retorno WhatsApp | Seguimiento de más de 30 días con consentimiento escrito de WhatsApp. |
+
+Al registrar «Contactado» u «Omitir», esa oportunidad desaparece; «Sin respuesta» sigue visible. El seed usa identificadores propios, conserva cambios manuales y no vuelve a abrir una oportunidad ya cerrada. Las citas de recordatorio del día siguiente usan identificadores propios de esa fecha; las citas de días anteriores se conservan.
 
 `supabase/seed.sql` mantiene el arranque automático sin cuentas demo. El seed completo es optativo mediante `scripts/seed-local.mjs`, porque crea cuentas confirmadas usando Auth Admin y citas usando las RPC reales, en lugar de insertar usuarios directamente en el esquema Auth. Las claves privilegiadas se obtienen de la CLI solo en Node y no se imprimen ni se incluyen en Angular.
 
@@ -34,15 +48,15 @@ Las habilidades laborales no conceden permisos de aplicación. Se mantienen las 
 
 ## Inventario y recorrido de prueba
 
-Los nombres visibles usan identidades ficticias verosímiles: Ana Valdez (OWNER), Diego Ramos (ADMIN), María Torres (STAFF), Lucía Herrera, Mateo Ríos y Rosa Salazar; mascotas Luna, Toby, Rocky y Milo. El seed reconoce sus filas con UUID, SKU y marcadores técnicos. Precios, tiempos, direcciones y antecedentes son ficticios: **no son tarifas comerciales aprobadas**. Los correos técnicos demo y la contraseña se conservan para acceder a las cuentas.
+Los nombres visibles usan identidades ficticias verosímiles: Ana Valdez (OWNER), Diego Ramos (ADMIN), María Torres (STAFF), Lucía Herrera, Mateo Ríos y Rosa Salazar; mascotas Luna, Toby, Rocky y Milo. El seed reconoce sus filas con UUID, SKU y marcadores técnicos. Direcciones, antecedentes y citas son ficticios. Las tarifas y duraciones actuales del catálogo son las aprobadas en [catálogo de nueve servicios](features/catalogo-nueve-servicios/requirements.md). Los correos técnicos demo y la contraseña se conservan para acceder a las cuentas.
 
 | Fase | Fixtures y comprobación manual |
 |---|---|
 | 0 | Cuatro usuarios confirmados y perfiles activos. OWNER administra seguridad; ADMIN gestiona; STAFF consulta; CLIENT accede solo a sus datos. Probar cada cuenta en una sesión separada |
-| 1 | Tres clientes: Lucía vinculada a CLIENT, Mateo sin cuenta y un cliente retirado. Cuatro mascotas: Luna y Toby de Lucía, Rocky de Mateo y una mascota retirada. Dos vacunas, una vigente y otra vencida al crear el seed; notas internas de cliente y mascota separadas de notas comunicables |
-| 2 | Baño, baño y corte, servicio interno no visible y servicio inactivo. Cuatro reglas de baño para probar exacta → tamaño → pelaje → general; baño y corte usa la base. El baño TOY dura30min como ejemplo ficticio; no cambia la regla general del negocio |
+| 1 | Tres clientes: Lucía vinculada a CLIENT, Mateo sin cuenta y un cliente retirado. Cuatro mascotas: Luna y Toby de Lucía, Rocky de Mateo y una mascota retirada. Dos antecedentes demo de desparasitación; notas internas separadas de notas comunicables |
+| 2 | Nueve servicios activos aprobados: los tres principales, Corte higiénico, dos baños medicados, Cepillado, Corte de uñas y Desparasitación. Los diez servicios antiguos del seed y Duplex/Express se eliminaron físicamente en local; citas/ventas anteriores conservan snapshots |
 | 3 | Dos empleados: ADMIN especialista, STAFF asistente. Turnos lunes–sábado 07–19 y07–18 respectivamente; domingo sin turno. Un bloqueo de recojo manual el lunes11–12 para el asistente y una ausencia del especialista el martes13–14. No se modifica business_hours |
-| 4 | Tres citas internas: dos mascotas con relevo, final después18 y cancelación con motivo. Todas con observaciones internas separadas, origen INTERNAL y adelanto obligatorio0. No se crean pagos |
+| 4 | Tres citas internas demo. Una instalación nueva usa una mascota por cita y el catálogo vigente. La instancia local actual conserva tres citas históricas anteriores, incluida la de dos mascotas. Todas mantienen observaciones internas separadas, origen INTERNAL y adelanto obligatorio0 |
 
 La fecha se elige una vez: próximo lunes según America/Lima, guardado en metadata administrativa de la cuenta OWNER demo. En esta ejecución: **2026-10-19**. Las siguientes ejecuciones conservan esa fecha.
 
@@ -52,9 +66,9 @@ Agenda inicial de ese lunes:
 |---|---|---|
 | Dos mascotas y relevo | Luna: baño08–09 asistente → corte09–10 especialista; Toby: baño08–08:30 especialista | S/115.00 |
 | Fin después18 | Rocky: baño y corte17–19 especialista, con turno explícito hasta19 | S/90.00 |
-| Cancelada | Rocky: baño14–15 asistente, cancelada por OWNER con motivo; intervalo liberado | S/40.00 |
+| Cancelada | Rocky: baño14–15 asistente, cancelada por OWNER con motivo; intervalo liberado | Snapshot histórico: S/40.00 en el seed ya existente; S/45.00 en una carga nueva |
 
-Cotizaciones iniciales de baño: SMALL/LONG S/55 y60min; TOY/LONG S/25 y30min (tamaño gana a pelaje); MEDIUM/LONG S/50 y60min; LARGE/SHORT S/40 y60min. Baño y corte: base S/90 y120min. Ejemplos relacionados con RN-01/03/04/05/07/09/10/13/14/15; no resuelven las preguntas pendientes del negocio.
+La tabla anterior describe snapshots de las citas creadas antes de la migración de catálogo del 2026-11-19; sus importes y minutos no se recalculan. Una instalación nueva usa las tarifas y duraciones aprobadas de los nueve servicios; el seed repetido no recrea servicios eliminados. La cita comercial histórica de Toby conserva S/25 y 30 minutos como snapshot. Ejemplos relacionados con RN-01/03/04/05/07/09/10/13/14/15/43/44/45.
 
 ## Repetición, conservación y recuperación
 
@@ -63,7 +77,7 @@ Cotizaciones iniciales de baño: SMALL/LONG S/55 y60min; TOY/LONG S/25 y30min (t
 - Las citas existentes se reconocen por cliente y marcador en client_notes; se conservan con sus estados, versiones y notas. No retirar esos marcadores si se desea repetir el seed. No se desplazan automáticamente citas cuando pasa la fecha.
 - Auth, fixtures SQL y cada RPC son pasos separados: una interrupción puede dejar datos parciales. SQL agrupa los fixtures en una transacción; las citas pasan por sus validaciones transaccionales reales. Corregir la causa y repetir; una cita ya creada se conserva, incluso si quedó sin nota o sin cancelar durante una interrupción, y debe revisarse manualmente.
 - Si se cambiaron horarios, tarifas, contraseñas o perfiles demo, la carga puede detenerse por validación. No se fuerza disponibilidad ni se restauran cambios. Revisar la causa y los datos parciales. Si la fecha almacenada pasó y falta una cita, el script pide revisión en vez de fabricar reservas pasadas.
-- No hay limpieza automática ni comando de borrado. No hace falta resetear la instancia para cargar o repetir el seed.
+- No hay reset ni limpieza de registros ajenos. El seed retira solo las tarifas de sus cuatro servicios antiguos y los archiva una vez guardadas las citas; no hace falta reiniciar la instancia.
 - Al repetir el seed base, solo los nombres antiguos intactos (`DEMO ...`) de sus propios UUID pasan a los nombres visibles nuevos. Si alguien editó una ficha o servicio, ese cambio se conserva y una colisión de marcador detiene la carga. No se restablecen contraseñas.
 
 ## Recorrido comercial adicional
@@ -90,7 +104,7 @@ supabase test db
 git diff --check
 ```
 
-`test-local-seed.mjs` comprueba por lectura/login el estado inicial esperado, permisos, RLS, aislamiento de notas, las cinco prioridades de tarifa, relevo, ocupación, bloqueo, cancelación y fin19 Lima. Si se editan manualmente los ejemplos, sus comprobaciones iniciales pueden dejar de pasar. No sustituye las suites completas de cada fase.
+`test-local-seed.mjs` comprueba por lectura/login el catálogo vigente de nueve servicios, archivo de los anteriores, eliminación de sus tarifas, permisos, RLS, aislamiento de notas, relevo, ocupación, bloqueo, cancelación y fin19 Lima. Si se editan manualmente los ejemplos, sus comprobaciones iniciales pueden dejar de pasar. No sustituye las suites completas de cada fase.
 
 No se falsea el reloj ni se fuerzan estados históricos: para iniciar/completar o marcar NO_SHOW hay que llegar al inicio programado o crear otra cita válida. Las pruebas API de Fase4 ya cubren esas transiciones con fixtures aislados. No se crean autorreservas, pagos, transporte automático ni tablas de fases futuras. No se conectó a una base remota. La experiencia visual en navegador requiere revisión manual del usuario.
 
@@ -107,3 +121,5 @@ Resultados comprobados el2026-10-18:
 No se repitieron build ni pruebas Angular porque no se cambió código de aplicación. Tampoco se presentan las ejecuciones API históricas de cada fase como nuevas pruebas de esta tarea. Revisión visual manual pendiente; sin commits, dependencias nuevas o migraciones adicionales.
 
 Ampliación comercial del 2026-10-25: `npm run seed:commercial` completado y repetido sin duplicados; 41 comprobaciones del seed base, 19 del comercial, 272 pruebas SQL y 36 operaciones API comerciales correctas. La prueba API tuvo un timeout transitorio de Auth durante su primer intento de limpieza; se retiraron sus dos cuentas residuales y la repetición terminó con salida 0. Evidencia y límites en [validación del flujo comercial](features/seed-flujo-comercial/validation.md).
+
+Actualización del 2026-11-05: se sustituyó el catálogo activo del seed por los ocho servicios indicados por el usuario y se eliminaron sus tarifas antiguas. Se aplicó una migración para retirar las reglas por pelaje y el enum; las citas y cobros históricos conservaron sus snapshots. Las cifras históricas de validación anteriores corresponden a la versión previa del seed. Resultados actuales en [validación de ocho servicios](features/seed-catalogo-ocho-servicios/validation.md).

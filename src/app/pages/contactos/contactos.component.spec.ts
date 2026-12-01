@@ -49,6 +49,7 @@ describe('Lista por contactar', () => {
     const component = fixture.componentInstance;
     component.choose(row);
     component.channel = 'PHONE';
+    component.result = 'CONTACTED';
     record.and.returnValues(Promise.reject(new Error('Sin conexión')), Promise.resolve(undefined));
     await component.saveAttempt();
     const first = record.calls.first().args[0].requestId;
@@ -62,5 +63,96 @@ describe('Lista por contactar', () => {
     const fixture = TestBed.createComponent(ContactosComponent);
     fixture.detectChanges(); await fixture.whenStable();
     expect(fixture.componentInstance.whatsappUrl({ ...row, whatsapp_allowed: true })).toBe('https://wa.me/51999888777');
+  });
+
+  it('explica la lista vacía y distingue una función de base de datos ausente', async () => {
+    list.and.resolveTo({ rows: [], total: 0, today: '2026-11-25' });
+    const fixture = TestBed.createComponent(ContactosComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain('La lista no incluye todos los clientes');
+    list.and.rejectWith({ code: 'PGRST202' });
+    await fixture.componentInstance.load(); fixture.detectChanges();
+    const content = (fixture.nativeElement as HTMLElement).textContent ?? '';
+    expect(content).toContain('La función de contactos no está disponible');
+    expect(content).not.toContain('No hay contactos pendientes con estos filtros');
+  });
+
+  it('abre un panel con resultado sin seleccionar y conserva el consentimiento como opción avanzada', async () => {
+    permissions.push('contacts.consent');
+    const fixture = TestBed.createComponent(ContactosComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const manage = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')]
+      .find(button => button.textContent?.includes('Gestionar contacto'))!;
+    manage.click(); fixture.detectChanges();
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]');
+    expect(dialog?.textContent).toContain('María Pérez');
+    expect(dialog?.querySelector('button[aria-pressed="true"]')).toBeNull();
+    expect(dialog?.querySelector('#contact-consent-options')).toBeNull();
+    expect(dialog?.querySelectorAll('app-custom-select').length).toBe(1);
+    expect((fixture.nativeElement as HTMLElement).querySelector('select')).toBeNull();
+    expect(record).not.toHaveBeenCalled();
+    dialog?.querySelector<HTMLButtonElement>('button[aria-controls="contact-consent-options"]')?.click();
+    fixture.detectChanges();
+    expect(dialog?.querySelectorAll('app-custom-select').length).toBe(2);
+    expect(dialog?.querySelector('select')).toBeNull();
+    const channelSelect = dialog?.querySelector<HTMLElement>('app-custom-select');
+    channelSelect?.querySelector('button')?.click(); fixture.detectChanges();
+    expect(channelSelect?.querySelector('[role="listbox"]')).not.toBeNull();
+    channelSelect?.querySelector('button')?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]')).not.toBeNull();
+    expect(channelSelect?.querySelector('[role="listbox"]')).toBeNull();
+    dialog?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges(); await Promise.resolve();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[role="dialog"]')).toBeNull();
+    expect(document.activeElement).toBe(manage);
+  });
+
+  it('permite seleccionar y deseleccionar cada resultado con otro clic', async () => {
+    const fixture = TestBed.createComponent(ContactosComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    fixture.componentInstance.choose(row); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const save = [...root.querySelectorAll('button')].find(button => button.textContent?.includes('Guardar resultado'))!;
+    expect(save.disabled).toBeTrue();
+    for (const label of ['Contactado', 'Sin respuesta', 'Omitir este contacto']) {
+      const option = [...root.querySelectorAll<HTMLButtonElement>('button[aria-pressed]')]
+        .find(button => button.textContent?.trim() === label)!;
+      option.click(); fixture.detectChanges();
+      expect(option.getAttribute('aria-pressed')).toBe('true');
+      expect(save.disabled).toBeFalse();
+      option.click(); fixture.detectChanges();
+      expect(option.getAttribute('aria-pressed')).toBe('false');
+      expect(save.disabled).toBeTrue();
+    }
+    expect(record).not.toHaveBeenCalled();
+  });
+
+  it('usa los selectores personalizados para filtro, canal y origen', async () => {
+    permissions.push('contacts.consent');
+    const fixture = TestBed.createComponent(ContactosComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const filter = root.querySelector<HTMLElement>('app-custom-select')!;
+    filter.querySelector('button')!.click(); fixture.detectChanges();
+    [...filter.querySelectorAll<HTMLButtonElement>('[role="option"]')]
+      .find(option => option.textContent?.trim() === 'Seguimiento')!.click(); fixture.detectChanges();
+    expect(fixture.componentInstance.kind).toBe('FOLLOW_UP');
+    const manage = [...root.querySelectorAll('button')]
+      .find(button => button.textContent?.includes('Gestionar contacto'))!;
+    manage.click(); fixture.detectChanges();
+    const panel = root.querySelector<HTMLElement>('[role="dialog"]')!;
+    const channel = panel.querySelector<HTMLElement>('app-custom-select')!;
+    channel.querySelector('button')!.click(); fixture.detectChanges();
+    [...channel.querySelectorAll<HTMLButtonElement>('[role="option"]')]
+      .find(option => option.textContent?.trim() === 'Llamada telefónica')!.click(); fixture.detectChanges();
+    expect(fixture.componentInstance.channel).toBe('PHONE');
+    panel.querySelector<HTMLButtonElement>('button[aria-controls="contact-consent-options"]')!.click(); fixture.detectChanges();
+    const source = panel.querySelectorAll<HTMLElement>('app-custom-select')[1];
+    source.querySelector('button')!.click(); fixture.detectChanges();
+    [...source.querySelectorAll<HTMLButtonElement>('[role="option"]')]
+      .find(option => option.textContent?.trim() === 'Declaración escrita')!.click(); fixture.detectChanges();
+    expect(fixture.componentInstance.source).toBe('WRITTEN');
+    expect(root.querySelector('select')).toBeNull();
   });
 });

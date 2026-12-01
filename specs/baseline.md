@@ -94,7 +94,7 @@ Identidad migrada y validada en instancia aislada identity-dev. 16 pruebas SQL y
 
 ## Evolución: Fase 1 — 2026-10-17
 
-Migración incremental local de clientes/mascotas y antecedentes aplicada preservando cuentas existentes. 30 pruebas SQL acumuladas y 42 comprobaciones API de Fase 1 correctas; UI integra consulta propia, vacunas y separación interna. El script adicional `node scripts/test-clients-pets-api.mjs` utiliza fixtures propios, incluyendo prueba de 1002 filas, y no requiere reset. Resultados Angular/build y límites en features/fase-1-clientes-mascotas/validation.md.
+Migración incremental local de clientes/mascotas y antecedentes aplicada preservando cuentas existentes. 30 pruebas SQL acumuladas y 42 comprobaciones API de Fase 1 correctas en su ejecución histórica. La vacunación de esa fase fue sustituida por desparasitación el 2026-11-13; la UI integra consulta propia y separación interna. El script `node scripts/test-clients-pets-api.mjs` usa fixtures propios, incluida prueba de 1002 filas, y no requiere reset. Resultados actuales en [validación de desparasitación](features/desparasitacion-mascotas/validation.md).
 
 ## Evolución Fase 2 — 2026-10-17
 
@@ -178,3 +178,13 @@ Dos migraciones incrementales locales sin reset ni cambios remotos. Validación 
 ## Evolución comercial 4.2, 4.3 y 4.6 — 2026-10-22
 
 Tras aprobación «Vamos con eso», se implementaron localmente cobros de productos, caja única y mínimos por producto mediante seis migraciones incrementales. No se inspeccionó ni modificó base remota. Evidencia y límites en [validación comercial](features/actividad-4-cobros-caja-alertas/validation.md): 272 pruebas SQL, 36 operaciones API nuevas, 114 Angular, build y lint público correctos. Recorrido visual manual de los nuevos flujos pendiente.
+
+## Evolución de catálogo — 2026-11-19
+
+Tres migraciones incrementales aplicadas a Supabase local, sin reset. Catálogo activo de seis prestaciones: tres principales y tres adicionales. Se eliminaron físicamente 12 servicios obsoletos; siete items de cita y un item de venta conservaron nombre e importes y quedaron sin FK al catálogo retirado. Los datos remotos no se inspeccionaron. Pruebas y límites en [validación](features/servicios-principales-adicionales/validation.md).
+
+Ampliación del 2026-11-20: una cuarta migración incremental instala nueve prestaciones activas (tres principales y seis adicionales), conserva los snapshots anteriores y exige tamaño para citas nuevas. Los códigos del enum no cambian; se muestran cinco etiquetas comerciales exactas. Ver [requisitos](features/catalogo-nueve-servicios/requirements.md).
+
+## Compras y costos — 2026-11-26
+
+Aplicada migración incremental20261126010000_product_purchases.sql en Supabase local. Productos registra compras atómicas y consulta costos, promedio y sugerencia doble; cambio explícito del precio vigente. Pruebas SQL101/101, suite Angular242/242 más siete casos finales enfocados y build correctos. [Evidencia y límites](features/compras-costos-productos/validation.md).

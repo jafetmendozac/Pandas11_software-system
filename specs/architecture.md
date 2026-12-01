@@ -71,7 +71,7 @@ Los formularios usan principalmente `FormsModule` y validaciones manuales. La ta
 |---|---|
 | Identidad | `profiles`, `roles`, `permissions`, `role_permissions`, `user_roles` |
 | Personal y disponibilidad | `employees`, `employee_schedules`, `business_hours`, `time_blocks`, `business_settings` |
-| Clientes y mascotas | `clients`, `pets`, `pet_vaccinations` |
+| Clientes y mascotas | `clients`, `pets`, `pet_dewormings` |
 | Información interna | `client_internal`, `pet_internal`, `appointment_internal` |
 | Catálogo | `services`, `service_prices` |
 | Citas | `appointments`, `appointment_items`, `appointment_item_staff` |
@@ -127,11 +127,17 @@ Desarrollo aislado `Pandas11-identity-dev`, configuración Angular `local`, puer
 
 Nueva migración incremental instala clients, pets, pet_vaccinations, client_internal y pet_internal con dependencias y RLS. OWNER/ADMIN administran, STAFF consulta y CLIENT accede solo a su vínculo profile_id y mascotas; notas internas requieren permiso independiente. La propiedad de mascota no cambia por UPDATE. Retiro lógico oculta por relación sin eliminar antecedentes; archivo de personal es de lectura.
 
-ClientesService y MascotasService usan RPC de búsqueda paginada en servidor; las RPC son invoker y respetan RLS. save_client y retiros son operaciones controladas con permisos explícitos. RecordsService mantiene vacunas y notas en consultas separadas. RecordDetailsComponent muestra ficha/antecedentes según permisos y marca cambios tras cargas asíncronas. La tabla compartida añade guardado asíncrono optativo y paginación remota conservando contratos legacy. /mis-datos ofrece consulta propia sin panel interno. Allergies boolean y tamaño TOY alineados con Pandas11.sql; fotos/adjuntos fuera del alcance.
+ClientesService y MascotasService usan RPC de búsqueda paginada en servidor; las RPC son invoker y respetan RLS. save_client y retiros son operaciones controladas con permisos explícitos. RecordsService mantiene desparasitaciones y notas en consultas separadas. RecordDetailsComponent muestra ficha/antecedentes según permisos y marca cambios tras cargas asíncronas. La tabla compartida añade guardado asíncrono optativo y paginación remota conservando contratos legacy. /mis-datos ofrece consulta propia sin panel interno. Allergies boolean y tamaño TOY alineados con Pandas11.sql; fotos/adjuntos fuera del alcance.
+
+La migración local de desparasitación del 2026-11-13 retiró la tabla y permisos de vacunas creados por la migración histórica de Fase 1. El esquema remoto sigue sin verificarse; ver [validación de desparasitación](features/desparasitacion-mascotas/validation.md).
 
 ## Actualización Fase 2 — 2026-10-17
 
-services/service_prices migrados incrementalmente con RLS y permisos de dominio. quote_service es SQL autoritativo (invoker): exacta tamaño/pelaje → tamaño → pelaje → general → base, con regla completa y precio en texto decimal exacto. Dimensiones desconocidas solo admiten comodines. Nombre/importe/minutos obligatorios y validados; cero permitido, sin precios no finitos o redondeo coercitivo.
+services/service_prices migrados incrementalmente con RLS y permisos de dominio. quote_service es SQL autoritativo (invoker): exacta tamaño/raza → tamaño → raza → general → base, con regla completa y precio en texto decimal exacto. Dimensiones desconocidas solo admiten comodines. Nombre/importe/minutos obligatorios y validados; cero permitido, sin precios no finitos o redondeo coercitivo.
+
+Corrección 2026-11-05: la migración incremental de razas convierte el texto de mascotas en FK UUID, conserva el texto y las tarifas históricas por pelaje para conciliación y actualiza la agenda a la cotización por raza. Las reglas antiguas definidas solo por pelaje quedan fuera del cálculo nuevo hasta que el negocio defina equivalencias. Otra migración traslada el booleano histórico de recojo a `pickup_type` sin eliminarlo. Evidencia y discrepancia respecto al SQL de referencia en [validación de corrección](features/correccion-razas-transporte/validation.md).
+
+Aclaración posterior del usuario, también 2026-11-05: las tarifas por pelaje eran un error de interpretación. La migración `20261105000000_remove_coat_pricing.sql` elimina esas reglas y la dimensión de pelaje; conserva las citas históricas mediante sus snapshots. El seed local archiva sus cuatro servicios antiguos y deja ocho servicios nuevos activos, con valores sintéticos. Los servicios ajenos al seed se conservan. Véase [validación del catálogo](features/seed-catalogo-ocho-servicios/validation.md).
 
 ServiciosService/TarifasService utilizan búsquedas paginadas y guardado confirmado; ServiceSimulatorComponent ofrece cálculo con protección frente a respuestas obsoletas. Catálogo de cliente en /catalogo, sin panel y solo servicios activos/visibles. STAFF consulta, OWNER/ADMIN gestionan. Agenda sigue usando su contrato previo: integrar este cálculo a citas requiere otra fase, sin modificar históricos automáticamente.
 
@@ -202,6 +208,10 @@ RLS limita lectura a OWNER/ADMIN con permisos; escrituras solo mediante RPC. Ang
 
 La migración local `20261023135240_weekly_home_flyers.sql` añade siete filas recurrentes `home_flyers`, un bucket privado y el permiso `home_flyers.manage` para OWNER/ADMIN. RLS expone al visitante solo la fila publicada del día en `America/Lima` y su objeto; la escritura usa `save_home_flyer` con versión y validación de archivo. Angular lee la fila del día en `/` y ofrece edición en `/configuracion/panfletos` a gestores. Si no hay imagen publicada, sigue visible la portada informativa. El modelo y la migración son locales; no se ha comprobado ni modificado Supabase remoto. Ver [validación](features/inicio-publico-panfletos-semanales/validation.md).
 
+## Bienvenida de apertura — 2026-11-09
+
+`InicioComponent` incorpora una capa visual local antes de la portada. Usa cuatro imágenes estáticas de `public/images/inicio/apertura/`, no altera las rutas ni invoca servicios. `sessionStorage` guarda `pandas11-welcome-seen` para reproducirla solo una vez por pestaña. Un control de omisión accesible y `prefers-reduced-motion` evitan bloquear el acceso al contenido. La bienvenida se apila encima del diálogo de panfleto semanal mientras dura; al desaparecer, el flujo de `HomeFlyersService` mantiene su comportamiento. No implica cambios de modelo, RLS, Storage ni permisos.
+
 ## Indicadores mensuales 5.1 — 2026-10-29
 
 La migración local `20261029120000_dashboard_kpis.sql` añade `analytics.read` a OWNER/ADMIN y `dashboard_kpis(p_month date)`. La RPC agrega `payments` `PAID` tipo BALANCE/DEPOSIT y `sale_payments` `PAID` por `paid_at`, y cuenta citas `COMPLETED` por `starts_at`, dentro del mes de `America/Lima`. Exige rol OWNER/ADMIN activo y permiso nominal; devuelve importes `numeric` como texto y no expone datos personales. No lee `cash_movements`, que podría duplicar cobros. No hay cambios de tablas ni de Angular: `/panel` sigue mostrando la plantilla hasta 5.2. La migración se aplicó solo en Supabase local y pasó la suite SQL; ver [validación](features/actividad-5-kpis/validation.md).
@@ -218,6 +228,16 @@ La migración local `20261029130000_contact_queue.sql` añade `client_contact_co
 
 `ContactQueueService` conecta `/por-contactar`; el sidebar exige `contacts.read` y la ruta aplica guard. La página permite registrar intentos y consentimiento por permiso del rol seleccionado, muestra estados de carga/error y conserva la identidad de un reintento incierto. El dropdown de notificaciones de plantilla se retiró del encabezado. La migración solo se aplicó a Supabase local; ver [validación 5.3](features/actividad-5-recordatorios-contactos/validation.md).
 
+## Catálogo principal y adicionales — 2026-11-19
+
+`services` distingue `MAIN`/`ADD_ON`, venta individual y rango base; `service_prices` guarda mínimo/máximo y duración por tamaño. `service_addon_allowed` define relaciones admisibles. `quote_service` devuelve límites y la RPC de citas valida el precio final, un principal y adicionales compatibles, o una prestación vendible sola. `appointment_items.service_name_snapshot` permite borrar físicamente servicios antiguos sin perder nombres; `service_id` histórico puede ser NULL. Ventas y analítica usan el snapshot. El catálogo propio suma rangos y minutos de adicionales, y la agenda exige elegir precio final. Solo migraciones locales; ver [validación](features/servicios-principales-adicionales/validation.md).
+
+Ampliación local del 2026-11-20: el catálogo tiene nueve prestaciones, incluidas dos variantes de baño medicado, Cepillado y Corte de uñas. Los códigos del enum de tamaño se conservan; sus cinco etiquetas comerciales son Toy, Pequeño, Mediano, Mediano grande y Grande - extra. Para citas nuevas, la RPC exige tamaño y la UI autocompleta el mínimo del rango editable. Ver [requisitos](features/catalogo-nueve-servicios/requirements.md).
+
 ## Reportes y retención 5.4 — 2026-10-31
 
 `/reportes` es una página Angular independiente que consulta `public.monthly_business_reports(date,date)` mediante `MonthlyReportsService`. La RPC local reutiliza `dashboard_kpis` por mes y calcula retención con clientes distintos de citas completadas. Devuelve solo agregados; Angular valida la estructura y genera dos CSV en el navegador. La función exige OWNER/ADMIN activo y `analytics.read` en servidor. No añade tablas ni altera el modelo de `Pandas11.sql`; el esquema remoto no fue inspeccionado. Ver [validación 5.4](features/actividad-5-reportes-retencion/validation.md).
+
+## Compras y costos — 2026-11-26
+
+Productos abre PurchaseDialogComponent para compras multilínea y consulta de costos/precio. PurchasesService utiliza record_purchase, product_purchase_costs y set_product_sale_price. purchases/purchase_items enlazan cada línea a una entrada del inventario existente. Se usa mutex compartido, idempotencia por solicitud y RLS OWNER/ADMIN; promedios en numeric y subtotales de vista en centavos BigInt. Modelo y migración local alineados. Evidencia en [validación](features/compras-costos-productos/validation.md).

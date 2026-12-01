@@ -9,6 +9,9 @@
 -- Reportes 5.4: RPC agregada sin tablas nuevas en
 -- supabase/migrations/20261030100000_monthly_business_reports.sql.
 -- Agenda interna: seguridad, etapas y reservas en supabase/migrations/20261017220427_internal_appointments.sql.
+-- Selector comercial de citas completadas por cliente y guard sales.manage en
+-- supabase/migrations/20261130100000_search_completed_appointments_for_client.sql y
+-- supabase/migrations/20261130110000_sales_appointment_search_permission.sql.
 -- Servicios/precios: seguridad y cálculo en supabase/migrations/20261017210343_services_prices.sql.
 -- Clientes/mascotas: políticas y RPC versionados en
 -- supabase/migrations/20261017201505_clients_pets.sql.
@@ -24,21 +27,13 @@ CREATE TYPE "pet_sex" AS ENUM (
   'UNKNOWN'
 );
 
+-- Etiquetas comerciales: Toy, Pequeño, Mediano, Mediano grande, Grande - extra.
 CREATE TYPE "pet_size" AS ENUM (
   'TOY',
   'SMALL',
   'MEDIUM',
   'LARGE',
   'EXTRA_LARGE'
-);
-
-CREATE TYPE "pet_coat_type" AS ENUM (
-  'SHORT',
-  'MEDIUM',
-  'LONG',
-  'WIRE',
-  'CURLY',
-  'HAIRLESS'
 );
 
 CREATE TYPE "skill_level" AS ENUM (
@@ -59,6 +54,13 @@ CREATE TYPE "appointment_status" AS ENUM (
 CREATE TYPE "appointment_source" AS ENUM (
   'INTERNAL',
   'ONLINE'
+);
+
+CREATE TYPE "pickup_type" AS ENUM (
+  'PICKUP_ONLY',
+  'DROPOFF_ONLY',
+  'BOTH',
+  'NONE'
 );
 
 CREATE TYPE "payment_type" AS ENUM (
@@ -283,14 +285,23 @@ CREATE TABLE "clients" (
   "updated_at" timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE "pet_breeds" (
+  "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  "name" text NOT NULL CHECK (length(btrim(name)) > 0),
+  "active" boolean NOT NULL DEFAULT true,
+  "created_at" timestamptz NOT NULL DEFAULT now(),
+  "updated_at" timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX "pet_breeds_name_key" ON "pet_breeds" (lower(btrim("name")));
+
 CREATE TABLE "pets" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "client_id" uuid NOT NULL,
   "name" text NOT NULL CHECK (length(btrim(name)) > 0),
-  "breed" text,
+  "breed_id" uuid REFERENCES public.pet_breeds(id),
   "pet_sex" pet_sex,
   "pet_size" pet_size,
-  "pet_coat_type" pet_coat_type,
   "photo_url" text,
   "weight_kg" numeric CHECK (weight_kg > 0),
   "allergies" boolean NOT NULL DEFAULT false,
@@ -305,15 +316,14 @@ CREATE TABLE "pets" (
   CONSTRAINT chk_pet_life CHECK (death_date IS NULL OR birth_date IS NULL OR death_date >= birth_date)
 );
 
-CREATE TABLE "pet_vaccinations" (
+CREATE TABLE "pet_dewormings" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "pet_id" uuid NOT NULL,
-  "vaccine" text NOT NULL CHECK (length(btrim(vaccine)) > 0),
+  "treatment" text NOT NULL CHECK (length(btrim(treatment)) > 0),
   "applied_on" date NOT NULL,
-  "valid_until" date,
-  "document_url" text,
+  "next_due_on" date,
   "created_at" timestamptz NOT NULL DEFAULT now(),
-  CONSTRAINT chk_vaccination_dates CHECK (valid_until IS NULL OR valid_until >= applied_on)
+  CONSTRAINT chk_deworming_dates CHECK (next_due_on IS NULL OR next_due_on >= applied_on)
 );
 
 CREATE TABLE "client_internal" (
@@ -342,23 +352,33 @@ CREATE TABLE "services" (
   "name" text NOT NULL CHECK (length(btrim(name)) > 0),
   "description" text,
   "base_price" numeric NOT NULL CHECK (base_price >= 0 AND base_price < 'Infinity'::numeric AND base_price = round(base_price,2)),
+  "base_max_price" numeric NOT NULL CHECK (base_max_price >= base_price AND base_max_price < 'Infinity'::numeric AND base_max_price = round(base_max_price,2)),
   "base_duration_minutes" integer NOT NULL CHECK (base_duration_minutes > 0),
+  "kind" text NOT NULL DEFAULT 'MAIN' CHECK (kind IN ('MAIN','ADD_ON')),
+  "can_sell_alone" boolean NOT NULL DEFAULT false,
   "requires_specialist" boolean NOT NULL DEFAULT false,
   "visible_to_clients" boolean NOT NULL DEFAULT true,
   "active" boolean NOT NULL DEFAULT true,
   "created_at" timestamptz NOT NULL DEFAULT now(),
-  "updated_at" timestamptz NOT NULL DEFAULT now()
+  "updated_at" timestamptz NOT NULL DEFAULT now(),
+  CONSTRAINT "services_kind_standalone" CHECK (kind='ADD_ON' OR NOT can_sell_alone)
 );
 
 CREATE TABLE "service_prices" (
   "id" uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "service_id" uuid NOT NULL,
-  "pet_size" pet_size,
-  "pet_coat_type" pet_coat_type,
+  "pet_size" pet_size NOT NULL,
   "price" numeric NOT NULL,
+  "max_price" numeric NOT NULL CHECK (max_price >= price AND max_price < 'Infinity'::numeric AND max_price = round(max_price,2)),
   "duration_minutes" integer NOT NULL,
   CONSTRAINT "chk_sp_price" CHECK (price >= 0 AND price < 'Infinity'::numeric AND price = round(price,2)),
   CONSTRAINT "chk_sp_duration" CHECK (duration_minutes > 0)
+);
+
+CREATE TABLE "service_addon_allowed" (
+  "addon_id" uuid NOT NULL REFERENCES public.services(id) ON DELETE CASCADE,
+  "main_id" uuid NOT NULL REFERENCES public.services(id) ON DELETE CASCADE,
+  PRIMARY KEY (addon_id,main_id)
 );
 
 CREATE TABLE "appointments" (
@@ -366,7 +386,7 @@ CREATE TABLE "appointments" (
   "client_id" uuid NOT NULL,
   "starts_at" timestamptz NOT NULL,
   "ends_at" timestamptz NOT NULL,
-  "requires_pickup" boolean NOT NULL DEFAULT false,
+  "pickup_type" pickup_type NOT NULL DEFAULT 'NONE',
   "pickup_address" text,
   "pickup_fee" numeric NOT NULL DEFAULT 0 CHECK (pickup_fee >= 0 AND pickup_fee < 'Infinity'::numeric AND pickup_fee = round(pickup_fee,2)),
   "status" appointment_status NOT NULL DEFAULT 'CONFIRMED',
@@ -391,9 +411,11 @@ CREATE TABLE "appointment_items" (
   "appointment_id" uuid NOT NULL,
   "pet_id" uuid NOT NULL,
   "client_id" uuid NOT NULL,
-  "service_id" uuid NOT NULL,
+  "service_id" uuid,
+  "service_name_snapshot" text NOT NULL,
   "price" numeric NOT NULL,
   "duration_minutes" integer NOT NULL,
+  "planned_duration_minutes" integer CHECK (planned_duration_minutes > 0),
   "requires_specialist_snapshot" boolean NOT NULL,
   "weight_kg_at_visit" numeric CHECK (weight_kg_at_visit > 0 AND weight_kg_at_visit < 'Infinity'::numeric),
   "notes" text,
@@ -485,7 +507,7 @@ CREATE TABLE "sale_items" (
  sale_id uuid not null references public.sales(id),
  kind sale_item_kind not null,
  appointment_item_id uuid references public.appointment_items(id),
- service_id uuid references public.services(id),
+ service_id uuid references public.services(id) on delete set null,
  product_id uuid references public.products(id),
  description text not null check (length(btrim(description)) between 1 and 200),
  unit text not null check (unit='UNIT'),
@@ -494,7 +516,7 @@ CREATE TABLE "sale_items" (
  line_total numeric generated always as (quantity*unit_price) stored,
  created_at timestamptz not null default clock_timestamp(),
  constraint chk_sale_item_source check (
-  (kind='SERVICE' and appointment_item_id is not null and service_id is not null and product_id is null and quantity=1)
+  (kind='SERVICE' and appointment_item_id is not null and product_id is null and quantity=1)
   or (kind='PRODUCT' and appointment_item_id is null and service_id is null and product_id is not null))
 );
 CREATE UNIQUE INDEX sale_service_once ON "sale_items"(sale_id,appointment_item_id) WHERE appointment_item_id IS NOT NULL;
@@ -693,12 +715,11 @@ CREATE INDEX ON "pets" ("client_id");
 
 CREATE UNIQUE INDEX ON "pets" ("id", "client_id");
 
-CREATE INDEX ON "pet_vaccinations" ("pet_id");
+CREATE INDEX ON "pet_dewormings" ("pet_id");
 
 -- SOLUCIÓN AL ERROR EN POSTGRESQL 15+:
-CREATE UNIQUE INDEX "uq_service_prices_rule" 
-ON "service_prices" ("service_id", "pet_size", "pet_coat_type") 
-NULLS NOT DISTINCT;
+CREATE UNIQUE INDEX "uq_service_prices_rule"
+ON "service_prices" ("service_id", "pet_size");
 
 CREATE INDEX ON "appointments" ("starts_at", "ends_at");
 
@@ -758,7 +779,7 @@ ALTER TABLE "clients" ADD FOREIGN KEY ("profile_id") REFERENCES "profiles" ("id"
 
 ALTER TABLE "pets" ADD FOREIGN KEY ("client_id") REFERENCES "clients" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "pet_vaccinations" ADD FOREIGN KEY ("pet_id") REFERENCES "pets" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "pet_dewormings" ADD FOREIGN KEY ("pet_id") REFERENCES "pets" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "client_internal" ADD FOREIGN KEY ("client_id") REFERENCES "clients" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 
@@ -780,7 +801,7 @@ ALTER TABLE "appointments" ADD FOREIGN KEY ("cancelled_by") REFERENCES "profiles
 
 ALTER TABLE "appointments" ADD FOREIGN KEY ("created_by") REFERENCES "profiles" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 
-ALTER TABLE "appointment_items" ADD FOREIGN KEY ("service_id") REFERENCES "services" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+ALTER TABLE "appointment_items" ADD FOREIGN KEY ("service_id") REFERENCES "services" ("id") ON DELETE SET NULL DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "appointment_items" ADD FOREIGN KEY ("appointment_id", "client_id") REFERENCES "appointments" ("id", "client_id") DEFERRABLE INITIALLY IMMEDIATE;
 
@@ -799,3 +820,26 @@ ALTER TABLE "notifications" ADD FOREIGN KEY ("client_id") REFERENCES "clients" (
 ALTER TABLE "notifications" ADD FOREIGN KEY ("appointment_id") REFERENCES "appointments" ("id") DEFERRABLE INITIALLY IMMEDIATE;
 
 ALTER TABLE "audit_log" ADD FOREIGN KEY ("actor_id") REFERENCES "profiles" ("id") DEFERRABLE INITIALLY IMMEDIATE;
+
+-- Compras y costos: migración 20261126010000_product_purchases.sql
+-- Compras comerciales: cada compra cuenta una vez por producto en el promedio.
+create table public.purchases (
+ id uuid primary key default gen_random_uuid(),
+ purchased_on date not null,
+ created_by uuid not null references public.profiles(id),
+ created_at timestamptz not null default clock_timestamp(),
+ request_id uuid not null unique,
+ request_payload jsonb not null
+);
+create table public.purchase_items (
+ id uuid primary key default gen_random_uuid(),
+ purchase_id uuid not null references public.purchases(id),
+ product_id uuid not null references public.products(id),
+ product_name text not null,
+ quantity integer not null check(quantity between 1 and 1000000),
+ unit_cost numeric not null check(unit_cost>0 and unit_cost<'Infinity'::numeric and unit_cost=round(unit_cost,2)),
+ line_total numeric generated always as (quantity*unit_cost) stored,
+ movement_id uuid not null unique references public.inventory_movements(id),
+ unique(purchase_id,product_id)
+);
+create index purchase_product_history on public.purchase_items(product_id,purchase_id);

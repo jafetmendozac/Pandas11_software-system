@@ -22,3 +22,13 @@ Fecha: 2026-10-29 (America/Lima). Estado: **aprobado e implementado localmente**
 ## Condiciones de aprobación
 
 El usuario aprobó este plan mediante «Dale sigue», después de revisar las dos tablas nuevas, procedencia/revocación de consentimiento y matriz OWNER/ADMIN/STAFF. La implementación se limitó a Supabase local y Angular; no se cambiaron entornos remotos ni se enviaron mensajes.
+
+## Ajuste de interfaz aprobado — 2026-11-26
+
+Tras revisar una captura de «Gestionar contacto», se propuso y el usuario aprobó mediante «Aplicalo haber» sustituir la ficha extensa bajo la lista por un panel lateral. El panel muestra cliente, mascota y fecha en Lima; presenta teléfono y WhatsApp autorizado; exige escoger explícitamente «Contactado», «Sin respuesta» u «Omitir» antes de guardar; deja los controles de consentimiento en una sección plegada y solo para roles con permiso. El diálogo debe cerrar con Escape o botón, devolver el foco al elemento que lo abrió y conservar el bloqueo durante un registro de resultado incierto. No cambia RPC, RLS, reglas RN-37–RN-39 ni el seed.
+
+El usuario precisó después que los selectores debían usar el componente personalizado existente y que los resultados debían poder deseleccionarse al tocarlos de nuevo. Se sustituyen los tres `<select>` de la página por `app-custom-select` y las opciones de resultado por botones con estado `aria-pressed`. Escape cierra primero el menú desplegado y después el panel. No cambian los valores enviados ni las reglas de servidor.
+
+## Ajuste visual de la lista — 2026-11-27
+
+El usuario aprobó actualizar únicamente la presentación de «Por contactar», tomando como referencia la captura compartida. Las filas destacan tipo, estado de la oportunidad, cliente, fecha, mascota y disponibilidad de WhatsApp mediante etiquetas visuales; filtros, conteo y paginación reciben una jerarquía más clara y adaptable. «Gestionar contacto» conserva su comportamiento actual. No se añade una acción directa de WhatsApp ni se cambian datos, servicios, permisos, reglas, RPC o esquema.

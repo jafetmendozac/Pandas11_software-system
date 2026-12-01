@@ -2,17 +2,17 @@ import { Injectable } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { TableRow } from '../components/tables/basic-tables/personalize-table/personalized-table.component';
 import { PageQuery, PageResult } from './clientes.service';
+import { PetPhotosService } from './pet-photos.service';
 export type PetSex = 'MALE' | 'FEMALE' | 'UNKNOWN';
 export type PetSize = 'TOY' | 'SMALL' | 'MEDIUM' | 'LARGE' | 'EXTRA_LARGE';
-export type PetCoatType = 'SHORT' | 'MEDIUM' | 'LONG' | 'WIRE' | 'CURLY' | 'HAIRLESS';
 export interface Pet extends TableRow {
     id: string;
     client_id: string;
     name: string;
-    breed: string | null;
+    breed_id: string | null;
+    breed_name: string | null;
     pet_sex: PetSex | null;
     pet_size: PetSize | null;
-    pet_coat_type: PetCoatType | null;
     weight_kg: number | null;
     allergies: boolean;
     bites: boolean;
@@ -23,18 +23,27 @@ export interface Pet extends TableRow {
     deleted_at: string | null;
     created_at: string;
     updated_at: string;
+    photo_url: string | null;
+    photo_signed_url?: string | null;
     client_name?: string;
 }
+
+interface PetDetailRow extends Omit<Pet, 'breed_name' | 'client_name'> {
+    pet_breeds: { name: string } | null;
+    clients: { first_name: string; last_name: string | null; deleted_at: string | null } | null;
+}
+
 @Injectable({ providedIn: 'root' })
 export class MascotasService {
-    constructor(private readonly supabase: SupabaseService) { }
+    constructor(private readonly supabase: SupabaseService, private readonly photos: PetPhotosService) { }
     async search(query: PageQuery, archived = false, clientId: string | null = null): Promise<PageResult<Pet>> {
         const { data, error } = await this.supabase.client.rpc('search_pets', {
             p_search: query.search, p_page: query.page, p_size: query.size, p_archived: archived, p_client: clientId,
         });
         if (error)
             throw error;
-        return data as PageResult<Pet>;
+        const result = data as PageResult<Pet>;
+        return { ...result, rows: await Promise.all(result.rows.map(pet => this.withPhotoUrl(pet))) };
     }
     async getAll(): Promise<Pet[]> {
         const rows: Pet[] = [];
@@ -44,6 +53,28 @@ export class MascotasService {
             if (rows.length >= result.total || !result.rows.length)
                 return rows;
         }
+    }
+    async get(id: string, archived = false): Promise<Pet | null> {
+        const { data, error } = await this.supabase.client.from('pets')
+            .select('id,client_id,name,breed_id,photo_url,pet_sex,pet_size,weight_kg,allergies,bites,client_notes,birth_date,death_date,active,deleted_at,created_at,updated_at,pet_breeds(name),clients!inner(first_name,last_name,deleted_at)')
+            .eq('id', id).maybeSingle();
+        if (error)
+            throw error;
+        if (!data)
+            return null;
+        const row = data as unknown as PetDetailRow;
+        if (Boolean(row['deleted_at'] || row.clients?.deleted_at) !== archived)
+            return null;
+        const { pet_breeds, clients, ...pet } = row;
+        return this.withPhotoUrl({
+            ...pet,
+            breed_name: pet_breeds?.name ?? null,
+            client_name: clients ? `${clients.first_name} ${clients.last_name ?? ''}`.trim() : undefined,
+        } as Pet);
+    }
+    private async withPhotoUrl(pet: Pet): Promise<Pet> {
+        try { return { ...pet, photo_signed_url: await this.photos.signedUrl(pet.photo_url) }; }
+        catch { return { ...pet, photo_signed_url: null }; }
     }
     private payload(pet: TableRow): Record<string, unknown> {
         const name = String(pet['name'] ?? '').trim();
@@ -57,7 +88,7 @@ export class MascotasService {
         if (birth && death && death < birth)
             throw new Error('El fallecimiento no puede ser anterior al nacimiento.');
         return {
-            name, breed: text('breed'), pet_sex: text('pet_sex'), pet_size: text('pet_size'), pet_coat_type: text('pet_coat_type'),
+            name, breed_id: text('breed_id'), pet_sex: text('pet_sex'), pet_size: text('pet_size'),
             weight_kg: weight, allergies: pet['allergies'] === true || pet['allergies'] === 'true',
             bites: pet['bites'] === true || pet['bites'] === 'true', client_notes: text('client_notes'),
             birth_date: birth, death_date: death, active: pet['active'] !== false && pet['active'] !== 'false',
