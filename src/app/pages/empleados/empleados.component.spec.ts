@@ -20,10 +20,24 @@ describe('Empleados: permisos y persistencia',()=>{
   });
   it('conserva formulario ante rechazo del empleado y fija perfil solo al crear',async()=>{
     const f=TestBed.createComponent(EmpleadosComponent);f.detectChanges();await f.whenStable();f.detectChanges();
-    const table=f.componentInstance.table!;table.openCreateForm();
+    const table=f.componentInstance.table!;
+    const page: HTMLElement = f.nativeElement;
+    const addButton = [...page.querySelectorAll('button')].find(button => button.textContent?.trim() === 'Añadir empleado');
+    addButton!.click();
+    await f.whenStable();
+    f.detectChanges();
+    expect(page.textContent).toContain('Perfil vinculado');
+    expect(table.editableColumns[0]?.options).toContain({ value: 'p', label: 'Nombre' });
+    await table.saveRow();
+    expect(table.formError).toBe('Completa Perfil vinculado.');
+    expect(employees.create).not.toHaveBeenCalled();
     table.formData={profile_id:'p',skill_level:'ASSISTANT',active:'true',phone:'123'};
     employees.create.and.rejectWith(new Error('Perfil ya asociado'));await table.saveRow();
     expect(table.isFormOpen).toBeTrue();expect(table.formData['phone']).toBe('123');expect(table.formError).toBe('Perfil ya asociado');
+    employees.create.and.resolveTo();
+    await table.saveRow();
+    expect(employees.create).toHaveBeenCalledWith(jasmine.objectContaining({ profile_id: 'p' }));
+    expect(table.isFormOpen).toBeFalse();
     table.openEditForm({id:'e',profile_id:'p'});expect(table.editableColumns.some(c=>c.key==='profile_id')).toBeFalse();
   });
   it('descarta cargas atrasadas tras una recarga nueva',async()=>{
