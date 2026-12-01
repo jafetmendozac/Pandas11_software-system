@@ -279,6 +279,68 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(api.range.calls.mostRecent().args[2]).toBeNull();expect(api.range.calls.mostRecent().args[3]).toBeNull();
  });
 
+ it('cambia cada vista con una sola activación y marca la vista activa',async()=>{
+  const f=await fixture();
+  const root:HTMLElement=f.nativeElement;
+  const views=root.querySelector('[role="group"][aria-label="Vista del calendario"]')!;
+  const buttons=Array.from(views.querySelectorAll('button'));
+  expect(buttons.map(button=>button.textContent?.trim())).toEqual(['Mes','Año','Semana','Día']);
+  for(const [index,key] of ['multiMonthYear','timeGridWeek','timeGridDay','dayGridMonth'].entries()){
+   const button=buttons[(index+1)%buttons.length];
+   button.click();f.detectChanges();
+   expect(f.componentInstance.currentView()).toBe(key);
+   expect(views.querySelector('button[aria-pressed="true"]')).toBe(button);
+  }
+ });
+
+ it('abre la fecha con un toque breve y descarta un gesto de desplazamiento',async()=>{
+  spyOn(window,'matchMedia').and.callFake(query=>({matches:query==='(pointer: coarse)'}) as MediaQueryList);
+  const f=await fixture();
+  const c=f.componentInstance;
+  const calendar=f.debugElement.query(By.directive(FullCalendarComponent)).componentInstance as FullCalendarComponent;
+  calendar.getApi().gotoDate('2030-07-29');
+  f.detectChanges();
+  await new Promise<void>(resolve=>setTimeout(resolve,0));
+  const target=(f.nativeElement as HTMLElement).querySelector<HTMLElement>('full-calendar [role="gridcell"][data-date="2030-07-29"]')!;
+  target.scrollIntoView({block:'center'});
+  await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()));
+  const rect=target.getBoundingClientRect();
+  const x=rect.left+rect.width/2;
+  const y=rect.top+rect.height/2;
+  const point=new Touch({identifier:1,target,clientX:x,clientY:y,pageX:x+window.scrollX,pageY:y+window.scrollY});
+  const touch=(type:string)=>{
+   const event=new TouchEvent(type,{bubbles:true,changedTouches:[point],touches:type==='touchstart'?[point]:[]});
+   Object.defineProperties(event,{pageX:{value:point.pageX},pageY:{value:point.pageY}});
+   target.dispatchEvent(event);
+  };
+  const settle=async()=>{await new Promise<void>(resolve=>setTimeout(resolve,0));f.detectChanges();};
+  const open=spyOn(c,'openNew').and.callThrough();
+
+  touch('touchstart');
+  document.dispatchEvent(new Event('scroll'));
+  touch('touchend');
+  await settle();
+  expect(open).not.toHaveBeenCalled();
+
+  touch('touchstart');
+  touch('touchcancel');
+  await settle();
+  expect(open).not.toHaveBeenCalled();
+
+  touch('touchstart');
+  touch('touchend');
+  await settle();
+  expect(open).toHaveBeenCalledOnceWith('2030-07-29T07:00:00');
+  expect(c.isOpen()).toBeTrue();
+  c.close();f.detectChanges();
+
+  auth.has.and.callFake(permission=>permission==='appointments.read');
+  touch('touchstart');
+  touch('touchend');
+  await settle();
+  expect(c.isOpen()).toBeFalse();
+ });
+
  for(const status of ['COMPLETED','CANCELLED'] as const){
   it(`consulta una cita pasada ${status} desde el calendario y conserva su detalle sin editarla`,async()=>{
    const historical:Appointment={...appointment,status,starts_at:'2020-07-28T13:00:00Z',ends_at:'2020-07-28T14:00:00Z',cancel_reason:status==='CANCELLED'?'Cancelación sintética de aceptación':null,
