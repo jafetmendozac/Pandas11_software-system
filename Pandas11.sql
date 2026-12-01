@@ -144,6 +144,9 @@ CREATE TABLE "profiles" (
     updated_at timestamptz NOT NULL DEFAULT now()
 );
 
+-- La foto del perfil vive en el bucket privado profile-photos con la ruta
+-- <profiles.id>/avatar. El bucket y sus políticas se crean por migración.
+
 -- CREATE TABLE "roles" (
 --   "id" uuid PRIMARY KEY,
 --   "name" text UNIQUE,

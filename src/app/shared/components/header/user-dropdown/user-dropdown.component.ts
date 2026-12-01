@@ -3,6 +3,7 @@ import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
 import { SupabaseService } from '../../../services/supabase.service';
 import { ProfilesService } from '../../../services/profiles.service';
+import { avatarInitials, ProfilePhotoService } from '../../../services/profile-photo.service';
 
 export interface Language {
   id: string;
@@ -26,6 +27,8 @@ export class UserDropdownComponent implements OnInit {
   readonly firstName = signal('');
   readonly lastName = signal('');
   readonly email = signal('');
+  readonly accountId = signal('');
+  readonly initials = computed(() => avatarInitials(`${this.firstName()} ${this.lastName()}`.trim() || this.email()));
   readonly displayName = computed(() =>
     `${this.firstName()} ${this.lastName()}`.trim() || this.email() || 'Mi cuenta'
   );
@@ -63,6 +66,7 @@ export class UserDropdownComponent implements OnInit {
     private readonly supabase: SupabaseService,
     private readonly profilesService: ProfilesService,
     private readonly router: Router,
+    readonly photos: ProfilePhotoService,
   ) {}
 
   ngOnInit(): void {
@@ -84,6 +88,8 @@ export class UserDropdownComponent implements OnInit {
       this.email.set(account.email);
       this.firstName.set(account.profile?.first_name?.trim() || account.metadata.first_name?.trim() || '');
       this.lastName.set(account.profile?.last_name?.trim() || account.metadata.last_name?.trim() || '');
+      this.accountId.set(account.userId);
+      await this.photos.load(account.userId);
     } catch (error) {
       console.error('No se pudo cargar la cuenta.', error);
     }
