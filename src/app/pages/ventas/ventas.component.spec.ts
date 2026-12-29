@@ -228,6 +228,44 @@ describe('Registro de ventas', () => {
    expect(commercial.rejectSalePayment).toHaveBeenCalledOnceWith(target, 'Operación incorrecta');
    expect(component.rejectionReasons).toEqual({p1:'Otro motivo'});
  });
+ it('impide anular o cambiar cobros hasta resolver un registro sin respuesta', async () => {
+   const fixture = TestBed.createComponent(VentasComponent);
+   fixture.detectChanges();
+   await fixture.whenStable();
+   const view = fixture.componentInstance;
+   view.selected.set({...sale, status:'CONFIRMED', appointment_id:null, created_at:'2026-12-29T16:00:00Z',
+     total:'8', service_total:'0', product_total:'8', confirmed_product_payments:'0',
+     confirmed_appointment_payments:'0', can_cancel_products:true,
+     items:[{kind:'PRODUCT', unit_price:'8', line_total:'8', quantity:1}]} as Sale);
+   view.reason = 'Devolución';
+   view.disposition = 'RESTOCK';
+   view.paymentAmount = '4.50';
+   commercial.registerSalePayment.and.rejectWith(new Error('Sin respuesta'));
+   await view.registerPayment();
+   const original = view.pendingPayment;
+   fixture.detectChanges();
+   const root = fixture.nativeElement as HTMLElement;
+   const button = (label: string) => [...root.querySelectorAll('button')].find(b => b.textContent?.trim() === label)!;
+   expect(button('Anular venta').disabled).toBeTrue();
+   expect(button('Reintentar mismo cobro').disabled).toBeFalse();
+   await view.action(true);
+   await view.reloadDetail();
+   await view.decidePayment({id:'otra', sale_id:sale.id} as SalePayment, true);
+   expect(api.cancel).not.toHaveBeenCalled();
+   expect(api.get).not.toHaveBeenCalled();
+   expect(commercial.verifySalePayment).not.toHaveBeenCalled();
+   expect(view.selected()?.status).toBe('CONFIRMED');
+   commercial.registerSalePayment.and.resolveTo({id:'pago'} as SalePayment);
+   button('Reintentar mismo cobro').click();
+   await fixture.whenStable();
+   fixture.detectChanges();
+   expect(commercial.registerSalePayment.calls.mostRecent().args[0]).toEqual(original!);
+   expect(view.pendingPayment).toBeNull();
+   expect(button('Anular venta').disabled).toBeFalse();
+   view.close();
+   expect(view.selected()).toBeNull();
+   fixture.destroy();
+ });
  it('reintenta cobro de productos con el mismo UUID ante red ambigua',async()=>{
   component.selected.set({...sale,status:'CONFIRMED',items:[{kind:'PRODUCT'}]} as Sale);
   component.paymentAmount='4.25';commercial.registerSalePayment.and.rejectWith(new Error('network'));

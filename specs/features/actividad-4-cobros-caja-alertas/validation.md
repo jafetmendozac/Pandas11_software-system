@@ -54,3 +54,7 @@ No se probó adopción ni datos de base remota. Para aceptación operativa aún 
 ## Separar los datos de registro por venta y los motivos por cobro — 2026-12-29
 
 RN-27 y COM-02. Pasaron las 22 pruebas de Ventas en ChromeHeadless. Cambiar de venta limpia los campos del cobro sin enviar. El rechazo usa solo el motivo de su fila. El reintento de un registro incierto mantiene su UUID y contenido.
+
+## Impedir anulaciones mientras se resuelve el registro de un cobro — 2026-12-29
+
+COM-02, COM-07 y RN-27. Pasaron las 24 pruebas de Ventas en ChromeHeadless. Tras perder la respuesta se bloquearon anulación, recarga y cambios de cobros, y se mantuvo disponible el reintento con los datos originales. Al completarlo se recuperaron la anulación y el cierre.

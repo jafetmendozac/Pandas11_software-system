@@ -257,14 +257,14 @@
 								<label class="block text-sm font-medium">Referencia (opcional)<input [(ngModel)]="externalRef" [class]="field + ' mt-1'" maxlength="120" [disabled]="busy() || !!pendingPayment" /></label>
 							</div>
 							<button type="button" class="min-h-10 rounded-lg border border-brand-600 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-white focus-visible:outline-2 focus-visible:outline-brand-600 disabled:opacity-50 dark:border-brand-400 dark:text-brand-300 dark:hover:bg-gray-900" (click)="registerPayment()" [disabled]="busy()">{{pendingPayment ? 'Reintentar mismo cobro' : 'Registrar cobro pendiente'}}</button>
-							@if (pendingPayment) { <p role="status" class="text-sm text-warning-800 dark:text-warning-400">No se confirmó la respuesta del cobro. El mismo envío y su identificador siguen guardados aquí; reinténtalo antes de cerrar esta venta o iniciar otra.</p> }
+							@if (pendingPayment) { <p role="status" class="text-sm text-warning-800 dark:text-warning-400">No se recibió la confirmación del cobro. Pulsa «Reintentar mismo cobro» antes de anular o cerrar la venta. Se conservará el identificador original para evitar duplicados.</p> }
 						}
 						<p class="text-sm text-gray-600 dark:text-gray-300">Registrar un cobro no confirma su recepción. El propietario verifica el cobro con <a routerLink="/caja" class="font-medium text-brand-600 underline underline-offset-2 dark:text-brand-400">caja abierta</a>.</p>
 						@for (p of paymentRows(); track p.id) {
 							<article class="space-y-2 border-t border-brand-200 pt-3 text-sm dark:border-brand-500/30"><strong>S/ {{money(p.amount)}} · {{paymentMethods[p.method]}} · {{paymentStatuses[p.status]}}</strong>
 								@if (p.rejection_reason) { <p>Motivo del rechazo: {{p.rejection_reason}}</p> }
 								@if (p.status === 'PENDING' && auth.has('sale_payments.verify')) {
-									<div class="flex flex-wrap gap-2"><button type="button" class="rounded-lg bg-success-600 px-3 py-2 font-medium text-white hover:bg-success-700 disabled:opacity-50" (click)="decidePayment(p, true)" [disabled]="busy()">Verificar</button><label class="min-w-48 flex-1">Motivo de rechazo<input aria-label="Motivo de rechazo" [(ngModel)]="rejectionReasons[p.id]" [class]="field + ' mt-1'" maxlength="500" /></label><button type="button" class="rounded-lg border border-error-600 px-3 py-2 font-medium text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" (click)="decidePayment(p, false)" [disabled]="busy()">Rechazar</button></div>
+									<div class="flex flex-wrap gap-2"><button type="button" class="rounded-lg bg-success-600 px-3 py-2 font-medium text-white hover:bg-success-700 disabled:opacity-50" (click)="decidePayment(p, true)" [disabled]="busy() || !!pendingPayment">Verificar</button><label class="min-w-48 flex-1">Motivo de rechazo<input aria-label="Motivo de rechazo" [(ngModel)]="rejectionReasons[p.id]" [class]="field + ' mt-1'" maxlength="500" [disabled]="busy() || !!pendingPayment" /></label><button type="button" class="rounded-lg border border-error-600 px-3 py-2 font-medium text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" (click)="decidePayment(p, false)" [disabled]="busy() || !!pendingPayment">Rechazar</button></div>
 								}
 							</article>
 						} @empty { <p class="text-sm text-gray-600 dark:text-gray-300">No hay cobros de productos en esta página.</p> }
@@ -276,24 +276,24 @@
 				@if (s.requires_resolution) { <p role="status" class="rounded-lg bg-warning-50 p-3 text-sm text-warning-800 dark:bg-warning-500/10 dark:text-warning-400">Cobro conservado: requiere resolución. No se realizó una devolución automática.</p> }
 				@if (s.cancel_reason) { <p class="text-sm">Motivo de anulación: {{s.cancel_reason}}</p> }
 				@if (error()) { <p role="alert" class="rounded-lg bg-error-50 p-3 text-error-700 dark:bg-error-500/10 dark:text-error-400">{{error()}}</p> }
-				@if (conflict) { <button type="button" class="rounded-lg border border-warning-600 px-4 py-2 font-medium text-warning-800 dark:text-warning-400" (click)="reloadDetail()">Recargar venta</button> }
+				@if (conflict) { <button type="button" class="rounded-lg border border-warning-600 px-4 py-2 font-medium text-warning-800 dark:text-warning-400" (click)="reloadDetail()" [disabled]="busy() || !!pendingPayment">Recargar venta</button> }
 
 				@if (s.status === 'DRAFT') { <p class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">Confirmar registra la venta y descuenta stock. La confirmación comercial no confirma dinero; el cobro se registra y verifica por separado.</p> }
 				@if (auth.has('sales.manage') && s.status !== 'CANCELLED') {
 					<section aria-label="Acciones de venta" class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
 						<h3 class="font-semibold">Acciones</h3>
-						@if (canConfirm(s)) { <button type="button" class="min-h-11 w-full rounded-lg bg-success-600 px-4 py-2 font-semibold text-white hover:bg-success-700 focus-visible:outline-2 focus-visible:outline-success-700 disabled:opacity-50" (click)="action()" [disabled]="busy() || conflict">{{hasProducts(s) ? 'Confirmar venta y descontar stock' : 'Confirmar venta de servicios'}}</button> }
+						@if (canConfirm(s)) { <button type="button" class="min-h-11 w-full rounded-lg bg-success-600 px-4 py-2 font-semibold text-white hover:bg-success-700 focus-visible:outline-2 focus-visible:outline-success-700 disabled:opacity-50" (click)="action()" [disabled]="busy() || conflict || !!pendingPayment">{{hasProducts(s) ? 'Confirmar venta y descontar stock' : 'Confirmar venta de servicios'}}</button> }
 						@if (canCancel(s)) {
 							<div class="space-y-3 rounded-lg border border-error-200 p-4 dark:border-error-500/30">
 								<h4 class="font-semibold text-error-700 dark:text-error-400">Anular venta</h4>
 								@if (needsDisposition(s)) {
 									<label class="block text-sm font-medium">Decisión sobre la mercadería al anular
-										<app-custom-select ariaLabel="Destino de las unidades" name="disposition" [(ngModel)]="disposition" [disabled]="busy()" [options]="dispositionOptions" />
+										<app-custom-select ariaLabel="Destino de las unidades" name="disposition" [(ngModel)]="disposition" [disabled]="busy() || !!pendingPayment" [options]="dispositionOptions" />
 									</label>
 								}
 								<p class="text-sm text-gray-600 dark:text-gray-300">Los pagos existentes se conservan; anular no devuelve dinero.</p>
-								<label class="block text-sm font-medium">Motivo de anulación<textarea [(ngModel)]="reason" maxlength="500" rows="2" [class]="field + ' mt-1'" [disabled]="busy()"></textarea></label>
-								<button type="button" class="min-h-10 rounded-lg border border-error-600 px-4 py-2 font-medium text-error-700 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-error-600 dark:text-error-400 dark:hover:bg-error-500/10" (click)="action(true)" [disabled]="busy() || conflict">Anular venta</button>
+								<label class="block text-sm font-medium">Motivo de anulación<textarea [(ngModel)]="reason" maxlength="500" rows="2" [class]="field + ' mt-1'" [disabled]="busy() || !!pendingPayment"></textarea></label>
+								<button type="button" class="min-h-10 rounded-lg border border-error-600 px-4 py-2 font-medium text-error-700 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-error-600 dark:text-error-400 dark:hover:bg-error-500/10" (click)="action(true)" [disabled]="busy() || conflict || !!pendingPayment">Anular venta</button>
 							</div>
 						} @else { <p class="text-sm text-gray-600 dark:text-gray-300">Solo el propietario puede anular esta venta.</p> }
 					</section>

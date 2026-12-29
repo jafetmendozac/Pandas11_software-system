@@ -87,8 +87,8 @@ export class VentasComponent implements OnDestroy {
  }
  async detail(s: Sale): Promise<void> {
    if (this.busy()) return;
-   if (this.pendingPayment && this.pendingPayment.sale_id !== s.id) {
-     this.error.set('Resuelve primero el cobro pendiente antes de abrir otra venta.');
+   if (this.pendingPayment) {
+     this.error.set('Resuelve el cobro pendiente antes de volver a cargar una venta.');
      return;
    }
    this.opener = document.activeElement as HTMLElement;
@@ -131,13 +131,14 @@ export class VentasComponent implements OnDestroy {
    }
  }
  async registerPayment(){const s=this.selected();if(!s||this.busy()||!this.auth.has('sale_payments.create'))return;
+   if (this.pendingPayment && this.pendingPayment.sale_id !== s.id) return;
    if(!this.pendingPayment){if(!/^\d+(\.\d{1,2})?$/.test(this.paymentAmount)||Number(this.paymentAmount)<=0||this.operationCode.length>120||this.externalRef.length>120){this.error.set('Importe positivo con máximo dos decimales; referencias de hasta 120 caracteres.');return;}
    this.pendingPayment={sale_id:s.id,amount:this.paymentAmount,method:this.paymentMethod,operation_code:this.operationCode.trim()||null,external_ref:this.externalRef.trim()||null,request_id:crypto.randomUUID()};}
    this.busy.set(true);this.error.set('');try{await this.commercial.registerSalePayment(this.pendingPayment);this.pendingPayment=null;this.paymentAmount='';this.operationCode='';this.externalRef='';await this.loadPayments(s.id);}
    catch(e){const code=(e as {code?:string}).code;if(code&&/^(22|23|40|42)/.test(code))this.pendingPayment=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
  async decidePayment(p: SalePayment, verify: boolean): Promise<void> {
    const s = this.selected();
-   if (!s || p.sale_id !== s.id || this.busy() || !this.auth.has('sale_payments.verify')) return;
+   if (!s || p.sale_id !== s.id || this.pendingPayment || this.busy() || !this.auth.has('sale_payments.verify')) return;
    const reason = this.rejectionReasons[p.id]?.trim();
    if (!verify && !reason) {
      this.error.set('Escribe el motivo del rechazo.');
@@ -256,7 +257,7 @@ export class VentasComponent implements OnDestroy {
    return (!this.needsDisposition(s) && !paid) || s.can_cancel_products;
  }
  canConfirm(s:Sale){return s.status==='DRAFT' && s.items.length>0;}
- async action(cancel=false){const s=this.selected();if(!s||this.busy()||this.conflict||!this.auth.has('sales.manage'))return;
+ async action(cancel=false){const s=this.selected();if(!s||this.busy()||this.pendingPayment||this.conflict||!this.auth.has('sales.manage'))return;
  if(cancel && this.needsDisposition(s) && !this.disposition){this.error.set('Selecciona si la mercadería vuelve al inventario.');return;}
  if(cancel&&!this.reason.trim()){this.error.set('Escribe el motivo de anulación.');return;}
  this.busy.set(true);this.error.set('');try{this.selected.set(await(cancel?this.api.cancel(s,this.reason.trim(),this.needsDisposition(s) ? this.disposition as InventoryDisposition : null):this.api.confirm(s)));await this.load(this.page);}catch(e){this.conflict=(e as {code?:string}).code==='40001';this.error.set(this.message(e));}finally{this.busy.set(false);}}
