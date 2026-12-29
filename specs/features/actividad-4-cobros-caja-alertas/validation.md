@@ -50,3 +50,7 @@ Tras estas correcciones, `npm test -- --watch=false --browsers=ChromeHeadless` v
 ## Límites y pendientes
 
 No se probó adopción ni datos de base remota. Para aceptación operativa aún se requiere que personal autorizado revise con casos propios la apertura/cierre de caja, verificación y rechazo de cobros, anulación con disposición de stock y alerta de mínimos. Antes de una adopción remota se necesita identificar el entorno destino, comparar sus migraciones/RLS/datos con `Pandas11.sql` y las seis migraciones, preparar respaldo y secuencia de aplicación, y obtener aprobación específica; no se ejecutan cambios en producción en esta tarea. Los mínimos son avisos dentro de productos, sin notificaciones externas. La caja es un registro operativo; no incluye conciliación bancaria, factura, devolución, múltiples locales ni contabilidad. Los pagos históricos anteriores a esta función permanecen sin sesión y no se asignan por inferencia. Un guardado de producto y su mínimo son dos RPC consecutivas: ante un fallo entre ambas, la UI conserva el formulario y el operador debe recargar/reintentar el mínimo.
+
+## Separar los datos de registro por venta y los motivos por cobro — 2026-12-29
+
+RN-27 y COM-02. Pasaron las 22 pruebas de Ventas en ChromeHeadless. Cambiar de venta limpia los campos del cobro sin enviar. El rechazo usa solo el motivo de su fila. El reintento de un registro incierto mantiene su UUID y contenido.

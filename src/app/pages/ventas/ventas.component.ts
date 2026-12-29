@@ -64,7 +64,8 @@ export class VentasComponent implements OnDestroy {
  readonly paymentSummary=signal<SalePaymentSummary|null>(null);
  readonly paymentRows=signal<SalePayment[]>([]);
  paymentPage=1; paymentTotal=0;
- paymentAmount=''; paymentMethod:PaymentMethod='CASH'; operationCode=''; externalRef=''; rejectionReason='';
+ paymentAmount=''; paymentMethod:PaymentMethod='CASH'; operationCode=''; externalRef='';
+ rejectionReasons: Record<string, string> = {};
  pendingPayment:{sale_id:string;amount:string;method:PaymentMethod;operation_code:string|null;external_ref:string|null;request_id:string}|null=null;
  private opener:HTMLElement|null=null;
  private readonly saleDateFormatter=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
@@ -72,6 +73,13 @@ export class VentasComponent implements OnDestroy {
  async load(page=1){const rev=++this.revision;this.page=page;this.loading.set(true);this.error.set('');try{const r=await this.api.search(this.search,page);if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;}}catch(e){if(rev===this.revision)this.error.set(this.message(e));}finally{if(rev===this.revision)this.loading.set(false);}}
  private selectSale(sale: Sale | null): void {
    this.resetPayments();
+   if (!this.pendingPayment) {
+     this.paymentAmount = '';
+     this.paymentMethod = 'CASH';
+     this.operationCode = '';
+     this.externalRef = '';
+   }
+   this.rejectionReasons = {};
    this.reason = '';
    this.disposition = '';
    this.conflict = false;
@@ -127,10 +135,28 @@ export class VentasComponent implements OnDestroy {
    this.pendingPayment={sale_id:s.id,amount:this.paymentAmount,method:this.paymentMethod,operation_code:this.operationCode.trim()||null,external_ref:this.externalRef.trim()||null,request_id:crypto.randomUUID()};}
    this.busy.set(true);this.error.set('');try{await this.commercial.registerSalePayment(this.pendingPayment);this.pendingPayment=null;this.paymentAmount='';this.operationCode='';this.externalRef='';await this.loadPayments(s.id);}
    catch(e){const code=(e as {code?:string}).code;if(code&&/^(22|23|40|42)/.test(code))this.pendingPayment=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
- async decidePayment(p:SalePayment,verify:boolean){const s=this.selected();if(!s||p.sale_id!==s.id||this.busy()||!this.auth.has('sale_payments.verify'))return;
-   if(!verify&&!this.rejectionReason.trim()){this.error.set('Escribe el motivo del rechazo.');return;}
-   this.busy.set(true);this.error.set('');try{if(verify)await this.commercial.verifySalePayment(p);else await this.commercial.rejectSalePayment(p,this.rejectionReason.trim());this.rejectionReason='';await this.loadPayments(s.id);this.selected.set(await this.api.get(s.id));}
-   catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
+ async decidePayment(p: SalePayment, verify: boolean): Promise<void> {
+   const s = this.selected();
+   if (!s || p.sale_id !== s.id || this.busy() || !this.auth.has('sale_payments.verify')) return;
+   const reason = this.rejectionReasons[p.id]?.trim();
+   if (!verify && !reason) {
+     this.error.set('Escribe el motivo del rechazo.');
+     return;
+   }
+   this.busy.set(true);
+   this.error.set('');
+   try {
+     if (verify) await this.commercial.verifySalePayment(p);
+     else await this.commercial.rejectSalePayment(p, reason);
+     delete this.rejectionReasons[p.id];
+     await this.loadPayments(s.id);
+     this.selected.set(await this.api.get(s.id));
+   } catch (e) {
+     this.error.set(this.message(e));
+   } finally {
+     this.busy.set(false);
+   }
+ }
  close(){if(this.busy())return;if(this.pendingPayment){this.error.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selectSale(null);this.opener?.focus();}
  start(): void {
    if (this.busy() || this.pending || this.pendingPayment || !this.auth.has('sales.manage')) return;

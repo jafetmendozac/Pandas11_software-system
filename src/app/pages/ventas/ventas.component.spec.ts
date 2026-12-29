@@ -46,7 +46,7 @@ describe('Registro de ventas', () => {
    expect(component.paymentSummary()?.sale_id).toBe('B');
    expect(component.paymentPage).toBe(1);
    expect(component.paymentTotal).toBe(11);
-   component.rejectionReason = 'Prueba';
+   component.rejectionReasons[oldPayment.id] = 'Prueba';
    await component.decidePayment(oldPayment, true);
    await component.decidePayment(oldPayment, false);
    expect(commercial.verifySalePayment).not.toHaveBeenCalled();
@@ -169,6 +169,37 @@ describe('Registro de ventas', () => {
  });
  it('ADMIN no ve anulación de productos confirmados aunque no tengan pagos',()=>{
   expect(component.canCancel({...sale,status:'CONFIRMED',items:[{kind:'PRODUCT'}],can_cancel_products:false} as Sale)).toBeFalse();
+ });
+ it('abre otra venta sin los datos de un cobro sin enviar', async () => {
+   component.selected.set({...sale, id:'anterior'});
+   component.paymentAmount = '4.50';
+   component.paymentMethod = 'YAPE';
+   component.operationCode = 'Operación anterior';
+   component.externalRef = 'Referencia anterior';
+   component.rejectionReasons['p1'] = 'Motivo anterior';
+   component.close();
+   api.get.and.resolveTo(sale);
+   await component.detail(sale);
+   expect(component.paymentAmount).toBe('');
+   expect(component.paymentMethod).toBe('CASH');
+   expect(component.operationCode).toBe('');
+   expect(component.externalRef).toBe('');
+   expect(component.rejectionReasons).toEqual({});
+   await component.registerPayment();
+   expect(commercial.registerSalePayment).not.toHaveBeenCalled();
+ });
+ it('pide el motivo del cobro elegido y conserva el de los demás', async () => {
+   component.selected.set(sale);
+   const target = {id:'p2', sale_id:sale.id} as SalePayment;
+   component.rejectionReasons['p1'] = 'Otro motivo';
+   await component.decidePayment(target, false);
+   expect(commercial.rejectSalePayment).not.toHaveBeenCalled();
+   component.rejectionReasons['p2'] = '  Operación incorrecta  ';
+   api.get.and.resolveTo(sale);
+   commercial.rejectSalePayment.and.resolveTo(target);
+   await component.decidePayment(target, false);
+   expect(commercial.rejectSalePayment).toHaveBeenCalledOnceWith(target, 'Operación incorrecta');
+   expect(component.rejectionReasons).toEqual({p1:'Otro motivo'});
  });
  it('reintenta cobro de productos con el mismo UUID ante red ambigua',async()=>{
   component.selected.set({...sale,status:'CONFIRMED',items:[{kind:'PRODUCT'}]} as Sale);
