@@ -466,6 +466,25 @@ CREATE TABLE "payments" (
   or status='REFUNDED')
 );
 
+-- Catálogo de boutique. Categorías iniciales, RPC, RLS y bucket privado
+-- product-photos (<products.id>/photo) en 20261229230000_boutique_catalog.sql.
+create table public.product_categories (
+ id uuid primary key default gen_random_uuid(),
+ name text not null check (length(btrim(name)) between 1 and 80),
+ presentations text[] not null default '{}' check (cardinality(presentations)<=50),
+ active boolean not null default true
+);
+create unique index category_name on public.product_categories (lower(btrim(name)));
+
+create table public.product_groups (
+ id uuid primary key default gen_random_uuid(),
+ category_id uuid not null references public.product_categories(id),
+ name text not null check(length(btrim(name)) between 1 and 120),
+ brand text not null default '' check(length(brand)<=60),
+ unique(id,category_id)
+);
+create unique index product_group_model on public.product_groups(category_id,lower(name),lower(brand));
+
 CREATE TABLE "products" (
  id uuid primary key default gen_random_uuid(),
  name text not null check (length(btrim(name)) between 1 and 120),
@@ -474,14 +493,32 @@ CREATE TABLE "products" (
  price numeric not null check (price>=0 and price<'Infinity'::numeric and price=round(price,2)),
  active boolean not null default true,
  minimum_stock integer check(minimum_stock>=0),
+ category_id uuid references public.product_categories(id),
+ group_id uuid,
+ variant text check(length(btrim(variant)) between 1 and 60),
+ brand text check(length(btrim(brand)) between 1 and 60),
+ constraint product_group_category foreign key(group_id,category_id) references public.product_groups(id,category_id),
+ constraint product_classified check ((category_id is null)=(group_id is null) and (variant is null or group_id is not null)),
  created_at timestamptz not null default clock_timestamp(),
  updated_at timestamptz not null default clock_timestamp()
 );
 
+create unique index product_group_variant on public.products(group_id,lower(coalesce(variant,''))) where group_id is not null;
+create index product_category on public.products(category_id);
+
+create schema if not exists private;
+create table private.catalog_requests (
+ request_id uuid primary key,
+ actor uuid not null references public.profiles(id),
+ payload jsonb not null,
+ product_ids uuid[] not null
+);
+
 CREATE TABLE "sales" (
  id uuid primary key default gen_random_uuid(),
- client_id uuid not null references public.clients(id),
+ client_id uuid references public.clients(id),
  appointment_id uuid references public.appointments(id),
+ constraint sale_appointment_requires_client check(appointment_id is null or client_id is not null),
  status sale_status not null default 'DRAFT',
  currency text not null default 'PEN' check (currency='PEN'),
  total numeric not null default 0 check (total>=0 and total<'Infinity'::numeric and total=round(total,2)),
@@ -546,6 +583,8 @@ create table public.inventory_movements (
  sale_item_id uuid references public.sale_items(id),
  request_id uuid unique,
  request_payload jsonb,
+ initial_unit_cost numeric
+ check(initial_unit_cost is null or (kind='INITIAL' and initial_unit_cost>0 and initial_unit_cost<1000000000000 and initial_unit_cost=round(initial_unit_cost,2))),
  constraint inventory_arithmetic check(balance_after::bigint=balance_before::bigint+delta),
  constraint inventory_source check(
   (kind in ('SALE','CANCELLATION') and sale_id is not null and sale_item_id is not null and request_id is null and request_payload is null)

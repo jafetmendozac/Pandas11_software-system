@@ -1,0 +1,38 @@
+<div class="fixed inset-0 z-99999 flex items-center justify-center bg-gray-950/70 p-3 sm:p-6">
+  <section role="dialog" aria-modal="true" aria-labelledby="categories-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+    (keydown.escape)="!busy() && closed.emit()" class="flex max-h-[90dvh] w-full max-w-3xl flex-col rounded-2xl bg-white text-gray-800 shadow-xl dark:bg-gray-900 dark:text-white">
+    <header class="flex items-center justify-between border-b border-gray-200 px-6 py-4 dark:border-gray-700">
+      <h2 id="categories-title" class="text-lg font-semibold">Categorías de productos</h2>
+      <button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-600" [disabled]="busy()" (click)="closed.emit()">Cerrar</button>
+    </header>
+    <div class="grid gap-6 overflow-y-auto p-5 sm:grid-cols-2 sm:p-6">
+      <form (ngSubmit)="save()" class="space-y-4 text-sm">
+        <h3 class="font-semibold">{{id ? 'Editar categoría' : 'Nueva categoría'}}</h3>
+        <fieldset class="space-y-4" [disabled]="busy()">
+          <label class="block">Nombre<input id="category-name" cdkFocusInitial [(ngModel)]="name" name="name" maxlength="80" [class]="field" required /></label>
+          <label class="block">Tallas o presentaciones (opcional)<textarea [(ngModel)]="options" name="options" rows="3" [class]="field"></textarea>
+            <span class="text-xs text-gray-500 dark:text-gray-400">Sepáralas con comas, por ejemplo S, M, L. También podrás escribir otras al registrar un artículo.</span>
+          </label>
+          <label class="flex items-center gap-2"><input type="checkbox" name="active" [(ngModel)]="active" />Activa para nuevos productos</label>
+          @if (!active) { <p>Los productos existentes conservan su categoría y su estado.</p> }
+          <div class="flex flex-wrap gap-2">
+            <button type="submit" class="rounded-lg bg-brand-600 px-4 py-2.5 font-semibold text-white hover:bg-brand-700">{{busy() ? 'Guardando…' : 'Guardar categoría'}}</button>
+            @if(id){<button type="button" class="px-2 underline" (click)="edit()">Cancelar edición</button>}
+          </div>
+        </fieldset>
+        @if(error()){<p role="alert" class="text-error-700 dark:text-error-400">{{error()}}</p>}
+        @if(notice()){<p role="status" class="text-success-700 dark:text-success-400">{{notice()}}</p>}
+      </form>
+      <div class="divide-y divide-gray-200 dark:divide-gray-700">
+        @for (category of categories; track category.id) {
+          <button type="button" class="flex w-full items-center justify-between gap-2 rounded-lg p-3 text-start text-sm hover:bg-gray-50 dark:hover:bg-white/5"
+            [disabled]="busy()" (click)="edit(category)">
+            <span class="min-w-0 break-words">{{category.name}} {{category.active ? '' : '· Inactiva'}}
+              <span class="block text-xs text-gray-500 dark:text-gray-400">{{category.presentations.join(' · ') || 'Presentación libre'}}</span>
+            </span><span class="text-brand-600 dark:text-brand-300">Editar</span>
+          </button>
+        }
+      </div>
+    </div>
+  </section>
+</div>

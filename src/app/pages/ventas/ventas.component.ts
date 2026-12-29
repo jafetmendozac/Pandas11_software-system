@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
 import { InventoryDisposition } from '../../shared/services/inventory.models';
 import { SalesService } from '../../shared/services/sales.service';
-import { Product, Sale, SaleDraftInput } from '../../shared/services/sale.models';
+import { Product, ProductCategory, Sale, SaleDraftInput } from '../../shared/services/sale.models';
 import { AuthorizationService } from '../../shared/services/authorization.service';
 import { ClientesService, Client } from '../../shared/services/clientes.service';
 import { Appointment } from '../../shared/services/appointment.models';
@@ -14,6 +14,14 @@ import { decimalLabel } from '../../shared/services/service-pricing.models';
 import { CommercialService } from '../../shared/services/commercial.service';
 import { SalePayment, SalePaymentSummary } from '../../shared/services/commercial.models';
 import { PaymentMethod, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../shared/services/payment.models';
+interface DraftLine {
+  product_id: string;
+  quantity: number;
+  name: string;
+  price: string;
+  available: number;
+}
+
 @Component({standalone:true,selector:'app-ventas',imports:[FormsModule,RouterLink,A11yModule,PageBreadcrumbComponent,ComponentCardComponent],templateUrl:'./ventas.component.html'})
 export class VentasComponent implements OnDestroy {
  readonly api = inject(SalesService); readonly auth = inject(AuthorizationService);
@@ -31,7 +39,11 @@ export class VentasComponent implements OnDestroy {
  rows=signal<Sale[]>([]); selected=signal<Sale|null>(null); creating=signal(false);
  clients=signal<Client[]>([]); appointments=signal<Appointment[]>([]); products=signal<Product[]>([]);
  optionSearch=''; optionPage=1; optionTotal=0; optionKind: 'clients'|'appointments'|'products'='clients'; clientPickerOpen=false; private optionRevision=0;
- clientId=''; clientName=''; appointmentId=''; appointmentSelected:Appointment|null=null; lines:{product_id:string;quantity:number;name:string}[]=[];
+ clientId=''; clientName=''; appointmentId=''; appointmentSelected:Appointment|null=null; lines: DraftLine[] = [];
+ readonly categories = signal<ProductCategory[]>([]);
+ readonly productPhotos = signal<Record<string, string>>({});
+ category = '';
+ get counter(): boolean { return !this.clientId && !this.clientPickerOpen; }
  disposition: InventoryDisposition | '' = '';
  reason=''; pending:SaleDraftInput|null=null; conflict=false;
  readonly paymentSummary=signal<SalePaymentSummary|null>(null);
@@ -55,19 +67,96 @@ export class VentasComponent implements OnDestroy {
    this.busy.set(true);this.error.set('');try{if(verify)await this.commercial.verifySalePayment(p);else await this.commercial.rejectSalePayment(p,this.rejectionReason.trim());this.rejectionReason='';await this.loadPayments(s.id);this.selected.set(await this.api.get(s.id));}
    catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
  close(){if(this.busy())return;if(this.pendingPayment){this.error.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selected.set(null);this.paymentSummary.set(null);this.paymentRows.set([]);this.opener?.focus();}
- start(){if(this.busy()||this.pending||this.pendingPayment||!this.auth.has('sales.manage'))return;this.pending=null;this.clientId='';this.clientName='';this.appointmentId='';this.appointmentSelected=null;this.lines=[];this.optionSearch='';this.clientPickerOpen=true;this.creating.set(true);void this.options('clients');}
- async options(kind=this.optionKind,page=1){if(kind!==this.optionKind)this.optionSearch='';const rev=++this.optionRevision;this.optionKind=kind;this.optionPage=page;this.error.set('');this.clients.set([]);this.appointments.set([]);this.products.set([]);
- try{if(kind==='clients'){const r=await this.clientsApi.search({search:this.optionSearch,page,size:10});if(rev===this.optionRevision){this.clients.set(r.rows);this.optionTotal=r.total;}}
- else if(kind==='appointments'){const r=await this.api.completedAppointmentsForClient(this.clientId,this.optionSearch,page,10);if(rev===this.optionRevision){this.appointments.set(r.rows);this.optionTotal=r.total;}}
- else{const r=await this.api.products(this.optionSearch,page,10,true);if(rev===this.optionRevision){this.products.set(r.rows);this.optionTotal=r.total;}}}catch(e){if(rev===this.optionRevision)this.error.set(this.message(e));}}
+ start(): void {
+   if (this.busy() || this.pending || this.pendingPayment || !this.auth.has('sales.manage')) return;
+   this.lines = [];
+   this.optionSearch = '';
+   this.category = '';
+   this.creating.set(true);
+   this.useCounter();
+ }
+ useCounter(): void {
+   this.clientId = '';
+   this.clientName = '';
+   this.clientPickerOpen = false;
+   this.clearAppointment();
+   void this.options('products');
+ }
+ async options(kind = this.optionKind, page = 1): Promise<void> {
+   if (kind !== this.optionKind) this.optionSearch = '';
+   const rev = ++this.optionRevision;
+   this.optionKind = kind;
+   this.optionPage = page;
+   this.error.set('');
+   this.clients.set([]);
+   this.appointments.set([]);
+   this.products.set([]);
+   this.productPhotos.set({});
+   try {
+     if (kind === 'clients') {
+       const r = await this.clientsApi.search({search: this.optionSearch, page, size: 10});
+       if (rev === this.optionRevision) { this.clients.set(r.rows); this.optionTotal = r.total; }
+     } else if (kind === 'appointments') {
+       if (!this.clientId) return;
+       const r = await this.api.completedAppointmentsForClient(this.clientId, this.optionSearch, page, 10);
+       if (rev === this.optionRevision) { this.appointments.set(r.rows); this.optionTotal = r.total; }
+     } else {
+       const r = await this.api.products(this.optionSearch, page, 10, true, this.category);
+       if (rev !== this.optionRevision) return;
+       this.products.set(r.rows);
+       this.categories.set(r.categories);
+       this.optionTotal = r.total;
+       for (const line of this.lines) {
+         const p = r.rows.find(item => item.id === line.product_id);
+         if (p) { line.available = p.quantity ?? 0; line.price = p.price; line.name = p.name; }
+       }
+       const ids = r.rows.filter(p => p.has_photo).map(p => p.id);
+       if (ids.length) {
+         const photos = await this.api.productPhotos(ids);
+         if (rev === this.optionRevision) this.productPhotos.set(photos);
+       }
+     }
+   } catch (e) { if (rev === this.optionRevision) this.error.set(this.message(e)); }
+ }
  chooseClient(c:Client){this.clientId=c.id;this.clientName=c.first_name+' '+(c.last_name||'');this.clientPickerOpen=false;this.clearAppointment();}
  showClients(){this.clientPickerOpen=true;void this.options('clients',1);}
  chooseAppointment(a:Appointment){this.appointmentSelected=a;this.appointmentId=a.id;}
  clearAppointment(){this.appointmentSelected=null;this.appointmentId='';}
- add(p:Product){if(!this.lines.some(l=>l.product_id===p.id))this.lines.push({product_id:p.id,quantity:1,name:p.name});}
- async create(){if(this.busy()||!this.auth.has('sales.manage'))return;
- if(!this.pending){if(!this.clientId||(!this.appointmentId&&!this.lines.length)||this.lines.some(l=>!Number.isInteger(l.quantity)||l.quantity<1||l.quantity>1000000)){this.error.set('Selecciona cliente y servicios o productos con cantidades enteras positivas.');return;}
- this.pending={request_id:crypto.randomUUID(),client_id:this.clientId,appointment_id:this.appointmentId||null,products:this.lines.map(({product_id,quantity})=>({product_id,quantity}))};}
+ canAdd(p: Product): boolean {
+   const selected = this.lines.find(line => line.product_id === p.id);
+   return p.active && (p.quantity ?? 0) > (selected?.quantity ?? 0);
+ }
+ add(p: Product): void {
+   if (!this.canAdd(p)) return;
+   const existing = this.lines.find(line => line.product_id === p.id);
+   if (existing) existing.quantity++;
+   else this.lines.push({product_id: p.id, quantity: 1, name: p.name, price: p.price, available: p.quantity!});
+ }
+ validQuantity(line: DraftLine): boolean {
+   return Number.isInteger(line.quantity) && line.quantity > 0 && line.quantity <= Math.min(line.available, 1000000);
+ }
+ previewTotal(lines: DraftLine[]): string {
+   let cents = 0n;
+   for (const line of lines) {
+     if (!this.validQuantity(line)) return '—';
+     const [whole, fraction = ''] = line.price.split('.');
+     cents += (BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'))) * BigInt(line.quantity);
+   }
+   return 'S/ ' + (cents / 100n) + '.' + String(cents % 100n).padStart(2, '0');
+ }
+ async create(){
+ if(this.busy() || this.pendingPayment || !this.auth.has('sales.manage'))return;
+ if(!this.pending){
+   if (!this.clientId && (this.appointmentId || this.clientPickerOpen)) {
+     this.error.set('Selecciona un cliente o elige Venta de mostrador para vender solo productos.'); return;
+   }
+   if (!this.appointmentId && !this.lines.length) { this.error.set('Añade al menos un producto o vincula una cita completada.'); return; }
+   if (this.lines.some(line => !this.validQuantity(line))) {
+     this.error.set('Revisa las cantidades. Usa unidades enteras positivas sin superar las existencias.'); return;
+   }
+   this.pending = {request_id: crypto.randomUUID(), client_id: this.clientId || null,
+     appointment_id: this.appointmentId || null, products: this.lines.map(({product_id,quantity})=>({product_id,quantity}))};
+ }
  this.busy.set(true);this.error.set('');try{this.selected.set(await this.api.createDraft(this.pending));this.creating.set(false);this.pending=null;await this.load();}catch(e){const code=(e as {code?:string}).code; if(code && /^(22|23|42)/.test(code)) this.pending=null; this.error.set(this.message(e)+(this.pending?' Reintenta el mismo envío para comprobar si se guardó.':''));}finally{this.busy.set(false);}}
  hasProducts(s: Sale) { return s.items.some(i => i.kind === 'PRODUCT'); }
  needsDisposition(s: Sale) { return s.status === 'CONFIRMED' && this.hasProducts(s); }

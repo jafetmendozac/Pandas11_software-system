@@ -30,3 +30,7 @@ Esta propuesta cubre la primera entrega de 4.2, no su cierre completo: no incorp
 Para habilitar ventas de productos y cobros de mostrador se debe aprobar otro plan que resuelva stock inicial/entradas, descuento transaccional, insuficiencia de existencias, reversión por anulación y asignación de cobros entre servicios y productos sin duplicar pagos de cita. PN-05/PN-07 y la duración del recojo no condicionan esta interfaz porque no se amplían reservas, transporte ni devoluciones.
 
 La aprobación solicitada comprende RV-01–RV-08 y el [plan](plan.md); no aprueba anticipadamente aquellas reglas pendientes.
+
+## Ampliación aprobada el 29 de diciembre de 2026
+
+RN-49 sustituye la exigencia de cliente registrado en RV-02 y RV-03 para la venta de mostrador que contiene solo productos. Elegir una cita sigue exigiendo el cliente y la validación de la cita completada. Para las confirmaciones con productos de RV-04 rigen RN-24 y los cobros de RN-27. Ver [catálogo de boutique y mostrador](../catalogo-boutique/requirements.md).

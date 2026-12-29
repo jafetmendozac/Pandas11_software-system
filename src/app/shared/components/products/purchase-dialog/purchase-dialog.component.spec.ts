@@ -30,6 +30,16 @@ describe('Compras y precio de venta', () => {
     expect(closed).toHaveBeenCalled();
     fixture.destroy();
   });
+  it('conserva el artículo seleccionado al filtrar otra categoría',async()=>{
+    const item={id:'p',name:'Shampoo 250 ml'} as Product;
+    component.products.set([item]); component.remember('p');
+    const products=jasmine.createSpy().and.resolveTo({rows:[],total:0,categories:[],summary:null});
+    Object.assign(TestBed.inject(SalesService), {products});
+    component.category='otra'; component.search='soga'; await component.findProducts();
+    expect(products).toHaveBeenCalledWith('soga',1,20,true,'otra');
+    expect(component.optionsFor('p')).toEqual([item]);
+    expect(component.lines[0].unit_cost).toBe('10');
+  });
   it('calcula importes grandes con centavos exactos', () => {
     component.lines = [{key: 0, product_id: 'p', quantity: 1000000, unit_cost: '999999999999.99'}];
     expect(component.total()).toBe('999999999999990000.00');

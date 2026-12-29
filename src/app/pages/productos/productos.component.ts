@@ -1,3 +1,4 @@
+import { CategoriesComponent } from './categories.component';
 import { PurchaseDialogComponent } from '../../shared/components/products/purchase-dialog/purchase-dialog.component';
 import { Component, inject, signal, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -6,12 +7,25 @@ import { InventoryService } from '../../shared/services/inventory.service';
 import { InventoryBalance, InventoryInput, InventoryMovement, InventoryHistoryQuery, INVENTORY_LABELS } from '../../shared/services/inventory.models';
 import { limaDateTime } from '../../shared/services/work-calendar.service';
 import { SalesService } from '../../shared/services/sales.service';
-import { Product } from '../../shared/services/sale.models';
+import { CatalogInput, CatalogSummary, Product, ProductCategory } from '../../shared/services/sale.models';
 import { AuthorizationService } from '../../shared/services/authorization.service';
 import { PageBreadcrumbComponent } from '../../shared/components/common/page-breadcrumb/page-breadcrumb.component';
 import { NgTemplateOutlet } from '@angular/common';
 import { decimalLabel } from '../../shared/services/service-pricing.models';
-@Component({ standalone:true, selector:'app-productos', imports:[FormsModule,A11yModule,PageBreadcrumbComponent,NgTemplateOutlet,PurchaseDialogComponent], templateUrl:'./productos.component.html' })
+interface VariantRow {
+  variant: string;
+  sku: string;
+  price: string;
+  minimum: string;
+  opening: string;
+  cost: string;
+}
+
+function blankRow(variant = ''): VariantRow {
+  return { variant, sku: '', price: '', minimum: '', opening: '', cost: '' };
+}
+
+@Component({ standalone:true, selector:'app-productos', imports:[CategoriesComponent,FormsModule,A11yModule,PageBreadcrumbComponent,NgTemplateOutlet,PurchaseDialogComponent], templateUrl:'./productos.component.html' })
 export class ProductosComponent implements OnDestroy {
  readonly purchaseNotice = signal('');
  purchaseChanged(message: string): void { this.purchaseNotice.set(message); void this.load(this.page); }
@@ -28,7 +42,7 @@ export class ProductosComponent implements OnDestroy {
  readonly button = 'inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800';
  readonly primaryButton = 'inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50';
 search = ''; lowOnly = false; page = 1; total = 0; private revision = 0;
-ngOnDestroy() { this.revision++; this.historyRevision++; }
+ngOnDestroy() { this.revision++; this.historyRevision++; this.resetPhoto(); }
 get pages(): number[] {
  const start = Math.max(1, Math.min(this.page - 2, this.totalPages - 4));
  return Array.from({length: Math.min(5, this.totalPages)}, (_, index) => start + index);
@@ -36,46 +50,191 @@ get pages(): number[] {
 get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  message(e: unknown) { return (e as {message?:string})?.message || 'No se pudo completar la operación.'; }
  rows = signal<Product[]>([]); editing = signal(false);
- id: string | null = null; name = ''; sku = ''; price = ''; active = true; minimum = '';
- ngOnInit() { void this.load(); }
- async load(page = 1) { const rev = ++this.revision; this.page=page; this.loading.set(true); this.error.set('');
- try { const r=this.lowOnly ? await this.api.lowStock(this.search,page) : await this.api.products(this.search,page); if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;
-   if(this.lowOnly){this.balances.set(Object.fromEntries(r.rows.map(p=>[p.id,{product_id:p.id,name:p.name,sku:p.sku,active:p.active,quantity:p.quantity??0,initial_loaded:p.initial_loaded??false,version:p.balance_version??1}])));this.canAdjust.set(this.auth.has('inventory.adjust'));}
-   else await this.loadStock(rev);
- } }
- catch(e){if(rev===this.revision)this.error.set(this.message(e));} finally{if(rev===this.revision)this.loading.set(false);} }
+ readonly categories = signal<ProductCategory[]>([]);
+ readonly summary = signal<CatalogSummary | null>(null);
+ readonly photos = signal<Record<string, string>>({});
  readonly editorError = signal('');
+ readonly showCategories = signal(false);
+ readonly checkingPhoto = signal(false);
+ categoryFilter = '';
+ activeFilter = '';
+ category = '';
+ originalCategory = '';
+ brand = '';
+ id: string | null = null;
+ name = '';
+ active = true;
+ variants: VariantRow[] = [];
+ reason = '';
+ pendingCatalog: CatalogInput | null = null;
  private editorOpener: HTMLElement | null = null;
+ private photoFile: File | null = null;
+ private photoRevision = 0;
+ preview = '';
+ removePhoto = false;
+
+ ngOnInit(): void { void this.load(); }
+
+ async load(page = 1): Promise<void> {
+   const rev = ++this.revision;
+   this.page = page;
+   this.loading.set(true);
+   this.error.set('');
+   try {
+     const active = this.activeFilter === '' ? null : this.activeFilter === 'active';
+     const r = await this.api.products(this.search, page, 10, active, this.categoryFilter, this.lowOnly);
+     if (rev !== this.revision) return;
+     if (!r.rows.length && r.total && page > 1) return this.load(1);
+     this.rows.set(r.rows);
+     this.total = r.total;
+     this.summary.set(r.summary);
+     this.categories.set(r.categories);
+     this.balances.set(Object.fromEntries(r.rows.flatMap(p =>
+       p.quantity == null || !p.balance_version ? [] : [[p.id, {
+         product_id: p.id, name: p.name, sku: p.sku, active: p.active,
+         quantity: p.quantity, version: p.balance_version, initial_loaded: !!p.initial_loaded,
+       }]])));
+     this.canAdjust.set(this.auth.has('inventory.adjust'));
+     this.photos.set({});
+     const ids = r.rows.filter(p => p.has_photo).map(p => p.id);
+     if (ids.length) {
+       this.loading.set(false);
+       try {
+         const urls = await this.api.productPhotos(ids);
+         if (rev === this.revision) this.photos.set(urls);
+       } catch {
+         if (rev === this.revision) this.error.set('No se pudieron cargar las fotos. Puedes seguir usando el catálogo.');
+       }
+     }
+   } catch(e) { if (rev === this.revision) this.error.set(this.message(e)); }
+   finally { if (rev === this.revision) this.loading.set(false); }
+ }
+
  edit(p?: Product): void {
    if (this.busy() || this.pendingMovement || !this.auth.has('products.manage')) return;
    this.editorOpener = document.activeElement as HTMLElement;
-   this.id = p?.id ?? null; this.name = p?.name ?? ''; this.sku = p?.sku ?? '';
-   this.price = p?.price ?? ''; this.active = p?.active ?? true;
-   this.minimum = p?.minimum_stock?.toString() ?? '';
-   this.editorError.set(''); this.editing.set(true);
+   this.id = p?.id ?? null;
+   this.name = p?.model ?? p?.name ?? '';
+   this.active = p?.active ?? true;
+   this.brand = p?.brand ?? '';
+   this.originalCategory = p?.category_id ?? '';
+   this.category = p ? this.originalCategory : this.categories().find(c => c.id === this.categoryFilter && c.active)?.id ?? '';
+   this.variants = [{ ...blankRow(p?.variant ?? ''), sku: p?.sku ?? '', price: p?.price ?? '', minimum: p?.minimum_stock?.toString() ?? '' }];
+   this.reason = '';
+   this.resetPhoto();
+   this.editorError.set('');
+   this.editing.set(true);
  }
+
  closeEditor(): void {
-   if (this.busy()) return;
-   this.editing.set(false); this.editorOpener?.focus();
+   if (this.busy() || this.pendingCatalog) return;
+   this.resetPhoto();
+   this.editing.set(false);
+   this.editorOpener?.focus();
  }
- async save(): Promise<void> {
-   if (this.busy() || !this.auth.has('products.manage')) return;
-   if (!this.name.trim() || this.name.trim().length > 120 || this.sku.length > 60 ||
-     !/^\d+(\.\d{1,2})?$/.test(this.price) ||
-     (this.minimum !== '' && (!/^\d+$/.test(this.minimum) || !Number.isSafeInteger(Number(this.minimum)) || Number(this.minimum) > 2147483647))) {
-     this.editorError.set('Revisa nombre, código, precio y mínimo entero no negativo.'); return;
+
+ get suggestions(): string[] {
+   return this.categories().find(c => c.id === this.category)?.presentations ?? [];
+ }
+
+ get hasOpening(): boolean { return this.variants.some(row => Number(row.opening) > 0); }
+
+ hasVariant(value: string): boolean {
+   return this.variants.some(row => row.variant.trim().toLowerCase() === value.toLowerCase());
+ }
+
+ addVariant(value = ''): void {
+   if (this.id || !this.category || this.variants.length >= 50) return;
+   if (value) {
+     if (this.hasVariant(value)) return;
+     const empty = this.variants.find(row => !row.variant.trim());
+     if (empty) { empty.variant = value; return; }
    }
-   this.busy.set(true); this.editorError.set('');
+   this.variants.push(blankRow(value));
+ }
+
+ resetPhoto(): void {
+   this.photoRevision++;
+   this.checkingPhoto.set(false);
+   if (this.preview) URL.revokeObjectURL(this.preview);
+   this.preview = '';
+   this.photoFile = null;
+   this.removePhoto = false;
+ }
+
+ async choosePhoto(input: HTMLInputElement): Promise<void> {
+   const file = input.files?.[0];
+   input.value = '';
+   if (!file) return;
+   const rev = ++this.photoRevision;
+   this.editorError.set('');
+   this.checkingPhoto.set(true);
    try {
-     const product = await this.api.saveProduct({id: this.id, name: this.name.trim(), sku: this.sku.trim() || null, price: this.price, active: this.active});
-     // Conservar el ID si guardar el mínimo falla después de crear el producto.
-     this.id = product.id;
-     await this.api.setMinimum(product.id, this.minimum === '' ? null : Number(this.minimum));
-     this.editing.set(false); this.editorOpener?.focus();
-     this.purchaseNotice.set('Producto guardado.');
-     await this.load(this.page);
-   } catch (e) { this.editorError.set(this.message(e)); }
-   finally { this.busy.set(false); }
+     if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5242880) throw new Error();
+     const bitmap = await createImageBitmap(file);
+     bitmap.close();
+     if (rev !== this.photoRevision) return;
+     this.resetPhoto();
+     this.photoFile = file;
+     this.preview = URL.createObjectURL(file);
+   } catch {
+     if (rev === this.photoRevision) this.editorError.set('Selecciona un JPG, PNG o WebP válido de hasta 5 MB.');
+   } finally { if (rev === this.photoRevision) this.checkingPhoto.set(false); }
+ }
+
+ private buildInput(): CatalogInput {
+   const variants = new Set<string>();
+   const knownMoney = /^\d{1,12}(\.\d{1,2})?$/;
+   const units = (s: string) => !s || (/^\d{1,10}$/.test(s) && Number(s) <= 2147483647);
+   if (!this.name.trim() || (this.hasOpening && !this.reason.trim())) throw new Error('Completa el nombre y el motivo de la carga inicial.');
+   const items = this.variants.map((row, index) => {
+     const label = row.variant.trim();
+     if ((this.variants.length > 1 && !label) || (label && !this.category) || variants.has(label.toLowerCase())) {
+       throw new Error('Selecciona categoría y escribe una presentación distinta en cada fila.');
+     }
+     variants.add(label.toLowerCase());
+     if (!knownMoney.test(row.price) || !units(row.minimum) || !units(row.opening) ||
+       (row.cost && (!knownMoney.test(row.cost) || Number(row.cost) <= 0 || !Number(row.opening))) ||
+       (!this.active && Number(row.opening))) {
+       throw new Error('Fila ' + (index + 1) + '. Revisa el precio, las unidades y el mínimo. El costo requiere existencias iniciales y un artículo activo.');
+     }
+     return {
+       sku: row.sku.trim() || null, variant: label || null, price: row.price,
+       minimum_stock: row.minimum ? Number(row.minimum) : null,
+       initial_quantity: Number(row.opening), initial_unit_cost: row.cost || null,
+     };
+   });
+   return {
+     request_id: crypto.randomUUID(), id: this.id, category_id: this.category || null,
+     brand: this.brand.trim() || null, name: this.name.trim(), active: this.active,
+     reason: this.hasOpening ? this.reason.trim() : null, items,
+   };
+ }
+
+ async save(): Promise<void> {
+   if (this.busy() || this.checkingPhoto() || !this.auth.has('products.manage')) return;
+   this.busy.set(true);
+   this.editorError.set('');
+   try {
+     this.pendingCatalog ??= this.buildInput();
+     const ids = await this.api.saveCatalog(this.pendingCatalog);
+     this.pendingCatalog = null;
+     let notice = ids.length === 1 ? 'Producto guardado.' : ids.length + ' presentaciones guardadas.';
+     if (this.photoFile || this.removePhoto) {
+       const uploads = await Promise.allSettled(ids.map(id => this.api.savePhoto(id, this.photoFile)));
+       const failed = uploads.filter(result => result.status === 'rejected').length;
+       if (failed) notice += ' No se actualizaron ' + failed + ' fotos. Reintenta desde Editar sin volver a registrar el producto.';
+     }
+     this.resetPhoto();
+     this.editing.set(false);
+     this.editorOpener?.focus();
+     this.purchaseNotice.set(notice);
+     await this.load(this.id ? this.page : 1);
+   } catch (e) {
+     const code = (e as {code?: string}).code ?? '';
+     if (/^(22|23|40|42|PGRST)/.test(code)) this.pendingCatalog = null;
+     this.editorError.set(this.message(e) + (this.pendingCatalog ? ' Reintenta el mismo envío para comprobar si se guardó.' : ''));
+   } finally { this.busy.set(false); }
  }
  stockQuantity(p:Product):number|null {return this.balances()[p.id]?.quantity??p.quantity??null;}
  isLow(p:Product):boolean {const q=this.stockQuantity(p);return p.minimum_stock!==null&&q!==null&&q<=p.minimum_stock;}
@@ -93,25 +252,19 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  delta: number | null = null;
  adjustDirection: 'IN' | 'OUT' = 'IN';
  stockReason = '';
+ initialCost = '';
  pendingMovement: InventoryInput | null = null;
  historyQuery: InventoryHistoryQuery = {productId:null,kind:'',from:'',until:'',saleId:'',page:1};
  historyTotal = 0;
  private historyRevision = 0;
  private opener: HTMLElement | null = null;
- async loadStock(rev = this.revision): Promise<void> {
-   if (!this.auth.has('inventory.read')) { this.balances.set({}); return; }
-   const r = await this.inventory.search(this.search, this.page);
-   if (rev !== this.revision) return;
-   this.balances.set(Object.fromEntries(r.rows.map(b => [b.product_id, b])));
-   this.canAdjust.set(r.can_adjust);
- }
  openStock(p: Product): void {
    if (this.busy() || !this.auth.has('inventory.read')) return;
    this.opener = document.activeElement as HTMLElement;
    this.stockProduct.set(p);
    this.kind = !this.auth.has('inventory.receive') && this.canAdjust() ? 'ADJUSTMENT'
      : this.balances()[p.id]?.version === 1 ? 'INITIAL' : 'RECEIPT';
-   this.delta = null; this.adjustDirection = 'IN'; this.stockReason = ''; this.pendingMovement = null; this.stockError.set('');
+   this.delta = null; this.initialCost = ''; this.adjustDirection = 'IN'; this.stockReason = ''; this.pendingMovement = null; this.stockError.set('');
    this.historyQuery = {productId:p.id,kind:'',from:'',until:'',saleId:'',page:1};
    void this.loadHistory();
  }
@@ -130,7 +283,22 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  }
  async refreshStock(): Promise<void> {
    if (this.busy() || this.pendingMovement) return;
-   try { await this.loadStock(); this.stockError.set(''); }
+   try {
+     await this.load(this.page);
+     if (this.error()) { this.stockError.set(this.error()); return; }
+     const updated = this.rows().find(p => p.id === this.stockProduct()?.id);
+     if (!updated) { this.closeStock(); return; }
+     this.stockProduct.set(updated);
+     if (this.kind === 'INITIAL' && updated.balance_version !== 1) {
+       this.kind = 'RECEIPT';
+       this.initialCost = '';
+       this.delta = null;
+       this.stockReason = '';
+       this.stockError.set('La carga inicial ya se registró. Revisa el historial antes de ingresar más unidades.');
+       return;
+     }
+     this.stockError.set('');
+   }
    catch(e) { this.stockError.set(this.message(e)); }
  }
  async recordStock(): Promise<void> {
@@ -144,16 +312,25 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
        !this.stockReason.trim() || this.stockReason.trim().length>500) {
        this.stockError.set('Indica una cantidad entera positiva y un motivo de hasta 500 caracteres.'); return;
      }
+     if (this.kind === 'INITIAL' && this.initialCost && (!/^\d{1,12}(\.\d{1,2})?$/.test(this.initialCost) || Number(this.initialCost) <= 0)) {
+       this.stockError.set('Escribe un costo unitario positivo con hasta dos decimales.'); return;
+     }
      const signedDelta = this.kind === 'ADJUSTMENT' && this.adjustDirection === 'OUT' ? -this.delta : this.delta;
      this.pendingMovement = {product_id:p.id,kind:this.kind,delta:signedDelta,reason:this.stockReason.trim(),
+       ...(this.kind === 'INITIAL' && this.initialCost ? {initial_unit_cost: this.initialCost} : {}),
        expected_version:balance.version,request_id:crypto.randomUUID()};
    }
    this.busy.set(true); this.stockError.set('');
    try {
      await this.inventory.record(this.pendingMovement);
-     this.pendingMovement = null; this.delta = null; this.adjustDirection = 'IN'; this.stockReason = '';
-     if (this.lowOnly) { await this.load(this.page); if (!this.rows().some(row=>row.id===p.id)) this.stockProduct.set(null); }
-     else await this.loadStock();
+     this.pendingMovement = null; this.delta = null; this.initialCost = ''; this.adjustDirection = 'IN'; this.stockReason = '';
+     await this.load(this.page);
+     if (this.error()) {
+       this.stockProduct.set(null);
+       this.purchaseNotice.set('Movimiento registrado. Recarga el catálogo para ver el saldo actualizado.');
+       return;
+     }
+     if (!this.rows().some(row=>row.id===p.id)) this.stockProduct.set(null);
      this.kind = 'RECEIPT'; if(this.stockProduct()) await this.loadHistory();
    } catch(e) {
      const code = (e as {code?:string}).code;

@@ -1,7 +1,46 @@
 export type SaleStatus = 'DRAFT' | 'CONFIRMED' | 'CANCELLED';
 export type SaleItemKind = 'SERVICE' | 'PRODUCT';
 
+export interface ProductCategory {
+  id: string;
+  name: string;
+  presentations: string[];
+  active: boolean;
+}
+
+export interface CatalogSummary {
+  products: number;
+  units: number;
+  empty: number;
+  low: number;
+}
+
+export interface CatalogInput {
+  request_id: string;
+  id: string | null;
+  category_id: string | null;
+  name: string;
+  brand: string | null;
+  active: boolean;
+  reason: string | null;
+  items: {
+    variant: string | null;
+    sku: string | null;
+    price: string;
+    minimum_stock: number | null;
+    initial_quantity: number;
+    initial_unit_cost: string | null;
+  }[];
+}
+
 export interface Product {
+  category_id?: string | null;
+  category_name?: string | null;
+  group_id?: string | null;
+  model?: string;
+  variant?: string | null;
+  brand?: string | null;
+  has_photo?: boolean;
   id: string;
   name: string;
   sku: string | null;
@@ -32,7 +71,7 @@ export interface SaleItem {
 
 export interface Sale {
   id: string;
-  client_id: string;
+  client_id: string | null;
   client_name: string;
   appointment_id: string | null;
   status: SaleStatus;
@@ -57,10 +96,15 @@ export interface Sale {
 
 export interface SaleDraftInput {
   request_id: string;
-  client_id: string;
+  client_id: string | null;
   appointment_id?: string | null;
   products: Array<{ product_id: string; quantity: number }>;
 }
 
 export interface SalePage { rows: Sale[]; total: number; }
-export interface ProductPage { rows: Product[]; total: number; }
+export interface ProductPage {
+  rows: Product[];
+  total: number;
+  categories: ProductCategory[];
+  summary: CatalogSummary | null;
+}

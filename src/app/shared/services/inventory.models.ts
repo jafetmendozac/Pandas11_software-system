@@ -11,6 +11,7 @@ export interface InventoryBalance {
 }
 export interface InventoryPage { rows: InventoryBalance[]; total: number; can_adjust: boolean; }
 export interface InventoryMovement {
+  initial_unit_cost?: number | null;
   id: string;
   product_id: string;
   product_name: string;
@@ -26,6 +27,7 @@ export interface InventoryMovement {
   sale_item_id: string | null;
 }
 export interface InventoryInput {
+  initial_unit_cost?: string;
   request_id: string;
   product_id: string;
   kind: 'INITIAL' | 'RECEIPT' | 'ADJUSTMENT';

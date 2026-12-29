@@ -4,7 +4,7 @@ import { A11yModule } from '@angular/cdk/a11y';
 import { Temporal } from 'temporal-polyfill';
 import { PurchasesService, PurchaseCosts, PurchaseInput } from '../../../services/purchases.service';
 import { SalesService } from '../../../services/sales.service';
-import { Product } from '../../../services/sale.models';
+import { Product, ProductCategory } from '../../../services/sale.models';
 import { AuthorizationService } from '../../../services/authorization.service';
 import { decimalLabel } from '../../../services/service-pricing.models';
 interface PurchaseLine { key: number; product_id: string; quantity: number | null; unit_cost: string; }
@@ -20,6 +20,12 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
   private readonly api = inject(PurchasesService);
   private readonly sales = inject(SalesService);
   readonly products = signal<Product[]>([]);
+  readonly categories = signal<ProductCategory[]>([]);
+  private readonly selected = new Map<string, Product>();
+  search = '';
+  category = '';
+  productPage = 1;
+  productTotal = 0;
   readonly costs = signal<PurchaseCosts | null>(null);
   readonly busy = signal(false);
   readonly loading = signal(false);
@@ -42,17 +48,32 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     this.opener = document.activeElement as HTMLElement;
     if (this.product) { await this.loadCosts(); return; }
+    await this.findProducts();
+  }
+  async findProducts(page = 1): Promise<void> {
+    const revision = ++this.revision;
     this.loading.set(true);
+    this.error.set('');
     try {
-      const rows: Product[] = [];
-      for (let page = 1;;page++) {
-        const result = await this.sales.products('', page, 100, true);
-        rows.push(...result.rows);
-        if (rows.length >= result.total || !result.rows.length) break;
-      }
-      this.products.set(rows);
-    } catch (e) { this.error.set(this.message(e)); }
-    finally { this.loading.set(false); }
+      const result = await this.sales.products(this.search, page, 20, true, this.category);
+      if (revision !== this.revision) return;
+      this.products.set(result.rows);
+      this.productPage = page;
+      this.productTotal = result.total;
+      this.categories.set(result.categories);
+    } catch (e) {
+      if (revision === this.revision) this.error.set(this.message(e));
+    } finally {
+      if (revision === this.revision) this.loading.set(false);
+    }
+  }
+  remember(id: string): void {
+    const product = this.products().find(p => p.id === id);
+    if (product) this.selected.set(id, product);
+  }
+  optionsFor(id: string): Product[] {
+    const current = this.selected.get(id);
+    return current && !this.products().some(p => p.id === id) ? [current, ...this.products()] : this.products();
   }
   ngOnDestroy(): void { this.revision++; this.opener?.focus(); }
   close(): void { if (!this.busy() && !this.pending && !this.pendingPrice) this.closed.emit(); }

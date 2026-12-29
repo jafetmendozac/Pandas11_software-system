@@ -241,3 +241,11 @@ Ampliación local del 2026-11-20: el catálogo tiene nueve prestaciones, incluid
 ## Compras y costos — 2026-11-26
 
 Productos abre PurchaseDialogComponent para compras multilínea y consulta de costos/precio. PurchasesService utiliza record_purchase, product_purchase_costs y set_product_sale_price. purchases/purchase_items enlazan cada línea a una entrada del inventario existente. Se usa mutex compartido, idempotencia por solicitud y RLS OWNER/ADMIN; promedios en numeric y subtotales de vista en centavos BigInt. Modelo y migración local alineados. Evidencia en [validación](features/compras-costos-productos/validation.md).
+
+## Catálogo de boutique y mostrador — 29 de diciembre de 2026
+
+La migración local `20261229230000_boutique_catalog.sql` incorpora categorías y grupos. Un grupo identifica un modelo y marca dentro de una categoría. Cada presentación en `products` conserva su propio ID y unidad de venta. El nombre que se copia en ventas y compras distingue las presentaciones. Los artículos anteriores siguen disponibles sin clasificación hasta su edición. Desactivar una categoría restringe nuevas asignaciones y no retira artículos existentes.
+
+`search_product_catalog` obtiene artículos, saldos permitidos, categorías e indicadores generales. Las vistas de compra y venta usan páginas de resultados. `save_catalog_products` registra el conjunto de presentaciones, mínimos y existencias iniciales en una transacción. La solicitud se conserva en `private.catalog_requests` para reintentos. El costo de apertura pertenece al movimiento INITIAL. Las imágenes opcionales se cargan después al bucket privado `product-photos` en la ruta de cada artículo y se muestran mediante URL temporal.
+
+`sales.client_id` permite NULL sin cita. Las consultas de ventas y cobros preservan las filas de mostrador mediante unión externa. La confirmación sigue revalidando saldos y actividad. Ver [validación](features/catalogo-boutique/validation.md).

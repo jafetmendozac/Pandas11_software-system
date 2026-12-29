@@ -6,6 +6,7 @@ export interface PurchaseInput {
   items: { product_id: string; quantity: number; unit_cost: string }[];
 }
 export interface PurchaseCosts {
+  initial_unit_cost?: string | null;
   product_id: string;
   name: string;
   price: string;

@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { SupabaseService } from './supabase.service';
-import { Product, ProductPage, Sale, SaleDraftInput, SalePage } from './sale.models';
+import { CatalogInput, ProductCategory, ProductPage, Sale, SaleDraftInput, SalePage } from './sale.models';
 
 @Injectable({ providedIn: 'root' })
 export class SalesService {
@@ -21,19 +21,47 @@ export class SalesService {
     return data as T;
   }
 
-  saveProduct(input: { id?: string | null; name: string; sku: string | null; price: string; active: boolean }): Promise<Product> {
-    return this.rpc('save_product', { p_id: input.id ?? null, p_name: input.name, p_sku: input.sku,
-      p_price: input.price, p_active: input.active });
-  }
-  setMinimum(id: string, minimum: number | null): Promise<Product> {
-    return this.rpc('set_product_minimum', { p_id: id, p_minimum: minimum });
-  }
-  lowStock(search = '', page = 1): Promise<ProductPage> {
-    return this.rpc('search_low_stock', { p_search: search, p_page: page, p_size: 10 });
+  saveCatalog(input: CatalogInput): Promise<string[]> {
+    return this.rpc('save_catalog_products', { p_input: input });
   }
 
-  products(search = '', page = 1, size = 10, active: boolean | null = null): Promise<ProductPage> {
-    return this.rpc('search_products', { p_search: search, p_page: page, p_size: size, p_active: active });
+  saveCategory(id: string | null, name: string, presentations: string[], active: boolean): Promise<string> {
+    return this.rpc('save_product_category', { p_id: id, p_name: name, p_presentations: presentations, p_active: active });
+  }
+
+  async categories(): Promise<ProductCategory[]> {
+    const { data, error } = await this.supabase.client.from('product_categories')
+      .select('id,name,presentations,active').order('name');
+    if (error) throw error;
+    return data;
+  }
+
+  products(search = '', page = 1, size = 10, active: boolean | null = null,
+           category = '', low = false): Promise<ProductPage> {
+    return this.rpc('search_product_catalog', {
+      p_search: search, p_page: page, p_size: size, p_active: active, p_category: category || null, p_low: low,
+    });
+  }
+
+  async productPhotos(ids: string[]): Promise<Record<string, string>> {
+    if (!ids.length) return {};
+    const { data, error } = await this.supabase.client.storage.from('product-photos')
+      .createSignedUrls(ids.map(id => id + '/photo'), 900);
+    if (error) throw error;
+    const urls: Record<string, string> = {};
+    for (const row of data) {
+      if (row.signedUrl && row.path) urls[row.path.split('/')[0]] = row.signedUrl;
+    }
+    return urls;
+  }
+
+  async savePhoto(id: string, file: File | null): Promise<void> {
+    const bucket = this.supabase.client.storage.from('product-photos');
+    const path = id + '/photo';
+    const { error } = file
+      ? await bucket.upload(path, file, { upsert: true, contentType: file.type, cacheControl: '0' })
+      : await bucket.remove([path]);
+    if (error) throw error;
   }
 
   createDraft(input: SaleDraftInput): Promise<Sale> { return this.rpc('create_sale_draft', { p_input: input }); }

@@ -272,3 +272,11 @@ La ampliación aprobada el 2026-11-20 está en [catálogo de nueve servicios](fe
 | RN-46 | El costo promedio del producto es la suma de los costos unitarios de todas sus compras registradas dividida entre el número de compras, cada compra cuenta una vez por producto. Cantidad y ventas no ponderan el cálculo. Precio sugerido = doble del promedio completo, redondeado al final a dos decimales; precio vigente requiere confirmación explícita. Entradas históricas sin costo, ajustes y reposiciones por anulación no participan. |
 
 Amplía el alcance histórico de inventario con costos comerciales para sugerencia de precio. RN-22–RN-26 siguen rigiendo unidades, permisos, atomicidad e historial. Ver [requisitos](features/compras-costos-productos/requirements.md).
+
+## Catálogo de boutique y mostrador — aprobación del 29 de diciembre de 2026
+
+- RN-47 amplía RN-22. Cada variante vendible es un producto por unidad con existencias propias en el inventario del local. Se puede agrupar por categoría, modelo, marca y talla o presentación. La foto es opcional y privada. No se introducen lotes, caducidad ni otras ubicaciones.
+- RN-48 complementa RN-23 y RN-46. La carga inicial admite un costo unitario conocido como referencia. No genera una compra ni un movimiento adicional. El promedio y el sugerido de RN-46 siguen usando las compras efectivas.
+- RN-49 amplía RN-19. En mostrador pueden venderse artículos sin cliente registrado. Una venta sin cliente no admite cita ni servicios. Se conservan el cliente obligatorio de la cita, los permisos y las reglas de confirmación, cobro y anulación.
+
+Ver [requisitos del catálogo](features/catalogo-boutique/requirements.md).

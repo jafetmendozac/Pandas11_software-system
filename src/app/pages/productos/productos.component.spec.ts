@@ -19,7 +19,7 @@ describe('Inventario en productos', () => {
     inventory.search.and.resolveTo({rows:[b],total:1,can_adjust:false});
     inventory.history.and.resolveTo({rows:[],total:0});
     TestBed.configureTestingModule({providers:[
-      {provide:SalesService,useValue:{}},{provide:InventoryService,useValue:inventory},
+      {provide:SalesService,useValue:{products:async()=>({rows:[{...p,quantity:12,balance_version:3}],total:1,categories:[],summary:null})}},{provide:InventoryService,useValue:inventory},
       {provide:AuthorizationService,useValue:{has:(code:string)=>allowed.has(code)}},
     ]});
     component=TestBed.runInInjectionContext(()=>new ProductosComponent());
@@ -32,6 +32,13 @@ describe('Inventario en productos', () => {
     component.delta=5;component.kind='ADJUSTMENT';component.adjustDirection='OUT';inventory.record.and.resolveTo({id:'movement'} as InventoryMovement);
     await component.recordStock();expect(inventory.record.calls.mostRecent().args[0]).toEqual(first);
     expect(component.pendingMovement).toBeNull();
+  });
+  it('solo admite costo positivo con dos decimales en una carga inicial',async()=>{
+    component.kind='INITIAL'; component.initialCost='2.555';
+    await component.recordStock(); expect(inventory.record).not.toHaveBeenCalled();
+    component.initialCost='2.55'; inventory.record.and.resolveTo({id:'movement'} as InventoryMovement);
+    await component.recordStock();
+    expect(inventory.record.calls.mostRecent().args[0].initial_unit_cost).toBe('2.55');
   });
   it('rechaza fracciones y entradas negativas antes de enviar',async()=>{
     component.delta=1.5;await component.recordStock();component.delta=-1;await component.recordStock();
@@ -77,30 +84,57 @@ describe('Formulario y presentación de productos', () => {
   const product = {id: 'p', name: 'Champú de prueba', sku: 'CH-01', price: '25', active: true,
     minimum_stock: 2, quantity: 8} as Product;
   beforeEach(() => {
-    sales = jasmine.createSpyObj('SalesService', ['products', 'saveProduct', 'setMinimum']);
-    sales.products.and.resolveTo({rows: [product], total: 1});
-    sales.saveProduct.and.resolveTo(product); sales.setMinimum.and.resolveTo(product);
+    sales = jasmine.createSpyObj('SalesService', ['products', 'saveCatalog', 'savePhoto']);
+    sales.products.and.resolveTo({rows: [product], total: 1, categories: [], summary: null});
+    sales.saveCatalog.and.resolveTo(['p']);
     TestBed.configureTestingModule({providers: [
       {provide: SalesService, useValue: sales},
       {provide: InventoryService, useValue: {search: async () => ({rows: [], total: 0, can_adjust: false})}},
       {provide: AuthorizationService, useValue: {has: (p: string) => p === 'products.manage'}},
     ]});
   });
-  it('conserva ID tras creación si falla el mínimo y reintenta como edición', async () => {
+  it('reintenta el alta atómica con las variantes, el mínimo y la carga originales', async () => {
     const component = TestBed.runInInjectionContext(() => new ProductosComponent());
-    component.edit(); component.name = 'Champú de prueba'; component.price = '25';
-    sales.setMinimum.and.rejectWith(new Error('No se guardó el mínimo'));
+    component.edit(); component.name = 'Arnés'; component.category = 'cat';
+    component.addVariant('S'); component.addVariant('M');
+    Object.assign(component.variants[0], {price: '12', minimum: '1', opening: '3', cost: '6'});
+    component.variants[1].price = '16'; component.reason = 'Conteo inicial';
+    sales.saveCatalog.and.rejectWith(new Error('Red'));
     await component.save();
-    expect(component.editing()).toBeTrue(); expect(component.id).toBe('p');
-    expect(component.editorError()).toContain('mínimo');
-    sales.setMinimum.and.resolveTo(product); await component.save();
-    expect(sales.saveProduct.calls.mostRecent().args[0].id).toBe('p');
+    const first = sales.saveCatalog.calls.mostRecent().args[0];
+    expect(first.items.length).toBe(2);
+    expect(first.items[0]).toEqual(jasmine.objectContaining({initial_quantity: 3, initial_unit_cost: '6', minimum_stock: 1, variant: 'S'}));
+    component.closeEditor(); expect(component.editing()).toBeTrue();
+    component.variants[0].opening = '50';
+    sales.saveCatalog.and.resolveTo(['s','m']); await component.save();
+    expect(sales.saveCatalog.calls.mostRecent().args[0]).toEqual(first);
     expect(component.editing()).toBeFalse();
+    expect(sales.savePhoto).not.toHaveBeenCalled();
+  });
+  it('evita presentaciones duplicadas y costos sin carga', async () => {
+    const component = TestBed.runInInjectionContext(() => new ProductosComponent());
+    component.edit(); component.name = 'Pechera'; component.category = 'cat';
+    component.addVariant('XS'); component.addVariant('S');
+    component.variants.forEach(row => row.price = '10');
+    component.variants[1].variant = 'xs';
+    await component.save(); expect(sales.saveCatalog).not.toHaveBeenCalled();
+    component.variants[1].variant = 'S'; component.variants[0].cost = '1.25';
+    await component.save(); expect(sales.saveCatalog).not.toHaveBeenCalled();
+  });
+  it('un error de foto deja el artículo guardado y explica cómo reintentar', async () => {
+    const component = TestBed.runInInjectionContext(() => new ProductosComponent());
+    component.edit(product); component.removePhoto = true;
+    sales.savePhoto.and.rejectWith(new Error('Storage'));
+    await component.save();
+    expect(sales.savePhoto).toHaveBeenCalledWith('p', null);
+    expect(component.pendingCatalog).toBeNull();
+    expect(component.purchaseNotice()).toContain('Editar');
+    expect(sales.saveCatalog).toHaveBeenCalledTimes(1);
   });
   it('conserva formulario y nombre ante error de persistencia', async () => {
     const component = TestBed.runInInjectionContext(() => new ProductosComponent());
     component.edit(product); component.name = 'Nombre corregido';
-    sales.saveProduct.and.rejectWith(new Error('No guardado')); await component.save();
+    sales.saveCatalog.and.rejectWith({code:'22023',message:'No guardado'}); await component.save();
     expect(component.editing()).toBeTrue(); expect(component.name).toBe('Nombre corregido');
     expect(component.editorError()).toBe('No guardado');
   });
@@ -117,7 +151,7 @@ describe('Formulario y presentación de productos', () => {
     const form = root.querySelector('section[role="dialog"] form')!;
     form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
     await fixture.whenStable(); fixture.detectChanges();
-    expect(sales.saveProduct).toHaveBeenCalled();
+    expect(sales.saveCatalog).toHaveBeenCalled();
     expect(root.querySelector('[role="dialog"]')).toBeNull();
   });
 });
