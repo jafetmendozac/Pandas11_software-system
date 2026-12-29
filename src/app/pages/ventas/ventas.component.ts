@@ -47,7 +47,8 @@ export class VentasComponent implements OnDestroy {
  readonly field = 'w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-900 dark:text-white';
  readonly button = 'rounded-lg border border-gray-300 px-4 py-2 disabled:opacity-50 dark:border-gray-700';
  search = ''; page = 1; total = 0; private revision = 0;
- ngOnDestroy() { this.revision++; this.optionRevision++; }
+ private paymentRevision = 0;
+ ngOnDestroy() { this.revision++; this.optionRevision++; this.paymentRevision++; }
  message(e: unknown) { return (e as {message?:string})?.message || 'No se pudo completar la operación.'; }
  readonly clientsApi=inject(ClientesService);
  rows=signal<Sale[]>([]); selected=signal<Sale|null>(null); creating=signal(false);
@@ -69,18 +70,44 @@ export class VentasComponent implements OnDestroy {
  private readonly saleDateFormatter=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
  constructor(){void this.load();}
  async load(page=1){const rev=++this.revision;this.page=page;this.loading.set(true);this.error.set('');try{const r=await this.api.search(this.search,page);if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;}}catch(e){if(rev===this.revision)this.error.set(this.message(e));}finally{if(rev===this.revision)this.loading.set(false);}}
- async detail(s:Sale){if(this.busy())return;if(this.pendingPayment&&this.pendingPayment.sale_id!==s.id){this.error.set('Resuelve primero el cobro pendiente antes de abrir otra venta.');return;}this.opener=document.activeElement as HTMLElement;this.busy.set(true);this.error.set('');try{this.selected.set(await this.api.get(s.id));this.reason='';this.disposition='';this.conflict=false;await this.loadPayments(s.id);}catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
- async loadPayments(id:string,page=1){if(!this.auth.has('sale_payments.read'))return;const [summary,list]=await Promise.all([this.commercial.saleSummary(id),this.commercial.salePayments(id,page)]);this.paymentSummary.set(summary);this.paymentRows.set(list.rows);this.paymentPage=page;this.paymentTotal=list.total;}
+ async detail(s:Sale){if(this.busy())return;if(this.pendingPayment&&this.pendingPayment.sale_id!==s.id){this.error.set('Resuelve primero el cobro pendiente antes de abrir otra venta.');return;}this.opener=document.activeElement as HTMLElement;this.busy.set(true);this.error.set('');try{this.resetPayments();this.selected.set(await this.api.get(s.id));this.reason='';this.disposition='';this.conflict=false;await this.loadPayments(s.id);}catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
+ private resetPayments(): void {
+   this.paymentRevision++;
+   this.paymentSummary.set(null);
+   this.paymentRows.set([]);
+   this.paymentPage = 1;
+   this.paymentTotal = 0;
+ }
+ async loadPayments(id: string, page = 1): Promise<void> {
+   if (this.selected()?.id !== id || !this.auth.has('sale_payments.read')) return;
+   const revision = ++this.paymentRevision;
+   const current = () => revision === this.paymentRevision && this.selected()?.id === id;
+   try {
+     const [summary, list] = await Promise.all([
+       this.commercial.saleSummary(id), this.commercial.salePayments(id, page),
+     ]);
+     if (!current()) return;
+     if (summary.sale_id !== id || list.rows.some(payment => payment.sale_id !== id)) {
+       throw new Error('Los cobros recibidos no corresponden a esta venta. Vuelve a consultarla.');
+     }
+     this.paymentSummary.set(summary);
+     this.paymentRows.set(list.rows);
+     this.paymentPage = page;
+     this.paymentTotal = list.total;
+   } catch (e) {
+     if (current()) this.error.set(this.message(e));
+   }
+ }
  async registerPayment(){const s=this.selected();if(!s||this.busy()||!this.auth.has('sale_payments.create'))return;
    if(!this.pendingPayment){if(!/^\d+(\.\d{1,2})?$/.test(this.paymentAmount)||Number(this.paymentAmount)<=0||this.operationCode.length>120||this.externalRef.length>120){this.error.set('Importe positivo con máximo dos decimales; referencias de hasta 120 caracteres.');return;}
    this.pendingPayment={sale_id:s.id,amount:this.paymentAmount,method:this.paymentMethod,operation_code:this.operationCode.trim()||null,external_ref:this.externalRef.trim()||null,request_id:crypto.randomUUID()};}
    this.busy.set(true);this.error.set('');try{await this.commercial.registerSalePayment(this.pendingPayment);this.pendingPayment=null;this.paymentAmount='';this.operationCode='';this.externalRef='';await this.loadPayments(s.id);}
    catch(e){const code=(e as {code?:string}).code;if(code&&/^(22|23|40|42)/.test(code))this.pendingPayment=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
- async decidePayment(p:SalePayment,verify:boolean){const s=this.selected();if(!s||this.busy()||!this.auth.has('sale_payments.verify'))return;
+ async decidePayment(p:SalePayment,verify:boolean){const s=this.selected();if(!s||p.sale_id!==s.id||this.busy()||!this.auth.has('sale_payments.verify'))return;
    if(!verify&&!this.rejectionReason.trim()){this.error.set('Escribe el motivo del rechazo.');return;}
    this.busy.set(true);this.error.set('');try{if(verify)await this.commercial.verifySalePayment(p);else await this.commercial.rejectSalePayment(p,this.rejectionReason.trim());this.rejectionReason='';await this.loadPayments(s.id);this.selected.set(await this.api.get(s.id));}
    catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
- close(){if(this.busy())return;if(this.pendingPayment){this.error.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selected.set(null);this.paymentSummary.set(null);this.paymentRows.set([]);this.opener?.focus();}
+ close(){if(this.busy())return;if(this.pendingPayment){this.error.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selected.set(null);this.resetPayments();this.opener?.focus();}
  start(): void {
    if (this.busy() || this.pending || this.pendingPayment || !this.auth.has('sales.manage')) return;
    this.lines = [];

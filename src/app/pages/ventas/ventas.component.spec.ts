@@ -5,12 +5,17 @@ import { AuthorizationService } from '../../shared/services/authorization.servic
 import { ClientesService } from '../../shared/services/clientes.service';
 import { Product, Sale } from '../../shared/services/sale.models';
 import { CommercialService } from '../../shared/services/commercial.service';
+import { Paged, SalePayment, SalePaymentSummary } from '../../shared/services/commercial.models';
 import { provideRouter } from '@angular/router';
 
 describe('Registro de ventas', () => {
  let component: VentasComponent;
  let api: jasmine.SpyObj<SalesService>;
  let commercial: jasmine.SpyObj<CommercialService>;
+ const summary = (id: string): SalePaymentSummary => ({
+   sale_id:id, status:'CONFIRMED', sale_total:'8', service_total:'0', product_total:'8',
+   product_paid:'0', product_pending:'0', product_outstanding:'8', appointment_paid:'0',
+ });
  const sale = {id:'sale',version:1,status:'DRAFT',appointment_id:'appointment',items:[{kind:'SERVICE'}]} as Sale;
  beforeEach(() => {
   api=jasmine.createSpyObj('SalesService',['search','products','appointments','completedAppointmentsForClient','createDraft','confirm','cancel','get']);
@@ -21,6 +26,40 @@ describe('Registro de ventas', () => {
   commercial.salePayments.and.resolveTo({rows:[],total:0});
     TestBed.configureTestingModule({providers:[provideRouter([]),{provide:SalesService,useValue:api},{provide:CommercialService,useValue:commercial},{provide:AuthorizationService,useValue:{has:()=>true}},{provide:ClientesService,useValue:{}}]});
   component=TestBed.runInInjectionContext(()=>new VentasComponent());
+ });
+ it('descarta cobros antiguos y nunca verifica ni rechaza cobros de otra venta', async () => {
+   const oldPayment = {id:'p-A', sale_id:'A'} as SalePayment;
+   const currentPayment = {id:'p-B', sale_id:'B'} as SalePayment;
+   let finish!: (page: Paged<SalePayment>) => void;
+   const delayed = new Promise<Paged<SalePayment>>(resolve => finish = resolve);
+   api.get.and.callFake(async id => ({...sale, id, status:'CONFIRMED'} as Sale));
+   commercial.saleSummary.and.callFake(async id => summary(id));
+   commercial.salePayments.and.callFake(async (id, page) => page === 2 ? delayed
+     : {rows:[id === 'A' ? oldPayment : currentPayment], total:11});
+   await component.detail({...sale, id:'A'});
+   const oldPage = component.loadPayments('A', 2);
+   component.close();
+   await component.detail({...sale, id:'B'});
+   finish({rows:[oldPayment], total:12});
+   await oldPage;
+   expect(component.paymentRows()).toEqual([currentPayment]);
+   expect(component.paymentSummary()?.sale_id).toBe('B');
+   expect(component.paymentPage).toBe(1);
+   expect(component.paymentTotal).toBe(11);
+   component.rejectionReason = 'Prueba';
+   await component.decidePayment(oldPayment, true);
+   await component.decidePayment(oldPayment, false);
+   expect(commercial.verifySalePayment).not.toHaveBeenCalled();
+   expect(commercial.rejectSalePayment).not.toHaveBeenCalled();
+ });
+ it('ignora errores de paginación al cerrar y reabrir la misma venta', async () => {
+   component.selected.set(sale);
+   commercial.salePayments.and.rejectWith(new Error('Error anterior'));
+   const previous = component.loadPayments(sale.id, 2);
+   component.close();
+   component.selected.set(sale);
+   await previous;
+   expect(component.error()).toBe('');
  });
  it('conserva UUID y contenido después de una respuesta de red ambigua',async()=>{
   component.clientId='client';component.appointmentId='appointment';

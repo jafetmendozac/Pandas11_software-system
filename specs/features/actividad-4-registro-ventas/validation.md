@@ -57,3 +57,7 @@ No se ejecutó ni desplegó la migración en el proyecto remoto vinculado. Regre
 ## Búsquedas por sección — 2026-11-30
 
 `options()` limpia `optionSearch` solo cuando cambia `optionKind`; búsqueda y paginación dentro de la sección conservan el término. `start()` limpia filtros de un borrador previo. La prueba focalizada de Ventas pasó 13/13, incluida transición de sección y conservación al paginar. En navegador autenticado se buscó un término sin coincidencias en Clientes y se cambió a Productos; el término desapareció y se mostraron los dos productos locales. El borrador vacío se canceló sin guardar ni modificar ventas.
+
+## Aislar la paginación y las decisiones de cobro por venta — 2026-12-29
+
+RV-08 y RN-27. Pasaron las 19 pruebas de Ventas en ChromeHeadless. Se simuló una página de A que llega después de abrir B, se comprobó que conserva el resumen y los cobros de B y se bloquearon ambas decisiones sobre el cobro ajeno. También se descartó un error tardío al reabrir la misma venta.
