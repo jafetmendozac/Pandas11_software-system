@@ -156,20 +156,21 @@
 						}
 					</section>
 
-					<section aria-labelledby="sale-review-step" class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
-						<h3 id="sale-review-step" class="font-semibold">{{counter ? 'Revisar venta' : '4. Revisar'}}</h3>
-						<dl class="grid gap-3 rounded-lg bg-gray-50 p-4 text-sm sm:grid-cols-2 dark:bg-gray-800/70">
-							<div><dt class="text-gray-500 dark:text-gray-400">Cliente</dt><dd class="font-medium">{{clientName || (counter ? 'Venta de mostrador' : 'Sin seleccionar')}}</dd></div>
-							<div><dt class="text-gray-500 dark:text-gray-400">Cita</dt><dd class="font-medium">{{appointmentSelected ? date(appointmentSelected.starts_at) : 'Sin cita'}}</dd></div>
-							<div class="sm:col-span-2"><dt class="text-gray-500 dark:text-gray-400">Productos</dt><dd class="font-medium">{{lines.length ? previewTotal(lines) + ' (subtotal estimado)' : 'Ninguno'}}</dd></div>
-						</dl>
-						<p class="text-sm text-gray-600 dark:text-gray-300">Al guardar el borrador verás el total definitivo. Al confirmar la venta se descuentan las unidades. Registra el cobro por separado.</p>
-						<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-							<button type="button" class="min-h-11 rounded-lg border border-gray-300 px-4 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="creating.set(false)" [disabled]="busy() || !!pending">Cancelar</button>
-							<button type="button" class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" (click)="create()" [disabled]="busy()">{{pending ? 'Reintentar mismo envío' : 'Guardar borrador'}}</button>
-						</div>
-					</section>
 				</fieldset>
+
+				<section aria-labelledby="sale-review-step" class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
+					<h3 id="sale-review-step" class="font-semibold">{{counter ? 'Revisar venta' : '4. Revisar'}}</h3>
+					<dl class="grid gap-3 rounded-lg bg-gray-50 p-4 text-sm sm:grid-cols-2 dark:bg-gray-800/70">
+						<div><dt class="text-gray-500 dark:text-gray-400">Cliente</dt><dd class="font-medium">{{clientName || (counter ? 'Venta de mostrador' : 'Sin seleccionar')}}</dd></div>
+						<div><dt class="text-gray-500 dark:text-gray-400">Cita</dt><dd class="font-medium">{{appointmentSelected ? date(appointmentSelected.starts_at) : 'Sin cita'}}</dd></div>
+						<div class="sm:col-span-2"><dt class="text-gray-500 dark:text-gray-400">Productos</dt><dd class="font-medium">{{lines.length ? previewTotal(lines) + ' (subtotal estimado)' : 'Ninguno'}}</dd></div>
+					</dl>
+					<p class="text-sm text-gray-600 dark:text-gray-300">Al guardar el borrador verás el total definitivo. Al confirmar la venta se descuentan las unidades. Registra el cobro por separado.</p>
+					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+						<button type="button" class="min-h-11 rounded-lg border border-gray-300 px-4 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="creating.set(false)" [disabled]="busy() || !!pending">Cancelar</button>
+						<button type="button" class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" (click)="create()" [disabled]="busy()">{{pending ? 'Reintentar mismo envío' : 'Guardar borrador'}}</button>
+					</div>
+				</section>
 			</section>
 		}
 

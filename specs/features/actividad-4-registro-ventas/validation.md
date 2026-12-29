@@ -61,3 +61,7 @@ No se ejecutó ni desplegó la migración en el proyecto remoto vinculado. Regre
 ## Aislar la paginación y las decisiones de cobro por venta — 2026-12-29
 
 RV-08 y RN-27. Pasaron las 19 pruebas de Ventas en ChromeHeadless. Se simuló una página de A que llega después de abrir B, se comprobó que conserva el resumen y los cobros de B y se bloquearon ambas decisiones sobre el cobro ajeno. También se descartó un error tardío al reabrir la misma venta.
+
+## Mantener accesible el reintento del borrador pendiente — 2026-12-29
+
+RV-08. Pasaron las 23 pruebas de Ventas en ChromeHeadless. Una prueba del formulario comprueba el estado efectivo de los botones tras una respuesta perdida. Solo el reintento queda operativo en la revisión y su clic real vuelve a enviar el mismo UUID y contenido.

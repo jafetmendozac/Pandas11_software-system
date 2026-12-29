@@ -69,6 +69,33 @@ describe('Registro de ventas', () => {
   expect(api.createDraft.calls.mostRecent().args[0]).toEqual(sent);
   expect(component.pending).toBeNull();
  });
+ it('deja el reintento fuera del bloqueo del formulario y reenvía la misma solicitud al pulsarlo', async () => {
+   const fixture = TestBed.createComponent(VentasComponent);
+   const view = fixture.componentInstance;
+   fixture.detectChanges();
+   await fixture.whenStable();
+   view.start();
+   view.add({id:'s', name:'Arnés S', price:'10.15', quantity:2, active:true} as Product);
+   api.createDraft.and.rejectWith(new Error('Sin respuesta'));
+   await view.create();
+   fixture.detectChanges();
+   const root = fixture.nativeElement as HTMLElement;
+   const button = (label: string) => [...root.querySelectorAll('button')].find(b => b.textContent?.trim() === label)!;
+   expect(button('Cancelar').matches(':disabled')).toBeTrue();
+   expect(button('Elegir cliente').matches(':disabled')).toBeTrue();
+   const retry = button('Reintentar mismo envío');
+   expect(retry.matches(':disabled')).toBeFalse();
+   const first = api.createDraft.calls.first().args[0];
+   api.createDraft.and.resolveTo({...sale, created_at:'2026-12-29T16:00:00Z', items:[], total:'10.15',
+     service_total:'0', product_total:'10.15', confirmed_appointment_payments:'0', appointment_id:null});
+   retry.click();
+   await fixture.whenStable();
+   expect(api.createDraft).toHaveBeenCalledTimes(2);
+   expect(api.createDraft.calls.mostRecent().args[0]).toEqual(first);
+   expect(view.pending).toBeNull();
+   expect(view.creating()).toBeFalse();
+   fixture.destroy();
+ });
  it('no inicia otro borrador mientras el envío anterior no está resuelto',async()=>{
   component.clientId='client';component.appointmentId='appointment';api.createDraft.and.rejectWith(new Error('network'));
   await component.create();const pending=component.pending;component.start();expect(component.pending).toBe(pending);
