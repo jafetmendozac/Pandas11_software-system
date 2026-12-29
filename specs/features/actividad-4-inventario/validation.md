@@ -65,3 +65,7 @@ Capturas inspeccionadas: `/private/tmp/pandas11-inventory-review-1FEyVV/inventor
 No incluye cobro de mostrador/productos, saldo mixto, caja, alertas/mínimos, lotes, ubicaciones, costos/valorización, impuestos/descuentos, devoluciones parciales, documentos tributarios ni despliegue remoto. Confirmar productos registra compromiso comercial y salida física según política aprobada; no acredita pago. Los datos del catálogo existente comienzan en cero y su carga operativa requiere cantidades verificadas por personal autorizado; estas pruebas no acreditan inventario físico.
 
 La UI revisada no cubre visualmente cada combinación de filtros/roles ni todas las carreras; esos casos se complementan con SQL/API y pruebas Angular. El harness Chrome no es una suite E2E versionada. No se ha conciliado una base remota ni se ha aplicado el SQL raíz.
+
+## Exigir una decisión de reposición propia de cada venta — 2026-12-29
+
+RN-25 e INV-D04. Pasaron las 20 pruebas de Ventas en ChromeHeadless. Tras cerrar una venta con reposición y motivo, crear y confirmar otra deja ambos campos vacíos y exige una decisión antes de llamar al servicio de anulación.

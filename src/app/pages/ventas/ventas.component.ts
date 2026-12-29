@@ -70,7 +70,31 @@ export class VentasComponent implements OnDestroy {
  private readonly saleDateFormatter=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
  constructor(){void this.load();}
  async load(page=1){const rev=++this.revision;this.page=page;this.loading.set(true);this.error.set('');try{const r=await this.api.search(this.search,page);if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;}}catch(e){if(rev===this.revision)this.error.set(this.message(e));}finally{if(rev===this.revision)this.loading.set(false);}}
- async detail(s:Sale){if(this.busy())return;if(this.pendingPayment&&this.pendingPayment.sale_id!==s.id){this.error.set('Resuelve primero el cobro pendiente antes de abrir otra venta.');return;}this.opener=document.activeElement as HTMLElement;this.busy.set(true);this.error.set('');try{this.resetPayments();this.selected.set(await this.api.get(s.id));this.reason='';this.disposition='';this.conflict=false;await this.loadPayments(s.id);}catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
+ private selectSale(sale: Sale | null): void {
+   this.resetPayments();
+   this.reason = '';
+   this.disposition = '';
+   this.conflict = false;
+   this.selected.set(sale);
+ }
+ async detail(s: Sale): Promise<void> {
+   if (this.busy()) return;
+   if (this.pendingPayment && this.pendingPayment.sale_id !== s.id) {
+     this.error.set('Resuelve primero el cobro pendiente antes de abrir otra venta.');
+     return;
+   }
+   this.opener = document.activeElement as HTMLElement;
+   this.busy.set(true);
+   this.error.set('');
+   try {
+     this.selectSale(await this.api.get(s.id));
+     await this.loadPayments(s.id);
+   } catch (e) {
+     this.error.set(this.message(e));
+   } finally {
+     this.busy.set(false);
+   }
+ }
  private resetPayments(): void {
    this.paymentRevision++;
    this.paymentSummary.set(null);
@@ -107,7 +131,7 @@ export class VentasComponent implements OnDestroy {
    if(!verify&&!this.rejectionReason.trim()){this.error.set('Escribe el motivo del rechazo.');return;}
    this.busy.set(true);this.error.set('');try{if(verify)await this.commercial.verifySalePayment(p);else await this.commercial.rejectSalePayment(p,this.rejectionReason.trim());this.rejectionReason='';await this.loadPayments(s.id);this.selected.set(await this.api.get(s.id));}
    catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
- close(){if(this.busy())return;if(this.pendingPayment){this.error.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selected.set(null);this.resetPayments();this.opener?.focus();}
+ close(){if(this.busy())return;if(this.pendingPayment){this.error.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selectSale(null);this.opener?.focus();}
  start(): void {
    if (this.busy() || this.pending || this.pendingPayment || !this.auth.has('sales.manage')) return;
    this.lines = [];
@@ -198,7 +222,7 @@ export class VentasComponent implements OnDestroy {
    this.pending = {request_id: crypto.randomUUID(), client_id: this.clientId || null,
      appointment_id: this.appointmentId || null, products: this.lines.map(({product_id,quantity})=>({product_id,quantity}))};
  }
- this.busy.set(true);this.error.set('');try{this.selected.set(await this.api.createDraft(this.pending));this.creating.set(false);this.pending=null;await this.load();}catch(e){const code=(e as {code?:string}).code; if(code && /^(22|23|42)/.test(code)) this.pending=null; this.error.set(this.message(e)+(this.pending?' Reintenta el mismo envío para comprobar si se guardó.':''));}finally{this.busy.set(false);}}
+ this.busy.set(true);this.error.set('');try{this.selectSale(await this.api.createDraft(this.pending));this.creating.set(false);this.pending=null;await this.load();}catch(e){const code=(e as {code?:string}).code; if(code && /^(22|23|42)/.test(code)) this.pending=null; this.error.set(this.message(e)+(this.pending?' Reintenta el mismo envío para comprobar si se guardó.':''));}finally{this.busy.set(false);}}
  hasProducts(s: Sale) { return s.items.some(i => i.kind === 'PRODUCT'); }
  needsDisposition(s: Sale) { return s.status === 'CONFIRMED' && this.hasProducts(s); }
  canCancel(s: Sale) {

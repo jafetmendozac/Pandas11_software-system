@@ -135,6 +135,28 @@ describe('Registro de ventas', () => {
   component.clientId='client';component.lines=[{product_id:'product',name:'Producto',price:'0.10',available:2,quantity:1.5}];await component.create();
   expect(api.createDraft).not.toHaveBeenCalled();
  });
+ it('exige otra decisión de stock al confirmar un borrador nuevo tras cerrar una venta', async () => {
+   const draft = {...sale, id:'nueva', appointment_id:null, items:[{kind:'PRODUCT'}]} as Sale;
+   const confirmed = {...draft, status:'CONFIRMED', can_cancel_products:true} as Sale;
+   component.selected.set({...confirmed, id:'anterior'});
+   component.reason = 'Anular la anterior';
+   component.disposition = 'RESTOCK';
+   component.conflict = true;
+   component.close();
+   component.start();
+   component.add({id:'s', name:'Arnés S', price:'10.15', quantity:2, active:true} as Product);
+   api.createDraft.and.resolveTo(draft);
+   api.confirm.and.resolveTo(confirmed);
+   await component.create();
+   await component.action();
+   expect(component.selected()).toEqual(confirmed);
+   expect(component.reason).toBe('');
+   expect(component.disposition).toBe('');
+   component.reason = 'Nuevo motivo';
+   await component.action(true);
+   expect(api.cancel).not.toHaveBeenCalled();
+   expect(component.error()).toContain('mercadería');
+ });
  it('exige motivo para anular',async()=>{
   component.selected.set(sale);await component.action(true);expect(api.cancel).not.toHaveBeenCalled();
  });
