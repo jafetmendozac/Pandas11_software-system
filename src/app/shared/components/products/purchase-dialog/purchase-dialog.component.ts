@@ -1,3 +1,6 @@
+import { QuantityComponent } from '../../form/input/quantity.component';
+import { CalendarFieldComponent } from '../../form/calendar-field.component';
+import { CustomSelectComponent } from '../../form/custom-select/custom-select.component';
 import { Component, EventEmitter, Input, Output, OnInit, OnDestroy, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -9,10 +12,19 @@ import { AuthorizationService } from '../../../services/authorization.service';
 import { decimalLabel } from '../../../services/service-pricing.models';
 interface PurchaseLine { key: number; product_id: string; quantity: number | null; unit_cost: string; }
 @Component({
-  selector: 'app-purchase-dialog', standalone: true, imports: [FormsModule, A11yModule],
+  selector: 'app-purchase-dialog', standalone: true, imports: [QuantityComponent, CalendarFieldComponent, CustomSelectComponent, FormsModule, A11yModule],
   templateUrl: './purchase-dialog.component.html',
 })
 export class PurchaseDialogComponent implements OnInit, OnDestroy {
+ get categoryOptions() {
+   return [{ value: '', label: 'Todas las categorías' },
+     ...this.categories().map(c => ({ value: c.id, label: c.name }))];
+ }
+  productOptions(id: string) {
+    return [{ value: '', label: 'Selecciona un producto' },
+      ...this.optionsFor(id).map(p => ({ value: p.id, label: p.name + (p.sku ? ' · ' + p.sku : '') }))];
+  }
+
   @Input() product: Product | null = null;
   @Output() closed = new EventEmitter<void>();
   @Output() changed = new EventEmitter<string>();

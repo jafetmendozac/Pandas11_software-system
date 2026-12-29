@@ -1,0 +1,16 @@
+<div class="pandas-control gap-0! px-0.5! py-0! focus-within:border-brand-500 focus-within:ring-3 focus-within:ring-brand-500/10" [class.border-error-500]="invalid">
+  <button type="button" class="pandas-step" [attr.aria-label]="'Disminuir ' + label"
+    [disabled]="disabled || amount <= min" (click)="step(-1)">−</button>
+  <input #entry type="text" inputmode="numeric" autocomplete="off" role="spinbutton"
+    [attr.aria-label]="label" [attr.aria-valuemin]="min" [attr.aria-valuemax]="max" [attr.aria-valuenow]="invalid || !text ? null : amount"
+    [attr.aria-invalid]="invalid" [value]="text" [disabled]="disabled" (input)="update(entry.value)" (blur)="touched()"
+    (keydown.arrowup)="$event.preventDefault(); step(1)" (keydown.arrowdown)="$event.preventDefault(); step(-1)"
+    class="h-full min-w-0 flex-1 bg-transparent text-center text-sm tabular-nums outline-none" />
+  <button type="button" class="pandas-step" [attr.aria-label]="'Aumentar ' + label"
+    [disabled]="disabled || max < min || amount >= max" (click)="step(1)">+</button>
+</div>
+@if (invalid) {
+  <span role="alert" class="mt-1 block text-xs text-error-600 dark:text-error-400">
+    Ingresa un entero {{max < 2147483647 ? 'entre ' + min + ' y ' + max : 'desde ' + min}}.
+  </span>
+}

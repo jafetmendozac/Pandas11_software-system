@@ -20,8 +20,8 @@ export class DatePickerComponent {
   @Input() value?: string;
   @Input() disabled = false;
   @Input() required = false;
-  @Input() spanish = false;
-  @Input() customOnMobile = false;
+  @Input() spanish = true;
+  @Input() customOnMobile = true;
   @Input() aboveModal = false;
   @Output() dateChange = new EventEmitter<any>();
 

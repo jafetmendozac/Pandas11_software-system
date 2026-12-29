@@ -15,6 +15,7 @@ import { ComponentCardComponent } from '../../../common/component-card/component
 export class DropzoneComponent {
 
   isDragActive = false;
+  selection = '';
 
   @Output() filesDropped = new EventEmitter<File[]>();
 
@@ -22,7 +23,7 @@ export class DropzoneComponent {
     const input = event.target as HTMLInputElement;
     if (input.files && input.files.length) {
       this.filesDropped.emit(Array.from(input.files));
-      console.log('Files dropped:', Array.from(input.files));
+      this.selection = Array.from(input.files).map(file => file.name).join(', ');
     }
   }
 
@@ -47,7 +48,7 @@ export class DropzoneComponent {
         ['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'].includes(file.type)
       );
       this.filesDropped.emit(files);
-      console.log('Files dropped:', files);
+      this.selection = files.map(file => file.name).join(', ');
     }
   }
 }

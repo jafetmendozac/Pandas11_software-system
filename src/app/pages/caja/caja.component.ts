@@ -1,3 +1,4 @@
+import { CustomSelectComponent } from '../../shared/components/form/custom-select/custom-select.component';
 import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { CommercialService } from '../../shared/services/commercial.service';
@@ -9,7 +10,7 @@ import { decimalLabel } from '../../shared/services/service-pricing.models';
 import { limaDateTime } from '../../shared/services/work-calendar.service';
 import { PAYMENT_METHODS } from '../../shared/services/payment.models';
 
-@Component({ standalone:true, selector:'app-caja', imports:[FormsModule,PageBreadcrumbComponent,ComponentCardComponent], templateUrl:'./caja.component.html' })
+@Component({ standalone:true, selector:'app-caja', imports:[CustomSelectComponent, FormsModule,PageBreadcrumbComponent,ComponentCardComponent], templateUrl:'./caja.component.html' })
 export class CajaComponent {
   readonly api=inject(CommercialService); readonly auth=inject(AuthorizationService);
   readonly money=decimalLabel; readonly date=limaDateTime;

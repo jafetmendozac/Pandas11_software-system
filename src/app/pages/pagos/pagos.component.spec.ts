@@ -28,8 +28,8 @@ describe('Pagos: permisos, modales y recuperación de errores', () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector('[aria-label="Cobro seleccionado"]')?.textContent).toContain('S/ 20.10');
     expect(element.querySelector('[aria-label="Resumen de la cita"]')?.textContent).toContain('Saldo por cobrar');
-    const audit = element.querySelector<HTMLDetailsElement>('details');
-    expect(audit?.open).toBeFalse();
+    const audit = element.querySelector('[role="dialog"] app-disclosure');
+    expect(audit?.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
     expect(audit?.textContent).toContain('Registrado por (ID)');
   });
   it('conserva importe y clave de reintento cuando se pierde la respuesta', async () => {

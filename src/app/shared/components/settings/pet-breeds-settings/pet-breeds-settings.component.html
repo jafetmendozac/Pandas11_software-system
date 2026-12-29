@@ -14,7 +14,13 @@
     <div class="flex justify-end"><button type="button" (click)="createBreed()" [disabled]="busy() || !authorization.has('service_prices.manage')" class="rounded-lg bg-brand-500 px-5 py-3 text-sm font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:bg-brand-500 dark:text-white dark:hover:bg-brand-600">Añadir raza</button></div>
     <app-component-card title="Razas de mascota" desc="Estas opciones se usan al registrar y editar mascotas.">
       <label for="breed-search" class="sr-only">Buscar raza</label>
-      <input id="breed-search" type="search" [(ngModel)]="search" placeholder="Buscar por raza…" class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+      <span class="relative block">
+          <input #searchField id="breed-search" type="search" [(ngModel)]="search" placeholder="Buscar por raza…" class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+          @if (search) {
+            <button type="button" aria-label="Limpiar búsqueda" class="pandas-clear"
+              (click)="search = ''; searchField.focus()">×</button>
+          }
+        </span>
       <div class="space-y-3">
         @for (item of filteredBreeds(); track item.id) {
           <div class="rounded-xl border border-gray-200 p-4 dark:border-gray-700">

@@ -123,19 +123,16 @@
                     <p class="text-sm font-semibold tabular-nums">Subtotal {{previewTotal([l])}}</p>
                     @if(!validQuantity(l)){<p role="alert" class="text-sm text-error-700 dark:text-error-400">Revisa la cantidad y las existencias disponibles.</p>}
                   </div>
-									<label class="block text-sm font-medium">Unidades
-										<input type="number" min="1" [max]="l.available" step="1" [(ngModel)]="l.quantity" [name]="'quantity-' + l.product_id" [class]="field" />
-									</label>
+									<div class="block text-sm font-medium">Unidades
+										<app-quantity label="Unidades" [max]="l.available" [(ngModel)]="l.quantity" [name]="'quantity-' + l.product_id" />
+									</div>
 									<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="lines.splice($index, 1)">Quitar</button>
 								</div>
 							} @empty { <p class="text-sm text-gray-600 dark:text-gray-300">Selecciona un producto para añadirlo a la venta.</p> }
 						</div>
 						@if (optionKind === 'products') {
 							<form (ngSubmit)="options('products', 1)" class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
-                <select aria-label="Categoría de productos" [(ngModel)]="category" name="productCategory" (change)="options('products')" [class]="field">
-                  <option value="">Todas las categorías</option>
-                  @for(c of categories(); track c.id){<option [value]="c.id">{{c.name}}</option>}
-                </select>
+                <app-custom-select ariaLabel="Categoría de productos" [(ngModel)]="category" name="productCategory" (ngModelChange)="options('products')" [options]="categoryOptions" [searchable]="true" searchPlaceholder="Buscar categoría" />
 								<label for="sale-product-search" class="sr-only">Buscar producto</label>
 								<input id="sale-product-search" name="options" [(ngModel)]="optionSearch" [class]="field" placeholder="Nombre del producto o código" autocomplete="off" />
 								<button type="submit" class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">Buscar productos</button>
@@ -254,7 +251,7 @@
 						@if (auth.has('sale_payments.create')) {
 							<div class="grid gap-3 border-t border-brand-200 pt-3 sm:grid-cols-2 dark:border-brand-500/30">
 								<label class="block text-sm font-medium">Importe (PEN)<input [(ngModel)]="paymentAmount" [class]="field + ' mt-1'" inputmode="decimal" [disabled]="busy() || !!pendingPayment" /></label>
-								<label class="block text-sm font-medium">Método<select [(ngModel)]="paymentMethod" [class]="field + ' mt-1'" [disabled]="busy() || !!pendingPayment"><option value="CASH">Efectivo</option><option value="YAPE">Yape</option><option value="PLIN">Plin</option><option value="CARD">Tarjeta</option><option value="TRANSFER">Transferencia</option></select></label>
+								<label class="block text-sm font-medium">Método<app-custom-select ariaLabel="Método de pago" [(ngModel)]="paymentMethod" [disabled]="busy() || !!pendingPayment" [options]="paymentOptions" /></label>
 								<label class="block text-sm font-medium">Operación (opcional)<input [(ngModel)]="operationCode" [class]="field + ' mt-1'" maxlength="120" [disabled]="busy() || !!pendingPayment" /></label>
 								<label class="block text-sm font-medium">Referencia (opcional)<input [(ngModel)]="externalRef" [class]="field + ' mt-1'" maxlength="120" [disabled]="busy() || !!pendingPayment" /></label>
 							</div>
@@ -290,7 +287,7 @@
 								<h4 class="font-semibold text-error-700 dark:text-error-400">Anular venta</h4>
 								@if (needsDisposition(s)) {
 									<label class="block text-sm font-medium">Decisión sobre la mercadería al anular
-										<select name="disposition" [(ngModel)]="disposition" [class]="field + ' mt-1'" [disabled]="busy()"><option value="">Selecciona una opción</option><option value="RESTOCK">Reponer todas las unidades aptas para venta</option><option value="NO_RESTOCK">No reponer: no se recuperaron o no son aptas</option></select>
+										<app-custom-select ariaLabel="Destino de las unidades" name="disposition" [(ngModel)]="disposition" [disabled]="busy()" [options]="dispositionOptions" />
 									</label>
 								}
 								<p class="text-sm text-gray-600 dark:text-gray-300">Los pagos existentes se conservan; anular no devuelve dinero.</p>

@@ -1,3 +1,6 @@
+import { DisclosureComponent } from '../../shared/components/ui/disclosure.component';
+import { CalendarFieldComponent } from '../../shared/components/form/calendar-field.component';
+import { CustomSelectComponent } from '../../shared/components/form/custom-select/custom-select.component';
 import { Component, DestroyRef, ElementRef, Injector, OnDestroy, OnInit, ViewChild, afterNextRender, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute } from '@angular/router';
@@ -13,7 +16,7 @@ import { Payment, PaymentCandidate, PaymentInput, PaymentMethod, PaymentQuery, P
 import { decimalLabel } from '../../shared/services/service-pricing.models';
 import { limaDateTime } from '../../shared/services/work-calendar.service';
 import { STATUS_LABELS } from '../../shared/services/appointment.models';
-@Component({ selector: 'app-pagos', standalone: true, imports: [FormsModule, RouterLink, A11yModule, PageBreadcrumbComponent, ComponentCardComponent, ModalComponent], templateUrl: './pagos.component.html' })
+@Component({ selector: 'app-pagos', standalone: true, imports: [DisclosureComponent, CalendarFieldComponent, CustomSelectComponent, FormsModule, RouterLink, A11yModule, PageBreadcrumbComponent, ComponentCardComponent, ModalComponent], templateUrl: './pagos.component.html' })
 export class PagosComponent implements OnInit, OnDestroy {
   @ViewChild('closeButton') private closeButton?: ElementRef<HTMLButtonElement>;
   private readonly injector = inject(Injector);
@@ -26,7 +29,8 @@ export class PagosComponent implements OnInit, OnDestroy {
   readonly selected = signal<Payment | null>(null); readonly modalSummary = signal<PaymentSummary | null>(null);
   readonly busy = signal(false); readonly formError = signal(''); readonly detailLoading = signal(false);
   readonly candidates = signal<PaymentCandidate[]>([]); readonly candidateTotal = signal(0); readonly candidateLoading = signal(false);
-  readonly methods = Object.entries(PAYMENT_METHODS) as [PaymentMethod, string][];
+  readonly methods = Object.entries(PAYMENT_METHODS).map(([value, label]) => ({ value, label }));
+  readonly methodFilters = [{ value: '', label: 'Todos' }, ...this.methods];
   readonly methodLabels = PAYMENT_METHODS; readonly statusLabels = PAYMENT_STATUSES; readonly appointmentLabels = STATUS_LABELS;
   readonly money = decimalLabel; readonly date = limaDateTime;
   readonly inputClass = 'h-11 w-full rounded-lg border border-gray-300 bg-transparent px-3 text-sm text-gray-800 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white/90';

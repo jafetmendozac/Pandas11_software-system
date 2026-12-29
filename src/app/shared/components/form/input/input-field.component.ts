@@ -7,7 +7,8 @@ import { Component, Input, Output, EventEmitter } from '@angular/core';
   template: `
     <div class="relative">
       <input
-        [type]="type"
+        [type]="type === 'number' ? 'text' : type"
+        [attr.inputmode]="type === 'number' ? 'decimal' : null"
         [id]="id"
         [name]="name"
         [placeholder]="placeholder"
@@ -75,6 +76,6 @@ export class InputFieldComponent {
 
   onInput(event: Event) {
     const input = event.target as HTMLInputElement;
-    this.valueChange.emit(this.type === 'number' && !(this.preserveEmpty && input.value === '') ? +input.value : input.value);
+    this.valueChange.emit(this.type === 'number' && !(this.preserveEmpty && input.value === '') ? Number(input.value.replace(',', '.')) : input.value);
   }
 }

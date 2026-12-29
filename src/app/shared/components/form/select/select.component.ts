@@ -1,3 +1,4 @@
+import { CustomSelectComponent } from '../custom-select/custom-select.component';
 
 import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 
@@ -8,7 +9,7 @@ export interface Option {
 
 @Component({
   selector: 'app-select',
-  imports: [],
+  imports: [CustomSelectComponent],
   templateUrl: './select.component.html',
 })
 export class SelectComponent implements OnInit {
@@ -26,8 +27,7 @@ export class SelectComponent implements OnInit {
     }
   }
 
-  onChange(event: Event) {
-    const value = (event.target as HTMLSelectElement).value;
+  onChange(value: string) {
     this.value = value;
     this.valueChange.emit(value);
   }

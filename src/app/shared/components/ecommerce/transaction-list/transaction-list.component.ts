@@ -1,3 +1,4 @@
+import { CustomSelectComponent } from '../../form/custom-select/custom-select.component';
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { RouterModule } from '@angular/router';
@@ -23,6 +24,7 @@ interface SortState {
 @Component({
   selector: 'app-transaction-list',
   imports: [
+    CustomSelectComponent,
     CommonModule,
     RouterModule,
     TableDropdownComponent,
@@ -32,6 +34,7 @@ interface SortState {
   styles: ``
 })
 export class TransactionListComponent {
+  readonly periods = ['Last 7 Days', 'Last 10 Days', 'Last 15 Days', 'Last 30 Days'].map(value => ({ value, label: value }));
 
    transactions: Transaction[] = [
     {

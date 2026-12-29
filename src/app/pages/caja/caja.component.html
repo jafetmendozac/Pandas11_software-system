@@ -11,7 +11,7 @@
 </div>
 @if(s.status==='OPEN'){
 @if(auth.has('cash.move')){<form (ngSubmit)="record()" class="grid gap-3 rounded-lg border border-gray-200 p-4 dark:border-gray-700 sm:grid-cols-2">
-<label>Movimiento manual<select name="source" [(ngModel)]="source" [class]="field" [disabled]="busy() || !!pendingMove"><option value="MANUAL_IN">Ingreso de efectivo</option><option value="MANUAL_OUT">Retiro de efectivo</option></select></label>
+<label>Movimiento manual<app-custom-select ariaLabel="Movimiento de caja" name="source" [(ngModel)]="source" [disabled]="busy() || !!pendingMove" [options]="[{value:'MANUAL_IN',label:'Ingreso de efectivo'},{value:'MANUAL_OUT',label:'Retiro de efectivo'}]" /></label>
 <label>Importe PEN<input name="amount" [(ngModel)]="amount" [class]="field" inputmode="decimal" [disabled]="busy() || !!pendingMove"></label>
 <label class="sm:col-span-2">Motivo<textarea name="reason" [(ngModel)]="reason" [class]="field" maxlength="500" [disabled]="busy() || !!pendingMove"></textarea></label>
 <button [class]="button" [disabled]="busy()">{{pendingMove?'Reintentar mismo movimiento':'Registrar movimiento'}}</button></form>}

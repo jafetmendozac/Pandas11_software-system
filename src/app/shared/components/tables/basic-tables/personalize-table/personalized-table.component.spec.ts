@@ -3,6 +3,47 @@ import { TestBed } from '@angular/core/testing';
 describe('PersonalizedTable: persistencia confirmada',()=>{
   let table:PersonalizedTable;
   beforeEach(()=>{table=new PersonalizedTable();table.columns=[{key:'name',label:'Nombre'}];table.tableData=[{id:'1',name:'Antes'}];});
+  it('espera confirmación, respeta permisos y evita dos eliminaciones', async () => {
+    let resolve!: () => void;
+    const save = jasmine.createSpy().and.returnValue(new Promise<void>(done => resolve = done));
+    table.saveAction = save;
+    const row = table.tableData[0];
+    table.handleDelete(row);
+    table.cancelDelete();
+    await table.confirmDelete();
+    expect(save).not.toHaveBeenCalled();
+    table.handleDelete(row);
+    table.allowDelete = false;
+    await table.confirmDelete();
+    expect(save).not.toHaveBeenCalled();
+    table.allowDelete = true;
+    const deleting = table.confirmDelete();
+    table.cancelDelete();
+    await table.confirmDelete();
+    expect(table.deletion?.row).toBe(row);
+    expect(save).toHaveBeenCalledOnceWith(row, 'delete');
+    resolve();
+    await deleting;
+    expect(table.deletion).toBeNull();
+  });
+
+  it('muestra el error de eliminación en el diálogo y permite cancelar', async () => {
+    const fixture = TestBed.createComponent(PersonalizedTable);
+    const view = fixture.componentInstance;
+    view.columns = table.columns;
+    view.saveAction = async () => { throw new Error('Sin permiso'); };
+    view.handleDelete(table.tableData[0]);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const dialog = root.querySelector('[role="alertdialog"]')!;
+    expect(dialog.textContent).toContain('Antes');
+    await view.confirmDelete();
+    fixture.detectChanges();
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Sin permiso');
+    dialog.querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(root.querySelector('[role="alertdialog"]')).toBeNull();
+  });
   it('conserva formulario y datos si el servidor rechaza',async()=>{
     table.saveAction=async()=>{throw new Error('Sin permiso');};table.openEditForm(table.tableData[0]);table.formData['name']='Después';
     await table.saveRow();expect(table.isFormOpen).toBeTrue();expect(table.tableData[0]['name']).toBe('Antes');expect(table.formData['name']).toBe('Después');expect(table.formError).toBe('Sin permiso');
@@ -11,6 +52,19 @@ describe('PersonalizedTable: persistencia confirmada',()=>{
     let resolve!:()=>void;table.saveAction=()=>new Promise<void>(r=>resolve=r);table.openCreateForm();table.formData['name']='Nueva';
     const pending=table.saveRow();expect(table.pending).toBeTrue();expect(table.tableData.length).toBe(1);expect(table.isFormOpen).toBeTrue();
     resolve();await pending;expect(table.isFormOpen).toBeFalse();expect(table.pending).toBeFalse();
+  });
+  it('preserva la escritura decimal y envía el peso como número al guardar', async () => {
+    table.columns = [{key: 'weight', label: 'Peso', type: 'number'}];
+    const save = jasmine.createSpy().and.resolveTo();
+    table.saveAction = save;
+    table.openCreateForm();
+    table.formData['weight'] = '4,1.5';
+    await table.saveRow();
+    expect(save).not.toHaveBeenCalled();
+    expect(table.formData['weight']).toBe('4,1.5');
+    table.formData['weight'] = '4,15';
+    await table.saveRow();
+    expect(save).toHaveBeenCalledOnceWith({weight: 4.15}, 'create');
   });
   it('valida selectores requeridos antes de guardar',async()=>{
     table.columns=[{key:'client',label:'Cliente',options:[{label:'Selecciona',value:''}]}];const save=jasmine.createSpy().and.resolveTo();table.saveAction=save;table.openCreateForm();await table.saveRow();expect(save).not.toHaveBeenCalled();expect(table.formError).toContain('Cliente');

@@ -20,6 +20,7 @@ import { ButtonComponent } from '../../ui/button/button.component';
   styles: ``
 })
 export class AddProductFormComponent {
+  imageName = '';
 
   categories = [
     { value: 'Laptop', label: 'Laptop' },

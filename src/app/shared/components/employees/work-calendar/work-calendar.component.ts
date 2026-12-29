@@ -1,3 +1,4 @@
+import { CalendarFieldComponent } from '../../form/calendar-field.component';
 import { Component, Input, OnChanges, OnDestroy, ViewChild, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { PersonalizedTable, TableColumn, TableRow } from '../../tables/basic-tables/personalize-table/personalized-table.component';
@@ -5,7 +6,7 @@ import { ComponentCardComponent } from '../../common/component-card/component-ca
 import { AuthorizationService } from '../../../services/authorization.service';
 import { Employee } from '../../../services/empleados.service';
 import { Availability, WorkCalendar, WorkCalendarService, WEEKDAYS, WORK_NOTICE, limaDateTime, workError } from '../../../services/work-calendar.service';
-@Component({selector:'app-work-calendar',standalone:true,imports:[FormsModule,PersonalizedTable,ComponentCardComponent],templateUrl:'./work-calendar.component.html'})
+@Component({selector:'app-work-calendar',standalone:true,imports:[CalendarFieldComponent, FormsModule,PersonalizedTable,ComponentCardComponent],templateUrl:'./work-calendar.component.html'})
 export class WorkCalendarComponent implements OnChanges,OnDestroy {
   @Input() employee:Employee|null=null;
   @Input() employees:Employee[]=[];

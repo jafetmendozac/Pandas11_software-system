@@ -226,13 +226,13 @@
                 </div>
                 <p class="text-center text-sm text-gray-500 dark:text-gray-400">
                   <span class="font-medium text-gray-800 dark:text-white/90">
-                    Click to upload
+                    {{imageName || 'Click to upload'}}
                   </span>
                   or drag and drop SVG, PNG, JPG or GIF (MAX. 800x400px)
                 </p>
               </div>
             </div>
-            <input type="file" id="product-image" class="hidden" />
+            <input #productImage type="file" id="product-image" class="sr-only" (change)="imageName = productImage.files?.[0]?.name || ''" />
           </label>
         </div>
       </div>

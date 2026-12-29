@@ -1,3 +1,5 @@
+import { QuantityComponent } from '../../shared/components/form/input/quantity.component';
+import { CustomSelectComponent } from '../../shared/components/form/custom-select/custom-select.component';
 import { Component, inject, signal, OnDestroy } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -22,8 +24,20 @@ interface DraftLine {
   available: number;
 }
 
-@Component({standalone:true,selector:'app-ventas',imports:[FormsModule,RouterLink,A11yModule,PageBreadcrumbComponent,ComponentCardComponent],templateUrl:'./ventas.component.html'})
+@Component({standalone:true,selector:'app-ventas',imports:[QuantityComponent, CustomSelectComponent, FormsModule,RouterLink,A11yModule,PageBreadcrumbComponent,ComponentCardComponent],templateUrl:'./ventas.component.html'})
 export class VentasComponent implements OnDestroy {
+ get categoryOptions() {
+   return [{ value: '', label: 'Todas las categorías' },
+     ...this.categories().map(c => ({ value: c.id, label: c.name }))];
+ }
+ readonly paymentOptions = (['CASH', 'YAPE', 'PLIN', 'CARD', 'TRANSFER'] as const)
+   .map(value => ({ value, label: PAYMENT_METHODS[value] }));
+ readonly dispositionOptions = [
+   { value: '', label: 'Selecciona una opción' },
+   { value: 'RESTOCK', label: 'Reponer todas las unidades aptas para venta' },
+   { value: 'NO_RESTOCK', label: 'No reponer: no se recuperaron o no son aptas' },
+ ];
+
  readonly api = inject(SalesService); readonly auth = inject(AuthorizationService);
  readonly commercial = inject(CommercialService);
  readonly error = signal(''); readonly loading = signal(false); readonly busy = signal(false);

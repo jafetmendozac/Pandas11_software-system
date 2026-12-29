@@ -1,3 +1,7 @@
+import { DisclosureComponent } from '../../shared/components/ui/disclosure.component';
+import { QuantityComponent } from '../../shared/components/form/input/quantity.component';
+import { CalendarFieldComponent } from '../../shared/components/form/calendar-field.component';
+import { CustomSelectComponent } from '../../shared/components/form/custom-select/custom-select.component';
 import { CategoriesComponent } from './categories.component';
 import { PurchaseDialogComponent } from '../../shared/components/products/purchase-dialog/purchase-dialog.component';
 import { Component, inject, signal, OnDestroy } from '@angular/core';
@@ -25,8 +29,32 @@ function blankRow(variant = ''): VariantRow {
   return { variant, sku: '', price: '', minimum: '', opening: '', cost: '' };
 }
 
-@Component({ standalone:true, selector:'app-productos', imports:[CategoriesComponent,FormsModule,A11yModule,PageBreadcrumbComponent,NgTemplateOutlet,PurchaseDialogComponent], templateUrl:'./productos.component.html' })
+@Component({ standalone:true, selector:'app-productos', imports:[DisclosureComponent, QuantityComponent, CalendarFieldComponent, CustomSelectComponent, CategoriesComponent,FormsModule,A11yModule,PageBreadcrumbComponent,NgTemplateOutlet,PurchaseDialogComponent], templateUrl:'./productos.component.html' })
 export class ProductosComponent implements OnDestroy {
+ private categoryOptions(edit: boolean) {
+   return this.categories()
+     .filter(c => !edit || c.active || c.id === this.originalCategory)
+     .map(c => ({ value: c.id, label: c.name + (c.active ? '' : ' (inactiva)') }));
+ }
+
+ get categoryFilters() {
+   return [{ value: '', label: 'Todas las categorías' }, ...this.categoryOptions(false)];
+ }
+
+ get editorCategories() {
+   return [{ value: '', label: 'Sin categoría', disabled: this.variants.length > 1 }, ...this.categoryOptions(true)];
+ }
+
+ movementOptions(id: string) {
+   const options = [];
+   if (this.auth.has('inventory.receive')) {
+     if (this.balances()[id]?.version === 1) options.push({ value: 'INITIAL', label: 'Carga inicial' });
+     options.push({ value: 'RECEIPT', label: 'Reposición' });
+   }
+   if (this.canAdjust()) options.push({ value: 'ADJUSTMENT', label: 'Ajuste de existencias' });
+   return options;
+ }
+
  readonly purchaseNotice = signal('');
  purchaseChanged(message: string): void { this.purchaseNotice.set(message); void this.load(this.page); }
  readonly purchaseDialog = signal(false);
@@ -245,7 +273,8 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  readonly historyRows = signal<InventoryMovement[]>([]);
  readonly historyLoading = signal(false);
  readonly stockError = signal('');
- readonly kinds = Object.entries(INVENTORY_LABELS);
+ readonly historyOptions = [{ value: '', label: 'Todos' },
+   ...Object.entries(INVENTORY_LABELS).map(([value, label]) => ({ value, label }))];
  readonly kindLabels = INVENTORY_LABELS;
  readonly date = limaDateTime;
  kind: InventoryInput['kind'] = 'RECEIPT';

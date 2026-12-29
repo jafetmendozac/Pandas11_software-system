@@ -302,15 +302,44 @@ html {
   background-color: #344054;
 }
 
-@layer utilities {
-  /* For Remove Date Icon */
-  input[type="date"]::-webkit-inner-spin-button,
-  input[type="time"]::-webkit-inner-spin-button,
-  input[type="date"]::-webkit-calendar-picker-indicator,
-  input[type="time"]::-webkit-calendar-picker-indicator {
-    display: none;
-    -webkit-appearance: none;
+@layer components {
+  .pandas-control {
+    @apply flex h-11 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-start text-sm font-normal text-gray-800 shadow-theme-xs outline-none transition-colors hover:border-brand-400 focus-visible:border-brand-500 focus-visible:ring-3 focus-visible:ring-brand-500/15 disabled:cursor-not-allowed disabled:opacity-60 aria-expanded:border-brand-500 aria-expanded:ring-3 aria-expanded:ring-brand-500/15 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:hover:border-brand-500;
   }
+
+  .pandas-panel {
+    @apply fixed inset-auto z-[100001] m-0 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-white text-start text-gray-800 shadow-theme-lg dark:border-gray-700 dark:bg-gray-800 dark:text-white/90;
+  }
+
+  .pandas-step {
+    @apply flex size-9 shrink-0 items-center justify-center rounded-md text-xl font-medium text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-30 dark:text-brand-300 dark:hover:bg-brand-500/15;
+  }
+
+  label > :is(app-calendar-field, app-custom-select), app-quantity {
+    @apply mt-1.5;
+  }
+
+  input:is([type="checkbox"], [type="radio"]):not(.sr-only):not(.appearance-none) {
+    @apply inline-grid size-4.5 shrink-0 cursor-pointer appearance-none place-content-center rounded-[5px] border border-gray-400 bg-white transition-colors checked:border-brand-600 checked:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-500 dark:bg-gray-900 dark:checked:border-brand-500 dark:checked:bg-brand-500;
+  }
+  input[type="radio"]:not(.sr-only):not(.appearance-none) { @apply rounded-full; }
+  input[type="checkbox"]:not(.sr-only):not(.appearance-none):checked::before {
+    content: "";
+    @apply h-2.5 w-1.5 translate-y-[-1px] rotate-45 border-r-2 border-b-2 border-white;
+  }
+  input[type="radio"]:not(.sr-only):checked::before {
+    content: "";
+    @apply size-2 rounded-full bg-white;
+  }
+  input:is([type="checkbox"], [type="radio"]).sr-only:focus-visible + span {
+    @apply outline-2 outline-offset-2 outline-brand-500;
+  }
+  input[type="search"] { @apply pe-10!; }
+  input[type="search"]::-webkit-search-cancel-button { @apply appearance-none; }
+  .pandas-clear {
+    @apply absolute end-1 top-1/2 flex size-8 -translate-y-1/2 items-center justify-center rounded-md text-lg text-gray-500 hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-brand-500 dark:text-gray-400 dark:hover:bg-gray-800;
+  }
+  label:has(input[type="file"].sr-only:focus-visible) { @apply rounded-lg outline-2 outline-offset-2 outline-brand-500; }
 }
 
 .tableCheckbox:checked ~ span span {
@@ -1327,3 +1356,21 @@ pre[class*="language-"].line-numbers {
   direction: ltr !important;
   unicode-bidi: embed;
 }
+
+/* El panel de la aplicación gestiona el tamaño y la sombra del calendario. */
+.pandas-calendar .flatpickr-calendar.inline {
+  @apply static! m-0! w-full! rounded-none! border-0! bg-transparent! p-0! shadow-none!;
+}
+.pandas-calendar :is(.flatpickr-innerContainer, .flatpickr-rContainer, .flatpickr-days, .dayContainer) {
+  @apply w-full! min-w-0! max-w-full! bg-transparent!;
+}
+.pandas-calendar .flatpickr-months { @apply relative; }
+.pandas-calendar .flatpickr-months .flatpickr-prev-month.flatpickr-prev-month { @apply top-1! left-1!; }
+.pandas-calendar .flatpickr-months .flatpickr-next-month.flatpickr-next-month { @apply top-1! right-1!; }
+.pandas-calendar .flatpickr-weekdays { @apply my-1!; }
+.pandas-calendar .flatpickr-day { @apply h-9! max-w-none! justify-center rounded-lg!; }
+.pandas-calendar .flatpickr-day.flatpickr-disabled { @apply opacity-35; }
+.pandas-calendar .flatpickr-day:focus-visible { @apply outline-2 outline-brand-500; }
+.flatpickr-calendar input[type="number"] { appearance: textfield; }
+.flatpickr-calendar input[type="number"]::-webkit-inner-spin-button,
+.flatpickr-calendar input[type="number"]::-webkit-outer-spin-button { appearance: none; }

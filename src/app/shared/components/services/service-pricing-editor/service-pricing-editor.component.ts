@@ -1,3 +1,4 @@
+import { QuantityComponent } from '../../form/input/quantity.component';
 import { Component, EventEmitter, Input, OnChanges, Output, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthorizationService } from '../../../services/authorization.service';
@@ -27,7 +28,7 @@ const SIZES: Array<{ size: PetSize; label: string }> = [
 @Component({
   selector: 'app-service-pricing-editor',
   standalone: true,
-  imports: [FormsModule, ModalComponent],
+  imports: [QuantityComponent, FormsModule, ModalComponent],
   templateUrl: './service-pricing-editor.component.html',
 })
 export class ServicePricingEditorComponent implements OnChanges {

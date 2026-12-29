@@ -29,23 +29,22 @@
     </div>
   </header>
   <div class="flex flex-col gap-4 border-b border-gray-100 p-5 sm:flex-row sm:flex-wrap sm:items-end sm:px-6 dark:border-gray-800">
-    <label class="block w-full min-w-0">
+    <label class="block w-full min-w-0 xl:w-auto xl:flex-1">
       <span class="text-sm font-medium text-gray-600 dark:text-gray-300">Buscar producto</span>
       <span class="relative mt-1.5 block">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-gray-400"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
-        <input type="search" name="search" [(ngModel)]="search" (ngModelChange)="load()" placeholder="Buscar por nombre o SKU" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent ps-10 pe-3 text-sm outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:text-white" />
+        <input #searchField type="search" name="search" [(ngModel)]="search" (ngModelChange)="load()" placeholder="Buscar por nombre o SKU" class="h-11 w-full rounded-lg border border-gray-300 bg-transparent ps-10 pe-10 text-sm outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:text-white" />
+        @if (search) {
+            <button type="button" aria-label="Limpiar búsqueda" class="pandas-clear"
+              (click)="search = ''; load(); searchField.focus()">×</button>
+          }
       </span>
     </label>
-    <label class="min-w-0 text-sm font-medium">Categoría
-      <select name="categoryFilter" [(ngModel)]="categoryFilter" (change)="load()" [class]="field">
-        <option value="">Todas las categorías</option>
-        @for(c of categories(); track c.id){<option [value]="c.id">{{c.name}}{{c.active ? '' : ' (inactiva)'}}</option>}
-      </select>
+    <label class="min-w-0 text-sm font-medium sm:w-60">Categoría
+      <app-custom-select ariaLabel="Filtrar por categoría" name="categoryFilter" [(ngModel)]="categoryFilter" (ngModelChange)="load()" [options]="categoryFilters" [searchable]="true" searchPlaceholder="Buscar categoría" />
     </label>
-    <label class="text-sm font-medium">Estado
-      <select name="activeFilter" [(ngModel)]="activeFilter" (change)="load()" [class]="field">
-        <option value="">Todos</option><option value="active">Activos</option><option value="inactive">Inactivos</option>
-      </select>
+    <label class="text-sm font-medium sm:w-36">Estado
+      <app-custom-select ariaLabel="Estado del producto" name="activeFilter" [(ngModel)]="activeFilter" (ngModelChange)="load()" [options]="[{value:'',label:'Todos'},{value:'active',label:'Activos'},{value:'inactive',label:'Inactivos'}]" />
     </label>
     @if(auth.has('inventory.read')){
       <label class="inline-flex min-h-11 cursor-pointer items-center gap-2.5 rounded-lg border px-3 text-sm font-medium" [class.border-brand-300]="lowOnly" [class.bg-brand-50]="lowOnly" [class.text-brand-700]="lowOnly" [class.dark:bg-brand-500/10]="lowOnly" [class.dark:text-brand-300]="lowOnly" [class.border-gray-200]="!lowOnly" [class.dark:border-gray-700]="!lowOnly">
@@ -152,22 +151,17 @@
             </label>
             <div class="grid gap-4 sm:grid-cols-2">
               <label class="min-w-0 font-medium">Categoría
-                <select name="category" [(ngModel)]="category" [class]="field">
-                  <option value="" [disabled]="variants.length > 1">Sin categoría</option>
-                  @for(c of categories(); track c.id){
-                    @if(c.active || c.id === originalCategory){<option [value]="c.id">{{c.name}}{{c.active ? '' : ' (inactiva)'}}</option>}
-                  }
-                </select>
+                <app-custom-select ariaLabel="Categoría del producto" name="category" [(ngModel)]="category" [options]="editorCategories" [searchable]="true" searchPlaceholder="Buscar categoría" />
               </label>
               <label class="font-medium">Marca (opcional)<input name="brand" [(ngModel)]="brand" [class]="field" maxlength="60" /></label>
             </div>
-            @if(category && !id && suggestions.length){
+            @if(category && suggestions.length){
               <div>
-                <p class="mb-2 font-medium">Elige las presentaciones que tienes</p>
+                <p class="mb-2 font-medium">{{id ? 'Elige una presentación o escribe otra' : 'Elige las presentaciones que tienes'}}</p>
                 <div class="flex flex-wrap gap-2">
                   @for(value of suggestions; track value){
                     <button type="button" [class]="hasVariant(value) ? 'inline-flex items-center rounded-lg border border-brand-300 bg-brand-50 px-3 py-2 text-sm font-semibold text-brand-700 dark:border-brand-500/50 dark:bg-brand-500/15 dark:text-brand-300' : button"
-                      [disabled]="hasVariant(value)" (click)="addVariant(value)">{{hasVariant(value) ? '✓ ' : '+ '}}{{value}}</button>
+                      [disabled]="hasVariant(value)" (click)="id ? variants[0].variant = value : addVariant(value)">{{hasVariant(value) ? '✓ ' : '+ '}}{{value}}</button>
                   }
                 </div>
               </div>
@@ -180,24 +174,23 @@
                 <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   @if(category || row.variant){
                     <label class="min-w-0">Talla o presentación
-                      <input [name]="'variant-'+i" [(ngModel)]="row.variant" [class]="field" maxlength="60" list="presentations" [required]="variants.length > 1" />
+                      <input [name]="'variant-'+i" [(ngModel)]="row.variant" [class]="field" maxlength="60" autocomplete="off" [required]="variants.length > 1" />
                     </label>
                   }
                   <label class="min-w-0" [class.col-span-2]="!category && !row.variant">Código (opcional)
                     <input [name]="'sku-'+i" [(ngModel)]="row.sku" [class]="field" maxlength="60" />
                   </label>
                   <label>Precio de venta (S/)<input [name]="'price-'+i" [(ngModel)]="row.price" inputmode="decimal" [class]="field" required /></label>
-                  <label>Stock mínimo<input [name]="'minimum-'+i" inputmode="numeric" [(ngModel)]="row.minimum" [class]="field" /></label>
+                  <div>Stock mínimo<app-quantity label="Stock mínimo" [name]="'minimum-'+i" [(ngModel)]="row.minimum" [min]="0" [asText]="true" /></div>
                 </div>
                 @if(!id && auth.has('inventory.receive')){
                   <div class="grid gap-3 sm:grid-cols-2">
-                    <label>Unidades iniciales (opcional)<input [name]="'opening-'+i" [(ngModel)]="row.opening" inputmode="numeric" [class]="field" /></label>
+                    <div>Unidades iniciales (opcional)<app-quantity label="Unidades iniciales" [name]="'opening-'+i" [(ngModel)]="row.opening" [min]="0" [asText]="true" /></div>
                     <label>Costo inicial por unidad (S/ · opcional)<input [name]="'cost-'+i" [(ngModel)]="row.cost" inputmode="decimal" [class]="field" /></label>
                   </div>
                 }
               </div>
             }
-            <datalist id="presentations">@for(label of suggestions; track label){<option [value]="label"></option>}</datalist>
             @if(category && !id){<button type="button" [class]="button" (click)="addVariant()" [disabled]="variants.length >= 50">+ Añadir otra presentación</button>}
             @if(hasOpening){
               <label class="block">Motivo de la carga inicial<input name="reason" [(ngModel)]="reason" [class]="field" required maxlength="500" />
@@ -209,7 +202,11 @@
                 <img class="size-16 rounded-lg object-cover" [src]="preview || photos()[id!]" alt="Vista previa del producto" />
               }
               <label class="min-w-36 flex-1">Foto opcional {{variants.length > 1 ? 'para todas las presentaciones' : ''}}
-                <input #photo type="file" class="block w-full text-xs file:me-3 file:my-2 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-brand-700" accept="image/png,image/webp,image/jpeg" (change)="choosePhoto(photo)" />
+                <span class="mt-2 flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-brand-200 bg-brand-50 px-3 py-2 text-sm font-medium text-brand-700 hover:bg-brand-100 focus-within:ring-2 focus-within:ring-brand-500 dark:border-brand-500/40 dark:bg-brand-500/10 dark:text-brand-300">
+                  <svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V3m-5 5 5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+                  {{preview || (id && photos()[id]) ? 'Cambiar foto' : 'Elegir foto'}}
+                  <input #photo type="file" class="sr-only" accept="image/png,image/webp,image/jpeg" (change)="choosePhoto(photo)" />
+                </span>
                 <span class="text-xs text-gray-500 dark:text-gray-400">JPG, PNG o WebP de hasta 5 MB</span>
               </label>
               @if(preview){<button type="button" [class]="button" (click)="resetPhoto()">Descartar foto</button>}
@@ -242,27 +239,21 @@
 <h3 class="mt-5 text-lg font-semibold">Registrar movimiento</h3>
 <form (ngSubmit)="recordStock()" class="my-4 space-y-4 rounded-xl border border-gray-200 bg-gray-50/50 p-4 dark:border-gray-700 dark:bg-gray-800/30">
 <fieldset [disabled]="busy() || !!pendingMovement" class="space-y-3">
-<label class="block">Movimiento<select name="kind" [(ngModel)]="kind" [class]="field">
-@if(auth.has('inventory.receive')){
-@if(balances()[p.id]?.version===1){<option value="INITIAL">Carga inicial</option>}
-<option value="RECEIPT">Reposición</option>}
-@if(canAdjust()){<option value="ADJUSTMENT">Ajuste de existencias</option>}
-</select></label>
-@if(kind==='ADJUSTMENT'){<label class="block">Dirección del ajuste<select name="adjustDirection" [(ngModel)]="adjustDirection" [class]="field"><option value="IN">Aumentar stock</option><option value="OUT">Disminuir stock</option></select></label>}
-<label class="block">Unidades que {{kind==='ADJUSTMENT' && adjustDirection==='OUT' ? 'se retiran' : 'ingresan'}}<input type="number" name="delta" [(ngModel)]="delta" [class]="field" min="1" max="2147483647" step="1" required></label>
+<label class="block">Movimiento<app-custom-select ariaLabel="Movimiento" name="kind" [(ngModel)]="kind" [options]="movementOptions(p.id)" /></label>
+@if(kind==='ADJUSTMENT'){<label class="block">Dirección del ajuste<app-custom-select ariaLabel="Dirección del ajuste" name="adjustDirection" [(ngModel)]="adjustDirection" [options]="[{value:'IN',label:'Aumentar stock'},{value:'OUT',label:'Disminuir stock'}]" /></label>}
+<div class="block">Unidades que {{kind==='ADJUSTMENT' && adjustDirection==='OUT' ? 'se retiran' : 'ingresan'}}<app-quantity label="Unidades" name="delta" [(ngModel)]="delta" required /></div>
 @if(kind==='INITIAL'){
   <label class="block">Costo inicial por unidad (S/ · opcional)<input name="initialCost" inputmode="decimal" [(ngModel)]="initialCost" [class]="field" /></label>
 }
 <label class="block">Motivo<textarea name="stockReason" [(ngModel)]="stockReason" [class]="field" maxlength="500" required></textarea></label>
 </fieldset><button [class]="primaryButton" [disabled]="busy()">{{pendingMovement ? 'Reintentar mismo movimiento' : 'Registrar movimiento'}}</button>
 </form>}@else{<p class="my-3">Consulta de movimientos. No se registran entradas manuales sobre productos inactivos.</p>}
-<details class="my-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700">
-<summary class="cursor-pointer font-semibold focus-visible:outline-2 focus-visible:outline-brand-500">Historial de movimientos</summary>
+<app-disclosure class="my-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700" titleText="Historial de movimientos">
 <form (ngSubmit)="loadHistory()" class="grid gap-3 sm:grid-cols-2">
-<label>Tipo<select name="historyKind" [(ngModel)]="historyQuery.kind" [class]="field"><option value="">Todos</option>@for(k of kinds;track k[0]){<option [value]="k[0]">{{k[1]}}</option>}</select></label>
+<label>Tipo<app-custom-select ariaLabel="Tipo de movimiento" name="historyKind" [(ngModel)]="historyQuery.kind" [options]="historyOptions" /></label>
 <label>ID de venta (filtro avanzado opcional)<input name="saleId" [(ngModel)]="historyQuery.saleId" [class]="field" placeholder="Si tienes la referencia técnica"></label>
-<label>Desde (Lima)<input type="date" name="from" [(ngModel)]="historyQuery.from" [class]="field"></label>
-<label>Hasta (sin incluir, Lima)<input type="date" name="until" [(ngModel)]="historyQuery.until" [class]="field"></label>
+<label>Desde (Lima)<app-calendar-field ariaLabel="Desde (Lima)" mode="date" name="from" [(ngModel)]="historyQuery.from" /></label>
+<label>Hasta (sin incluir, Lima)<app-calendar-field ariaLabel="Hasta (sin incluir, Lima)" mode="date" name="until" [(ngModel)]="historyQuery.until" /></label>
 <button [class]="button">Filtrar historial</button>
 </form>
 @if(historyLoading()){<p role="status">Cargando movimientos…</p>}@else{
@@ -272,7 +263,7 @@
 @if(m.sale_id){<p class="break-all text-sm">Venta: {{m.sale_id}}</p>}
 </article>}@empty{<p class="my-3">No hay movimientos para estos filtros.</p>}}
 <div class="flex flex-wrap gap-3"><button [class]="button" (click)="loadHistory(historyQuery.page-1)" [disabled]="historyLoading() || historyQuery.page===1">Anterior</button><span>Página {{historyQuery.page}} · {{historyTotal}} movimientos</span><button [class]="button" (click)="loadHistory(historyQuery.page+1)" [disabled]="historyLoading() || historyQuery.page*10>=historyTotal">Siguiente</button></div>
-</details>
+</app-disclosure>
 </section></div>}
 
 

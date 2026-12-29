@@ -39,15 +39,10 @@
           @if (petNotice()) { <p role="status" class="mt-4 text-sm text-warning-700 dark:text-warning-400">{{ petNotice() }}</p> }
           <div class="mt-6 grid gap-5 sm:grid-cols-2">
             <label class="block text-sm font-medium">Mi mascota
-              <select #petSelect [value]="selectedPetId()" (change)="selectPet(petSelect.value)" class="mt-2 w-full rounded-lg border border-gray-300 bg-white p-3 text-gray-800 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white">
-                <option value="">Indicar datos manualmente</option>
-                @for (pet of pets(); track pet.id) { <option [value]="pet.id">{{ pet.name }}</option> }
-              </select>
+              <app-custom-select ariaLabel="Mascota" [options]="petOptions" [searchable]="true" [value]="selectedPetId()" (valueChange)="selectPet('' + $event)" />
             </label>
             <label class="block text-sm font-medium">Tamaño
-              <select #sizeSelect [value]="size() ?? ''" (change)="setSize(sizeSelect.value)" class="mt-2 w-full rounded-lg border border-gray-300 bg-white p-3 text-gray-800 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white">
-                <option value="">No indicado</option><option value="TOY">Toy</option><option value="SMALL">Pequeño</option><option value="MEDIUM">Mediano</option><option value="LARGE">Mediano grande</option><option value="EXTRA_LARGE">Grande - extra</option>
-              </select>
+              <app-custom-select ariaLabel="Tamaño" [options]="sizeOptions" [value]="size() ?? ''" (valueChange)="setSize('' + $event)" />
             </label>
           </div>
           <button type="button" (click)="calculate()" [disabled]="calculating()" class="mt-6 rounded-lg bg-brand-500 px-5 py-3 text-sm font-semibold text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:opacity-50">{{ calculating() ? 'Calculando…' : 'Calcular precio y tiempo' }}</button>

@@ -1,3 +1,4 @@
+import { CustomSelectComponent } from '../../custom-select/custom-select.component';
 import { CommonModule } from '@angular/common';
 import { Component, Input, Output, EventEmitter, OnInit } from '@angular/core';
 
@@ -9,6 +10,7 @@ export interface CountryCode {
 @Component({
   selector: 'app-phone-input',
   imports: [
+    CustomSelectComponent,
     CommonModule,
   ],
   templateUrl: './phone-input.component.html',
@@ -37,8 +39,11 @@ export class PhoneInputComponent {
     }
   }
 
-  handleCountryChange(event: Event) {
-    const newCountry = (event.target as HTMLSelectElement).value;
+  get countryOptions() {
+    return this.countries.map(country => ({ value: country.code, label: country.code }));
+  }
+
+  handleCountryChange(newCountry: string) {
     this.selectedCountry = newCountry;
     this.phoneNumber = this.countryCodes[newCountry] || '';
     this.phoneChange.emit(this.phoneNumber);

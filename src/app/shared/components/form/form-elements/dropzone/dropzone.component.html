@@ -2,8 +2,8 @@
   <div
     class="transition border border-gray-300 border-dashed cursor-pointer dark:hover:border-brand-500 dark:border-gray-700 rounded-xl hover:border-brand-500"
   >
-    <form
-      class="dropzone rounded-xl border-dashed border-gray-300 p-7 lg:p-10"
+    <div
+      class="dropzone relative focus-visible:outline-2 focus-visible:outline-brand-500 rounded-xl border-dashed border-gray-300 p-7 lg:p-10"
       id="demo-upload"
       [ngClass]="isDragActive
         ? 'border-brand-500 bg-gray-100 dark:bg-gray-800'
@@ -12,7 +12,8 @@
       (dragleave)="onDragLeave($event)"
       (drop)="onDrop($event)"
       (click)="fileInput.click()"
-      style="position: relative;"
+      tabindex="0" role="button"
+      (keydown.enter)="fileInput.click()" (keydown.space)="$event.preventDefault(); fileInput.click()"
     >
       <!-- Hidden Input -->
       <input
@@ -20,8 +21,8 @@
         type="file"
         accept="image/png, image/jpeg, image/webp, image/svg+xml"
         multiple
-        style="display: none"
-        (change)="onFileSelected($event)"
+        class="hidden"
+        (click)="$event.stopPropagation()" (change)="onFileSelected($event)"
       />
 
       <div class="dz-message flex flex-col items-center m-0!">
@@ -54,9 +55,9 @@
         </span>
 
         <span class="font-medium underline text-theme-sm text-brand-500">
-          Browse File
+          {{selection || 'Browse File'}}
         </span>
       </div>
-    </form>
+    </div>
   </div>
 </app-component-card>

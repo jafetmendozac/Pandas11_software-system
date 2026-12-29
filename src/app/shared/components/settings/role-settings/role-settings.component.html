@@ -57,7 +57,13 @@
           <app-custom-select [options]="roleOptions()" [value]="selectedId()" (valueChange)="selectedId.set($event?.toString() ?? '')" [disabled]="busy()" ariaLabel="Seleccionar rol para asignar permisos" placeholder="Selecciona un rol" />
           <p class="text-sm text-gray-500 dark:text-gray-400">{{ rolePermissions(selected.id).length }} de {{ permissions().length }} permisos asignados a {{ selected.name }}.</p>
           <label for="permission-search" class="sr-only">Buscar permisos</label>
-          <input id="permission-search" type="search" [(ngModel)]="search" placeholder="Buscar permiso por su descripción…" class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+          <span class="relative block">
+          <input #searchField id="permission-search" type="search" [(ngModel)]="search" placeholder="Buscar permiso por su descripción…" class="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm text-gray-800 focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90" />
+          @if (search) {
+            <button type="button" aria-label="Limpiar búsqueda" class="pandas-clear"
+              (click)="search = ''; searchField.focus()">×</button>
+          }
+        </span>
           <div class="grid gap-3 sm:grid-cols-2" [attr.aria-busy]="busy()">
             @for (item of filteredPermissions(); track item.id) {
               <label class="flex items-start gap-3 rounded-xl border border-gray-200 p-4 dark:border-gray-700">

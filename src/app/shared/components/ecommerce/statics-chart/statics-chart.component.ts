@@ -1,3 +1,4 @@
+import { Spanish } from 'flatpickr/dist/l10n/es';
 
 import { AfterViewInit, Component, ElementRef, ViewChild } from '@angular/core';
 import flatpickr from 'flatpickr';
@@ -30,17 +31,19 @@ export class StatisticsChartComponent implements AfterViewInit {
   ngAfterViewInit() {
     flatpickr(this.datepicker.nativeElement, {
       mode: 'range',
+      disableMobile: true,
+      locale: Spanish,
       static: true,
       monthSelectorType: 'static',
       dateFormat: 'M j',
       defaultDate: [new Date(Date.now() - 6 * 24 * 60 * 60 * 1000), new Date()],
       onReady: (selectedDates: Date[], dateStr: string, instance: Instance) => {
-        (instance.element as HTMLInputElement).value = dateStr.replace('to', '-');
+        (instance.element as HTMLInputElement).value = dateStr.replace(Spanish.rangeSeparator, ' - ');
         const customClass = instance.element.getAttribute('data-class');
         instance.calendarContainer?.classList.add(customClass!);
       },
       onChange: (selectedDates: Date[], dateStr: string, instance: Instance) => {
-        (instance.element as HTMLInputElement).value = dateStr.replace('to', '-');
+        (instance.element as HTMLInputElement).value = dateStr.replace(Spanish.rangeSeparator, ' - ');
       },
     });
   }

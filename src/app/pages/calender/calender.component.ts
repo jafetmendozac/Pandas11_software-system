@@ -1,3 +1,4 @@
+import { CalendarFieldComponent } from '../../shared/components/form/calendar-field.component';
 import { CommonModule } from '@angular/common';
 import { Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -20,6 +21,7 @@ export interface CalendarEvent extends EventInput {
   selector: 'app-calender',
   standalone: true,
   imports: [
+    CalendarFieldComponent,
     CommonModule,
     FormsModule,
     FullCalendarModule,

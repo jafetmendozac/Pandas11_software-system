@@ -1,4 +1,4 @@
-@if (formError && !isFormOpen) { <p role="alert" class="my-3 text-error-600 dark:text-error-400">{{ formError }}</p> }
+@if (formError && !isFormOpen && !deletion) { <p role="alert" class="my-3 text-error-600 dark:text-error-400">{{ formError }}</p> }
 <div class="rounded-2xl border border-gray-200 bg-white pt-4 dark:border-white/[0.05] dark:bg-white/[0.03]">
   <div class="flex flex-col gap-2 px-5 mb-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
     <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -33,7 +33,7 @@
 
   <!-- Complete table. On narrow screens only this area scrolls horizontally. -->
   <div class="hidden min-w-0 overflow-hidden sm:block">
-    <div class="max-w-full overflow-x-auto px-3 sm:px-6">
+    <div class="relative max-w-full overflow-x-auto px-3 sm:px-6">
       <table class="min-w-[1100px] table-auto">
         <thead class="border-b-2 border-gray-200 dark:border-gray-700">
           <tr>
@@ -104,7 +104,7 @@
               <div class="relative inline-block">
                 <app-table-dropdown>
                   <div dropdown-button>
-                    <button class="text-gray-500 dark:text-gray-400">
+                    <button #rowMenu type="button" aria-label="Acciones del registro" class="text-gray-500 dark:text-gray-400">
                       <svg
                         class="fill-current"
                         width="24"
@@ -144,7 +144,7 @@
                     @if (allowDelete) {
                     <button
                       type="button"
-                      (click)="handleDelete(item)"
+                      (click)="handleDelete(item, rowMenu)"
                       class="text-xs flex w-full rounded-lg px-3 py-2 text-start font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-white/5 dark:hover:text-gray-300"
                     >
                       Eliminar
@@ -384,19 +384,23 @@
         @if (column.options?.length) {
         <app-custom-select
           [options]="column.options"
+          [ariaLabel]="column.label"
+          [searchable]="column.options.length > 6"
           [placeholder]="'Selecciona ' + column.label"
           [value]="getFormValue(column.key)"
           (valueChange)="formData[column.key] = $event; cdr?.markForCheck()"
           className="dark:bg-dark-900"
         ></app-custom-select>
+        } @else if (column.type === 'date' || column.type === 'time' || column.type === 'datetime-local') {
+        <app-calendar-field [name]="column.key" [ariaLabel]="column.label" [mode]="column.type" [seconds]="true"
+          [required]="column.required !== false" [ngModel]="getFormValue(column.key)"
+          (ngModelChange)="formData[column.key] = $event; cdr?.markForCheck()" />
         } @else {
         <input
-          [name]="column.key"
-          [type]="column.type || 'text'"
-          [attr.step]="column.type === 'time' || column.type === 'datetime-local' ? '1' : null"
+          [name]="column.key" type="text" [attr.inputmode]="column.type === 'number' ? 'decimal' : null"
           [placeholder]="column.placeholder || ''"
           [ngModel]="formData[column.key]"
-          (ngModelChange)="formData[column.key] = column.type === 'number' ? ($event === '' ? '' : +$event) : $event; cdr?.markForCheck()"
+          (ngModelChange)="formData[column.key] = $event; cdr?.markForCheck()"
           [required]="column.required !== false"
           class="h-11 w-full rounded-lg border border-gray-300 bg-transparent px-4 py-2.5 text-sm text-gray-800 shadow-theme-xs outline-hidden focus:border-brand-300 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white/90"
         />
@@ -422,3 +426,22 @@
     </div>
   </form>
 </app-modal>
+
+@if (deletion; as item) {
+  <app-modal [isOpen]="true" [showCloseButton]="false" (close)="cancelDelete()" className="mx-4 max-w-md">
+    <section role="alertdialog" aria-modal="true" aria-label="Eliminar registro" cdkTrapFocus [cdkTrapFocusAutoCapture]="true"
+      class="space-y-4 p-6 text-gray-800 dark:text-white/90">
+      <h2 class="text-lg font-semibold">Eliminar registro</h2>
+      <p class="break-words text-sm text-gray-600 dark:text-gray-300">¿Quieres eliminar <strong>{{item.label}}</strong>?</p>
+      @if (formError) { <p role="alert" class="text-sm text-error-600 dark:text-error-400">{{formError}}</p> }
+      <div class="flex flex-wrap justify-end gap-3">
+        <button cdkFocusInitial type="button" (click)="cancelDelete()" [disabled]="pending"
+          class="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-600 dark:hover:bg-gray-800">Cancelar</button>
+        <button type="button" (click)="confirmDelete()" [disabled]="!allowDelete || pending"
+          class="rounded-lg bg-error-600 px-4 py-2 text-sm font-medium text-white hover:bg-error-700 focus-visible:outline-2 focus-visible:outline-error-500 disabled:opacity-50">
+          {{pending ? 'Eliminando…' : 'Eliminar'}}
+        </button>
+      </div>
+    </section>
+  </app-modal>
+}

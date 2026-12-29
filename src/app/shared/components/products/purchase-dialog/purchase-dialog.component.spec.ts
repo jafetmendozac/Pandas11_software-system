@@ -30,6 +30,32 @@ describe('Compras y precio de venta', () => {
     expect(closed).toHaveBeenCalled();
     fixture.destroy();
   });
+  it('mantiene el nombre en pantalla al cambiar la categoría desde los desplegables', async () => {
+    const categories = [{id: 'otra', name: 'Juguetes'}];
+    const products = jasmine.createSpy().and.returnValues(
+      Promise.resolve({rows: [{id: 'p', name: 'Champú'}], categories, total: 1}),
+      Promise.resolve({rows: [], categories, total: 0}),
+    );
+    Object.assign(TestBed.inject(SalesService), {products});
+    const fixture = TestBed.createComponent(PurchaseDialogComponent);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const chooseSecond = async (name: string) => {
+      root.querySelector<HTMLButtonElement>('button[aria-label="' + name + '"]')!.click();
+      fixture.detectChanges();
+      root.querySelectorAll<HTMLButtonElement>('[role="option"]')[1].click();
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    await chooseSecond('Producto de la compra');
+    await chooseSecond('Categoría de productos');
+    expect(products).toHaveBeenCalledWith('', 1, 20, true, 'otra');
+    expect(fixture.componentInstance.lines[0].product_id).toBe('p');
+    expect(root.querySelector('button[aria-label="Producto de la compra"]')!.textContent).toContain('Champú');
+  });
   it('conserva el artículo seleccionado al filtrar otra categoría',async()=>{
     const item={id:'p',name:'Shampoo 250 ml'} as Product;
     component.products.set([item]); component.remember('p');

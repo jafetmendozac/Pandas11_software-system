@@ -1,3 +1,5 @@
+import { QuantityComponent } from '../../../form/input/quantity.component';
+import { CustomSelectComponent } from '../../../form/custom-select/custom-select.component';
 import { CommonModule } from '@angular/common';
 import { Component } from '@angular/core';
 import { InputFieldComponent } from '../../../form/input/input-field.component';
@@ -25,6 +27,8 @@ interface FormData {
 @Component({
   selector: 'app-create-invoice-table',
   imports: [
+    QuantityComponent,
+    CustomSelectComponent,
     CommonModule,
     InputFieldComponent,
     LabelComponent,
@@ -36,6 +40,7 @@ interface FormData {
 
 
 export class CreateInvoiceTableComponent {
+  readonly discountOptions = [0, 10, 20, 50].map(value => ({ value, label: value + '%' }));
 
    products: Product[] = [
     { name: 'Macbook pro 13”', price: 1200, quantity: 1, discount: 0, total: (1200 * 1).toFixed(2) },
@@ -67,13 +72,9 @@ export class CreateInvoiceTableComponent {
     this.products = this.products.filter((_, i) => i !== index);
   }
 
-  handleQuantityChange(delta: number) {
-    this.form.quantity = Math.max(1, this.form.quantity + delta);
-  }
-
   handleSubmit(event: Event) {
     event.preventDefault();
-    if (this.form.name && this.form.price > 0) {
+    if (this.form.name && this.form.price > 0 && Number.isInteger(this.form.quantity) && this.form.quantity > 0) {
       const total = (
         this.form.price *
         this.form.quantity *

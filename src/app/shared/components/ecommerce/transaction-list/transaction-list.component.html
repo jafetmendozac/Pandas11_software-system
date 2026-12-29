@@ -37,32 +37,7 @@
               />
             </div>
             <div class="hidden lg:block relative">
-              <select
-                class="shadow-theme-xs bg-none appearance-none focus:border-brand-300 focus:ring-brand-500/10 dark:focus:border-brand-800 h-11 w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 pr-11 text-sm text-gray-800 placeholder:text-gray-400 focus:ring-3 focus:outline-hidden dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-white/30"
-                [(ngModel)]="filterDays"
-                (ngModelChange)="onFilterChange()"
-              >
-                <option>Last 7 Days</option>
-                <option>Last 10 Days</option>
-                <option>Last 15 Days</option>
-                <option>Last 30 Days</option>
-              </select>
-              <svg
-                class="absolute text-gray-700 dark:text-gray-400 right-3 top-1/2 -translate-y-1/2 pointer-events-none"
-                width="20"
-                height="20"
-                viewBox="0 0 20 20"
-                fill="none"
-                xmlns="http://www.w3.org/2000/svg"
-              >
-                <path
-                  d="M4.79175 8.02075L10.0001 13.2291L15.2084 8.02075"
-                  stroke="currentColor"
-                  stroke-width="1.5"
-                  stroke-linecap="round"
-                  stroke-linejoin="round"
-                />
-              </svg>
+              <app-custom-select ariaLabel="Period" [(ngModel)]="filterDays" (ngModelChange)="onFilterChange()" [options]="periods" />
             </div>
             <div>
               <button class="shadow-theme-xs flex h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-700 hover:bg-gray-100 hover:text-gray-700 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white">

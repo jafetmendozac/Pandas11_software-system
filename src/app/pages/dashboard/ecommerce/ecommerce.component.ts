@@ -1,3 +1,5 @@
+import { DisclosureComponent } from '../../../shared/components/ui/disclosure.component';
+import { CalendarFieldComponent } from '../../../shared/components/form/calendar-field.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
@@ -24,7 +26,7 @@ const PANEL_LINKS: PanelLink[] = [
 
 @Component({
   selector: 'app-ecommerce',
-  imports: [RouterLink, NgApexchartsModule],
+  imports: [DisclosureComponent, CalendarFieldComponent, RouterLink, NgApexchartsModule],
   templateUrl: './ecommerce.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -118,12 +120,10 @@ export class EcommerceComponent {
     this.destroyRef.onDestroy(() => { this.requestId++; });
   }
 
-  setMonth(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const value = input.value;
+  setMonth(value: string): void {
     if (/^\d{4}-(0[1-9]|1[0-2])$/.test(value) && value <= this.maxMonth) {
       this.selectedMonth.set(value);
-    } else input.value = this.selectedMonth();
+    }
   }
 
   retry(): void {

@@ -1,6 +1,6 @@
-import { Component, Input, Output, EventEmitter, HostListener, ElementRef, OnInit, OnChanges, SimpleChanges, ViewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
+import { Component, ElementRef, EventEmitter, HostListener, Input, OnChanges, Output, ViewChild, afterNextRender, Injector, inject, forwardRef } from '@angular/core';
+import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
+import { AnchoredPanelDirective } from '../anchored-panel.directive';
 
 export interface CustomSelectOption {
   value: string | number;
@@ -8,76 +8,57 @@ export interface CustomSelectOption {
   disabled?: boolean;
 }
 
+type SelectValue = CustomSelectOption['value'] | null;
+
 @Component({
   selector: 'app-custom-select',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [AnchoredPanelDirective],
+  providers: [{ provide: NG_VALUE_ACCESSOR, useExisting: forwardRef(() => CustomSelectComponent), multi: true }],
+  host: { class: 'block min-w-0' },
   templateUrl: './custom-select.component.html',
 })
-export class CustomSelectComponent implements OnInit, OnChanges {
-  @Input() options: CustomSelectOption[] = [];
-  @Input() placeholder: string = 'Select an option';
-  @Input() className: string = '';
-  @Input() defaultValue: string | number | null = null;
-  @Input() value: string | number | null = null;
+export class CustomSelectComponent implements OnChanges, ControlValueAccessor {
+  @Input() options: readonly CustomSelectOption[] = [];
+  @Input() placeholder = 'Selecciona una opción';
+  @Input() className = '';
+  @Input() defaultValue: SelectValue = null;
+  @Input() value: SelectValue = null;
   @Input() disabled = false;
   @Input() ariaLabel = 'Seleccionar una opción';
   @Input() searchable = false;
-  @Input() searchPlaceholder = 'Buscar...';
-  @ViewChild('trigger') private trigger?: ElementRef<HTMLButtonElement>;
+  @Input() searchPlaceholder = 'Buscar…';
+  @Output() valueChange = new EventEmitter<SelectValue>();
+  @ViewChild('trigger') private trigger!: ElementRef<HTMLButtonElement>;
+  @ViewChild('panel') private panel?: ElementRef<HTMLElement>;
 
-  @Output() valueChange = new EventEmitter<string | number | null>();
-
-  isOpen: boolean = false;
-  selectedLabel: string = '';
+  private static nextId = 0;
+  readonly labelId = 'pandas-select-' + CustomSelectComponent.nextId++;
+  isOpen = false;
   searchTerm = '';
+  private injector = inject(Injector);
+  private changed = (_value: SelectValue) => {};
+  touched = () => {};
 
-  constructor(private elementRef: ElementRef) {}
-
-  ngOnInit() {
-    this.updateSelectedLabel();
+  ngOnChanges(): void {
+    if (this.disabled) this.close();
   }
 
-  ngOnChanges(changes: SimpleChanges): void {
-    if (changes['value'] || changes['options'] || changes['defaultValue']) {
-      this.updateSelectedLabel();
-    }
-    if (changes['disabled'] && this.disabled) this.isOpen = false;
+  writeValue(value: SelectValue): void { this.value = value; }
+  registerOnChange(fn: (value: SelectValue) => void): void { this.changed = fn; }
+  registerOnTouched(fn: () => void): void { this.touched = fn; }
+  setDisabledState(disabled: boolean): void {
+    this.disabled = disabled;
+    if (disabled) this.close();
   }
 
-  updateSelectedLabel() {
-    const selectedOption = this.options.find(option => option.value === this.value);
-    if (selectedOption) {
-      this.selectedLabel = selectedOption.label;
-    } else if (this.defaultValue) {
-      const defaultOption = this.options.find(option => option.value === this.defaultValue);
-      if (defaultOption) {
-        this.value = this.defaultValue;
-        this.selectedLabel = defaultOption.label;
-      } else {
-        this.selectedLabel = this.placeholder;
-      }
-    } else {
-      this.selectedLabel = this.placeholder;
-    }
+  get selectedLabel(): string {
+    return this.options.find(o => o.value === this.value)?.label
+      ?? this.options.find(o => o.value === this.defaultValue)?.label
+      ?? this.placeholder;
   }
 
-  toggleDropdown() {
-    if (this.disabled) return;
-    this.isOpen = !this.isOpen;
-    if (!this.isOpen) this.searchTerm = '';
-  }
-
-  selectOption(option: CustomSelectOption) {
-    if (this.disabled || option.disabled) return;
-    this.value = option.value;
-    this.selectedLabel = option.label;
-    this.valueChange.emit(option.value);
-    this.isOpen = false;
-    this.searchTerm = '';
-  }
-
-  get visibleOptions(): CustomSelectOption[] {
+  get visibleOptions(): readonly CustomSelectOption[] {
     const term = this.searchTerm.trim().toLocaleLowerCase();
     if (!term || !this.searchable) return this.options;
     const digits = term.replace(/\D/g, '');
@@ -85,18 +66,64 @@ export class CustomSelectComponent implements OnInit, OnChanges {
       || (digits.length > 0 && option.label.replace(/\D/g, '').includes(digits)));
   }
 
-  @HostListener('document:keydown.escape', ['$event'])
-  onEscape(event: Event): void {
-    if (!this.isOpen) return;
-    this.isOpen = false;
-    event.stopPropagation();
-    this.trigger?.nativeElement.focus();
+  toggleDropdown(): void {
+    if (this.disabled) return;
+    if (this.isOpen) return this.close();
+    this.isOpen = true;
+    afterNextRender(() => {
+      const panel = this.panel?.nativeElement;
+      panel?.querySelector<HTMLElement>('input, [aria-selected="true"]:enabled')?.focus();
+      if (panel && !panel.contains(document.activeElement)) this.focusOption(0);
+    }, { injector: this.injector });
   }
 
-  @HostListener('document:click', ['$event'])
-  onClick(event: Event) {
-    if (!this.elementRef.nativeElement.contains(event.target)) {
-      this.isOpen = false;
+  selectOption(option: CustomSelectOption): void {
+    if (this.disabled || option.disabled || this.trigger?.nativeElement.matches(':disabled')) return;
+    this.value = option.value;
+    this.changed(option.value);
+    this.valueChange.emit(option.value);
+    this.close(true);
+  }
+
+  close(restoreFocus = false): void {
+    if (!this.isOpen) return;
+    this.isOpen = false;
+    this.searchTerm = '';
+    this.touched();
+    if (restoreFocus) this.trigger.nativeElement.focus({ preventScroll: true });
+  }
+
+  private focusOption(index: number): void {
+    const options = this.panel?.nativeElement.querySelectorAll<HTMLButtonElement>('button:enabled');
+    if (options?.length) options[(index + options.length) % options.length].focus();
+  }
+
+  @HostListener('keydown', ['$event'])
+  navigate(event: KeyboardEvent): void {
+    const key = event.key;
+    const input = event.target instanceof HTMLInputElement;
+    if (this.isOpen && key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      this.close(true);
+    } else if (this.isOpen && key === 'Tab') {
+      this.close(true);
+    } else if (this.isOpen && key === 'Enter' && event.target instanceof HTMLButtonElement && event.target.role === 'option') {
+      event.preventDefault();
+      event.target.click();
+    } else if (input && key === 'Enter') {
+      event.preventDefault();
+      const first = this.visibleOptions.find(o => !o.disabled);
+      if (first) this.selectOption(first);
+    } else if (key === 'ArrowDown' || key === 'ArrowUp' || (this.isOpen && !input && ['Home', 'End'].includes(key))) {
+      event.preventDefault();
+      if (!this.isOpen) return this.toggleDropdown();
+      const options = this.panel?.nativeElement.querySelectorAll<HTMLButtonElement>('button:enabled');
+      const current = Array.from(options ?? []).findIndex(o => o === event.target);
+      if (key === 'Home' || (current < 0 && key === 'ArrowDown')) this.focusOption(0);
+      else if (key === 'End' || current < 0) this.focusOption(-1);
+      else if (key === 'ArrowUp' && current === 0 && this.searchable) this.panel?.nativeElement.querySelector('input')?.focus();
+      else this.focusOption(current + (key === 'ArrowDown' ? 1 : -1));
     }
   }
 }

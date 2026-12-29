@@ -30,9 +30,9 @@
                     <label class="text-sm font-medium">Hasta (S/)
                       <input [(ngModel)]="row.maxPrice" [name]="'max-price-'+row.size" inputmode="decimal" class="mt-1.5 h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" />
                     </label>
-                    <label class="text-sm font-medium">Duración (min)
-                      <input [(ngModel)]="row.duration" [name]="'duration-'+row.size" type="number" min="1" step="1" class="mt-1.5 h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white" />
-                    </label>
+                    <div class="text-sm font-medium">Duración (min)
+                      <app-quantity label="Duración en minutos" [(ngModel)]="row.duration" [name]="'duration-'+row.size" />
+                    </div>
                     <div class="flex gap-2 sm:col-span-3 sm:justify-end">
                       <button type="button" (click)="cancel(row)" [disabled]="busySize() === row.size" class="rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700">Cancelar</button>
                       <button type="button" (click)="save(row)" [disabled]="busySize() === row.size" class="rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white disabled:opacity-50">{{ busySize() === row.size ? 'Guardando…' : 'Guardar tarifa' }}</button>

@@ -1,3 +1,4 @@
+import { CustomSelectComponent } from '../../shared/components/form/custom-select/custom-select.component';
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Client, ClientesService } from '../../shared/services/clientes.service';
 import { MascotasService, Pet, PetSize } from '../../shared/services/mascotas.service';
@@ -8,10 +9,20 @@ import { decimalLabel } from '../../shared/services/service-pricing.models';
 @Component({
   selector: 'app-service-catalog',
   standalone: true,
-  imports: [],
+  imports: [CustomSelectComponent],
   templateUrl: './catalog.component.html',
 })
 export class ServiceCatalogComponent implements OnInit {
+  get petOptions() {
+    return [{ value: '', label: 'Indicar datos manualmente' },
+      ...this.pets().map(p => ({ value: p.id, label: p.name }))];
+  }
+  readonly sizeOptions = [
+    { value: '', label: 'No indicado' }, { value: 'TOY', label: 'Toy' },
+    { value: 'SMALL', label: 'Pequeño' }, { value: 'MEDIUM', label: 'Mediano' },
+    { value: 'LARGE', label: 'Mediano grande' }, { value: 'EXTRA_LARGE', label: 'Grande - extra' },
+  ];
+
   private readonly catalogue = inject(ServiciosService);
   private readonly clients = inject(ClientesService);
   private readonly petsService = inject(MascotasService);

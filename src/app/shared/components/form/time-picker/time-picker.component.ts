@@ -1,6 +1,7 @@
 
 import { Component, Input, Output, EventEmitter, ElementRef, ViewChild, SimpleChanges } from '@angular/core';
 import flatpickr from 'flatpickr';
+import { Spanish } from 'flatpickr/dist/l10n/es';
 
 @Component({
   selector: 'app-time-picker',
@@ -12,14 +13,14 @@ export class TimePickerComponent {
 
   @Input() id!: string;
   @Input() label: string = 'Time Select Input';
-  @Input() placeholder: string = 'Select time';
+  @Input() placeholder: string = 'Elegir hora';
   @Input() defaultTime?: string | Date;
   @Input() value?: string;
   @Input() disabled = false;
   @Input() required = false;
   @Input() enableSeconds = false;
   @Input() use24Hour = false;
-  @Input() customOnMobile = false;
+  @Input() customOnMobile = true;
   @Input() aboveModal = false;
 
   @Output() timeChange = new EventEmitter<string>();
@@ -31,6 +32,7 @@ export class TimePickerComponent {
   ngAfterViewInit() {
     this.flatpickrInstance = flatpickr(this.timeInput.nativeElement, {
       enableTime: true,
+      locale: Spanish,
       noCalendar: true,
       dateFormat: this.enableSeconds ? 'H:i:S' : 'H:i',
       enableSeconds: this.enableSeconds,

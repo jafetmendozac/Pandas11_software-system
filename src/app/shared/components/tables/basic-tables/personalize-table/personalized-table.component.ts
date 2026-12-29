@@ -1,3 +1,5 @@
+import { A11yModule } from '@angular/cdk/a11y';
+import { CalendarFieldComponent } from '../../../form/calendar-field.component';
 import { CommonModule } from '@angular/common';
 import { ChangeDetectorRef, Optional, Component, EventEmitter, Input, Output, TemplateRef } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -31,6 +33,8 @@ type PaginationItem = number | 'ellipsis';
 @Component({
   selector: 'app-personalized-table',
   imports: [
+    A11yModule,
+    CalendarFieldComponent,
     CommonModule,
     FormsModule,
     ButtonComponent,
@@ -236,19 +240,26 @@ export class PersonalizedTable {
     if (this.pending) return;
     if (this.editingIndex === null ? !this.allowCreate : !this.allowEdit) return;
     this.formError = '';
+    const row = { ...this.formData };
     for (const column of this.editableColumns) {
-      const value = this.formData[column.key];
+      const value = row[column.key];
       if (column.required !== false && !String(value ?? '').trim()) { this.formError = `Completa ${column.label}.`; return; }
-      if (column.type === 'number' && String(value ?? '').trim() && !Number.isFinite(Number(value))) { this.formError = `Revisa ${column.label}.`; return; }
+      if (column.type === 'number' && value != null && value !== '') {
+        const decimal = String(value).trim().replace(',', '.');
+        if (!/^-?(?:\d+(?:\.\d*)?|\.\d+)$/.test(decimal) || !Number.isFinite(Number(decimal))) {
+          this.formError = 'Revisa ' + column.label + '.';
+          return;
+        }
+        row[column.key] = Number(decimal);
+      }
     }
     if (this.saveAction) {
       this.pending = true;
-      try { await this.saveAction({ ...this.formData }, this.editingIndex === null ? 'create' : 'update'); this.isFormOpen = false; }
+      try { await this.saveAction(row, this.editingIndex === null ? 'create' : 'update'); this.isFormOpen = false; }
       catch (error) { this.formError = error instanceof Error ? error.message : 'No se pudo guardar.'; }
       finally { this.pending = false; this.cdr?.markForCheck(); }
       return;
     }
-    const row = { ...this.formData };
     if (this.editingIndex === null) {
       this.tableData = [row, ...this.tableData];
       this.currentPage = 1;
@@ -260,21 +271,46 @@ export class PersonalizedTable {
     this.closeForm();
   }
 
-  async handleDelete(row: TableRow): Promise<void> {
-    if (this.pending || !this.allowDelete) return;
-    const firstColumn = this.columns[0]?.key;
-    const label = firstColumn ? this.getCellValue(row, firstColumn) : 'this row';
-    if (!window.confirm(`¿Eliminar ${label}?`)) return;
-    if (this.saveAction) {
-      this.pending = true;
-      try { await this.saveAction(row, 'delete'); }
-      catch (error) { this.formError = error instanceof Error ? error.message : 'No se pudo retirar.'; }
-      finally { this.pending = false; this.cdr?.markForCheck(); }
-      return;
+  deletion: { row: TableRow; label: string } | null = null;
+
+  handleDelete(row: TableRow, trigger?: HTMLButtonElement): void {
+    if (this.pending || !this.allowDelete || this.deletion) return;
+    const column = this.mobileTitleColumn;
+    const times = this.columns.filter(c => c.type === 'time' || c.type === 'datetime-local')
+      .map(c => String(row[c.key] ?? '').replace('T', ' ')).filter(Boolean);
+    const name = column && this.getCellValue(row, column.key, column);
+    const label = [name || 'este registro', times.join(' – ')].filter(Boolean).join(' · ');
+    trigger?.focus({ preventScroll: true });
+    this.formError = '';
+    this.deletion = { row, label };
+  }
+
+  cancelDelete(): void {
+    if (this.pending) return;
+    this.deletion = null;
+    this.formError = '';
+  }
+
+  async confirmDelete(): Promise<void> {
+    if (!this.deletion || this.pending || !this.allowDelete) return;
+    const { row } = this.deletion;
+    this.pending = true;
+    this.formError = '';
+    try {
+      if (this.saveAction) {
+        await this.saveAction(row, 'delete');
+      } else {
+        this.tableData = this.tableData.filter(item => item !== row);
+        this.currentPage = Math.min(this.currentPage, this.totalPages || 1);
+        this.rowDeleted.emit(row);
+      }
+      this.deletion = null;
+    } catch (error) {
+      this.formError = error instanceof Error ? error.message : 'No se pudo retirar.';
+    } finally {
+      this.pending = false;
+      this.cdr?.markForCheck();
     }
-    this.tableData = this.tableData.filter((item) => item !== row);
-    this.currentPage = Math.min(this.currentPage, this.totalPages || 1);
-    this.rowDeleted.emit(row);
   }
 
   getBadgeColor(value: unknown): 'success' | 'warning' | 'error' {

@@ -1,3 +1,4 @@
+import { CalendarFieldComponent } from '../../shared/components/form/calendar-field.component';
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AuthorizationService } from '../../shared/services/authorization.service';
 import { limaMonth, penAmount } from '../../shared/services/dashboard-analytics.models';
@@ -7,6 +8,7 @@ import { MonthlyReports, ReportKind, addMonths, monthsInRange, reportCsv } from 
 @Component({
   selector: 'app-reportes',
   standalone: true,
+  imports: [CalendarFieldComponent],
   templateUrl: './reportes.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -46,15 +48,15 @@ export class ReportesComponent {
     this.destroyRef.onDestroy(() => { this.revision++; });
   }
 
-  setFrom(event: Event): void {
+  setFrom(value: string): void {
     this.revision++;
     this.report.set(null);
-    this.fromMonth.set((event.target as HTMLInputElement).value);
+    this.fromMonth.set(value);
   }
-  setTo(event: Event): void {
+  setTo(value: string): void {
     this.revision++;
     this.report.set(null);
-    this.toMonth.set((event.target as HTMLInputElement).value);
+    this.toMonth.set(value);
   }
 
   async load(): Promise<void> {

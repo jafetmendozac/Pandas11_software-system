@@ -22,6 +22,8 @@ import { InputFieldComponent } from '../../../form/input/input-field.component';
 export class FormInModalComponent {
 
   isOpen = false;
+  email = '';
+  invalidEmail = false;
 
   openModal() {
     this.isOpen = true;
@@ -29,10 +31,13 @@ export class FormInModalComponent {
 
   closeModal() {
     this.isOpen = false;
+    this.invalidEmail = false;
+    this.email = '';
   }
 
   handleSave() {
-    console.log('Saving changes...');
+    this.invalidEmail = !!this.email && !/^[^\s@]+@[^\s@]+$/.test(this.email);
+    if (this.invalidEmail) return;
     this.closeModal();
   }
 }

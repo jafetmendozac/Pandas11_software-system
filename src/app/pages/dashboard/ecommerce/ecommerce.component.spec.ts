@@ -1,6 +1,7 @@
 import { Component, Input, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter, RouterLink } from '@angular/router';
+import { provideRouter } from '@angular/router';
+import { NgApexchartsModule } from 'ng-apexcharts';
 import { AuthorizationService, UserRoleContext } from '../../../shared/services/authorization.service';
 import { DashboardAnalyticsService } from '../../../shared/services/dashboard-analytics.service';
 import { DashboardAnalytics, limaMonth } from '../../../shared/services/dashboard-analytics.models';
@@ -49,7 +50,7 @@ describe('Dashboard de analítica', () => {
       { provide: AuthorizationService, useValue: { selectedRole } },
       { provide: DashboardAnalyticsService, useValue: { analytics } },
     ] });
-    TestBed.overrideComponent(EcommerceComponent, { set: { imports: [RouterLink, FakeChartComponent] } });
+    TestBed.overrideComponent(EcommerceComponent, { remove: { imports: [NgApexchartsModule] }, add: { imports: [FakeChartComponent] } });
   });
 
   async function mount(): Promise<ComponentFixture<EcommerceComponent>> {
@@ -89,7 +90,7 @@ describe('Dashboard de analítica', () => {
     const fixture = await mount();
     const root = fixture.nativeElement as HTMLElement;
     expect(root.textContent).toContain('No pudimos cargar los indicadores');
-    root.querySelector<HTMLButtonElement>('button')!.click();
+    root.querySelector<HTMLButtonElement>('[role="alert"] button')!.click();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(analytics).toHaveBeenCalledTimes(2);
@@ -121,9 +122,15 @@ describe('Dashboard de analítica', () => {
     };
     analytics.and.returnValues(Promise.resolve(report()), Promise.resolve(empty));
     const fixture = await mount();
-    const monthInput = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('#dashboard-month')!;
-    monthInput.value = '2025-01';
-    monthInput.dispatchEvent(new Event('change'));
+    const root = fixture.nativeElement as HTMLElement;
+    root.querySelector<HTMLButtonElement>('#dashboard-month')!.click();
+    fixture.detectChanges();
+    const previous = root.querySelector<HTMLButtonElement>('[aria-label="Año anterior"]')!;
+    for (let year = Number(fixture.componentInstance.maxMonth.slice(0, 4)); year > 2025; year--) {
+      previous.click();
+      fixture.detectChanges();
+    }
+    root.querySelector<HTMLButtonElement>('app-calendar-field [aria-pressed]')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();

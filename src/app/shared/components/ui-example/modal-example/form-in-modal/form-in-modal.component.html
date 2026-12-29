@@ -5,7 +5,7 @@
     (close)="closeModal()"
     className="max-w-[584px] p-5 lg:p-10"
   >
-    <form class="">
+    <form novalidate (submit)="$event.preventDefault(); handleSave()">
       <h4 class="mb-6 text-lg font-medium text-gray-800 dark:text-white/90">
         Personal Information
       </h4>
@@ -22,9 +22,10 @@
         </div>
 
         <div class="col-span-1">
-          <app-label>Last Name</app-label>
+          <app-label>Email</app-label>
           <app-input-field
-            type="email"
+            type="email" (valueChange)="email = $event.toString(); invalidEmail = false"
+            [error]="invalidEmail" [hint]="invalidEmail ? 'Enter a valid email address.' : ''"
             placeholder="emirhanboruch55@gmail.com"
           />
         </div>
