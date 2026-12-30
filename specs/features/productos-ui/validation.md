@@ -43,3 +43,7 @@ Revisión con perfil limpio de Chrome y servidor Angular local4201 conectado a S
 - Sin excepciones JavaScript durante el recorrido supervisado.
 
 La revisión pendiente de sesión y carga de Productos queda completada. Se realizaron lecturas y apertura de formularios, sin confirmar compras ni modificar productos. Solo se actualizó este documento para registrar la evidencia adicional.
+
+## Catálogo y alta en móvil
+
+PUI-01 a PUI-05 y RN-22 a RN-26. A 390 × 844 el primer artículo ocupa de y=598 a y=803, con precio, existencias y acciones visibles. A 320 px se comprobó el formulario en una columna, sin recortar el control de stock mínimo. Se abrió Movimientos en oscuro y RTL. Pasaron 21 pruebas de ProductosComponent, incluido el filtro combinado de stock bajo.

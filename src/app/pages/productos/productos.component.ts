@@ -39,7 +39,7 @@ export class ProductosComponent implements OnDestroy {
  }
 
  get categoryFilters() {
-   return [{ value: '', label: 'Todas las categorías' }, ...this.categoryOptions(false)];
+   return [{ value: '', label: 'Todas' }, ...this.categoryOptions(false)];
  }
 
  get editorCategories() {
@@ -68,8 +68,8 @@ export class ProductosComponent implements OnDestroy {
  readonly error = signal(''); readonly loading = signal(false); readonly busy = signal(false);
  readonly money = decimalLabel;
  readonly field = 'mt-1.5 w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm text-gray-900 outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-500/10 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-900 dark:text-white';
- readonly button = 'inline-flex items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800';
- readonly primaryButton = 'inline-flex items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50';
+ readonly button = 'inline-flex max-md:min-h-11 items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm font-medium text-gray-700 transition hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800';
+ readonly primaryButton = 'inline-flex max-md:min-h-11 items-center justify-center gap-2 rounded-lg bg-brand-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-brand-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500 disabled:cursor-not-allowed disabled:opacity-50';
 search = ''; lowOnly = false; page = 1; total = 0; private revision = 0;
 ngOnDestroy() { this.revision++; this.historyRevision++; this.resetPhoto(); }
 get pages(): number[] {

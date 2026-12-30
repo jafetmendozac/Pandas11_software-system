@@ -190,6 +190,23 @@ describe('Formulario y presentación de productos', () => {
     expect(component.editing()).toBeFalse();
     expect(sales.savePhoto).not.toHaveBeenCalled();
   });
+  it('mantiene la búsqueda y la categoría al activar el filtro de stock bajo', async () => {
+    TestBed.configureTestingModule({providers: [provideRouter([])]});
+    TestBed.overrideProvider(AuthorizationService, {useValue: {validatedUserId:'catalogo-test', has: () => true}});
+    const fixture = TestBed.createComponent(ProductosComponent);
+    const component = fixture.componentInstance;
+    fixture.detectChanges();
+    await fixture.whenStable();
+    component.search = 'Pelota';
+    component.categoryFilter = 'juguetes';
+    component.activeFilter = 'active';
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.nativeElement.querySelector('input[type="checkbox"]').click();
+    await fixture.whenStable();
+    expect(sales.products.calls.mostRecent().args).toEqual(['Pelota', 1, 10, true, 'juguetes', true]);
+  });
+
   it('evita presentaciones duplicadas y costos sin carga', async () => {
     const component = TestBed.runInInjectionContext(() => new ProductosComponent());
     component.edit(); component.name = 'Pechera'; component.category = 'cat';
