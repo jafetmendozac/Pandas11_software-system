@@ -203,7 +203,7 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
   if(this.pending())return;this.notice.set('');this.adjustError.set('');const revision=++this.detailRevision;this.automaticStarts.clear();this.removedItems.clear();this.formRevision++;this.resetAvailability();this.detailFailed.set(false);this.clientId='';this.notes='';this.internalNotes='';this.detailLoading.set(true);this.formError.set('');this.isOpen.set(true);this.current.set(null);this.items.set([]);this.internalLoaded=false;
   try{
    const a=await this.appointments.get(id);if(revision!==this.detailRevision)return;
-   this.current.set(a);this.scheduleStartTime=this.itemTimeFromInstant(a.starts_at);this.plannedEndTime=this.itemTimeFromInstant(a.ends_at);this.clientId=a.client_id;this.notes=a.client_notes??'';this.cancelReason='';this.items.set(a.items.map(draftItem));this.checks.set({});this.savedFormRevision=this.formRevision;
+   this.current.set(a);this.syncSchedule(a);this.clientId=a.client_id;this.notes=a.client_notes??'';this.cancelReason='';this.items.set(a.items.map(draftItem));this.checks.set({});this.savedFormRevision=this.formRevision;
    this.validateNewItem();
    if(this.authorization.has('appointment_internal.read')){const note=await this.appointments.internal(id);if(revision===this.detailRevision){this.internalNotes=note?.notes??'';this.savedInternalNotes=this.internalNotes;this.internalLoaded=true;}}
   }catch(error){if(revision===this.detailRevision){this.detailFailed.set(true);this.formError.set(workError(error));}}finally{if(revision===this.detailRevision)this.detailLoading.set(false);}
@@ -546,6 +546,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    if(wasNew){this.internalLoaded=this.authorization.has('appointment_internal.read');this.internalNotes='';this.savedInternalNotes='';}
    this.automaticStarts.clear(); this.removedItems.clear();
    this.current.set(a); this.items.set(a.items.map(draftItem));
+   if (!keepSchedule) this.syncSchedule(a);
    this.savedFormRevision = ++this.formRevision;
    this.resetAvailability(); this.adjustError.set('');
    this.validateNewItem();
@@ -562,6 +563,10 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    this.notice.set(wasNew?'Cita creada correctamente.':'Cita actualizada correctamente.');
    this.isOpen.set(false);
   }catch(error){this.formError.set(workError(error));}finally{this.pending.set(false);}
+ }
+ private syncSchedule(a: Appointment): void {
+  this.scheduleStartTime = this.itemTimeFromInstant(a.starts_at);
+  this.plannedEndTime = this.itemTimeFromInstant(a.ends_at);
  }
  itemTimeFromInstant(instant: string): string {
   const time = localLima(instant).slice(11);
@@ -600,7 +605,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    this.resetAvailability();
    const adjusted = this.plannedItems();
    const saved=await this.appointments.save(appointmentInput(this.clientId,this.notes,adjusted),a);
-   this.current.set(saved);this.items.set(saved.items.map(draftItem));this.scheduleStartTime=this.itemTimeFromInstant(saved.starts_at);this.plannedEndTime=this.itemTimeFromInstant(saved.ends_at);this.validateNewItem();this.notice.set('Horario actualizado.');this.formRevision++;this.savedFormRevision=this.formRevision;await this.loadRange();
+   this.current.set(saved);this.items.set(saved.items.map(draftItem));this.syncSchedule(saved);this.validateNewItem();this.notice.set('Horario actualizado.');this.formRevision++;this.savedFormRevision=this.formRevision;await this.loadRange();
   }
   catch(error){this.adjustError.set(workError(error));}finally{this.pending.set(false);}
  }

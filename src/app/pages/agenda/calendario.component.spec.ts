@@ -725,6 +725,27 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(c.checks()).toEqual({});
   expect(api.availability).toHaveBeenCalledTimes(1);
  });
+ it('actualiza el fin confirmado al añadir un servicio con una nota interna pendiente', async () => {
+  const f=await fixture(); const c=f.componentInstance;
+  await c.openAppointment('a');
+  const extra={...draft(),key:'extra',service_id:'extra',duration_minutes:15,start:'2030-07-29T09:00:00'};
+  extra.stages[0].minutes=15;
+  c.items.update(rows=>[...rows,extra]); c.touch(); c.internalNotes='Observación de prueba';
+  const ends_at='2030-07-29T14:15:00Z';
+  const updated={...appointment,version:2,ends_at,items:[appointment.items[0],{
+    ...appointment.items[0],id:'extra',service_id:'extra',duration_minutes:15,
+    stages:[{...appointment.items[0].stages[0],id:'s2',item_id:'extra',starts_at:appointment.ends_at,ends_at}]}]};
+  api.save.and.resolveTo(updated);
+  await c.save(); f.detectChanges();
+  expect(c.isOpen()).toBeTrue();
+  expect(c.plannedEndTime).toBe('09:15');
+  expect(c.scheduleChanged).toBeFalse();
+  api.saveInternal.and.resolveTo({...updated,version:3});
+  await c.saveInternal();
+  expect(c.hasUnsavedChanges).toBeFalse();
+  await c.checkAvailability();
+  expect(api.availability.calls.mostRecent().args[0].ends_local).toBe('2030-07-29T09:15:00');
+ });
  it('mantiene abierta la nota interna al guardar otros cambios y usa la nueva versión', async () => {
   const f=await fixture(); const c=f.componentInstance;
   await c.openAppointment('a');

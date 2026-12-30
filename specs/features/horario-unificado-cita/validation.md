@@ -17,3 +17,7 @@ HUC-02 y HUC-04 (RN-13, RN-15). Al quitar un servicio y editar la hora se guarda
 ### Revisión del 30 de diciembre de 2026
 
 HUC-02, AHS-02 y FTS-03, RN-03 y RN-15. En Chrome Headless se compararon las etapas comprobadas y enviadas de 08:10 a 09:30. Cambiar las horas invalida consultas en vuelo y se quita la aprobación al rechazarse el guardado.
+
+## Horario actualizado junto a la nota interna
+
+HUC-04, F4-11 y RN-15. ChromeHeadless, 58/58 en CalendarioComponent. Añadir 15 minutos de servicio actualiza el fin visible y el consultado de 09:00 a 09:15 aunque la nota interna mantenga abierta la ficha. Se conserva un horario que el usuario sí haya editado para guardarlo con la versión actualizada.
