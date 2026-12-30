@@ -389,4 +389,27 @@ describe('Registro de ventas', () => {
      expect(card).toContain('Verificar');
    });
  });
+ it('oculta saldos y acciones obsoletos si falla la consulta tras verificar un cobro', async () => {
+   const confirmed = {...sale,status:'CONFIRMED',items:[{kind:'PRODUCT'}]} as Sale;
+   const pending = {id:'p',sale_id:sale.id,status:'PENDING',amount:'4'} as SalePayment;
+   const paid: SalePayment = {...pending,status:'PAID'};
+   api.get.and.resolveTo(confirmed);
+   commercial.salePayments.and.resolveTo({rows:[pending],total:1});
+   commercial.saleSummary.and.resolveTo(summary(sale.id));
+   await component.detail(sale);
+   commercial.verifySalePayment.and.resolveTo(paid);
+   commercial.salePayments.and.rejectWith(new Error('Sin conexión'));
+   await component.decidePayment(pending, true);
+   expect(component.paymentState()).toBe('error');
+   expect(component.paymentRows()).toEqual([]);
+   expect(component.paymentSummary()).toBeNull();
+   await component.decidePayment(pending, true);
+   expect(commercial.verifySalePayment).toHaveBeenCalledTimes(1);
+   commercial.salePayments.and.resolveTo({rows:[paid],total:1});
+   commercial.saleSummary.and.resolveTo({...summary(sale.id),product_paid:'4',product_outstanding:'4'});
+   await component.loadPayments(sale.id);
+   expect(component.paymentState()).toBe('idle');
+   expect(component.paymentSummary()?.product_outstanding).toBe('4');
+   expect(component.paymentRows()[0].status).toBe('PAID');
+ });
 });

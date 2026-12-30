@@ -76,3 +76,7 @@ COM-05 y COM-07 (RN-29). Un movimiento sin respuesta impide cerrar su caja. Al c
 ## 2026-12-30 · identificar cobros por fecha, operación y referencia
 
 COM-02 y COM-07 (RN-27). Se muestran la fecha en Lima y las referencias disponibles en cada tarjeta. Con dos cobros Yape por S/ 12 se comprobaron ambos identificadores junto a su acción de verificación. Pasaron las 27 pruebas de Ventas en Chrome Headless.
+
+## 2026-12-30 · invalidar cobros y saldos cuando falla la consulta
+
+COM-02 y COM-07 (RN-27). Al consultar se retira la información anterior. Una recarga fallida permite recuperar los cobros sin repetir la acción financiera. Pasaron las 28 pruebas de Ventas en Chrome Headless, incluida la verificación seguida de error y recuperación.

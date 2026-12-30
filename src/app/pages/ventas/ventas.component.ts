@@ -67,6 +67,7 @@ export class VentasComponent implements OnDestroy {
  disposition: InventoryDisposition | '' = '';
  reason=''; pending:SaleDraftInput|null=null; conflict=false;
  readonly paymentSummary=signal<SalePaymentSummary|null>(null);
+ readonly paymentState = signal<'idle' | 'loading' | 'error'>('idle');
  readonly paymentRows=signal<SalePayment[]>([]);
  paymentPage=1; paymentTotal=0;
  paymentAmount=''; paymentMethod:PaymentMethod='CASH'; operationCode=''; externalRef='';
@@ -135,14 +136,17 @@ export class VentasComponent implements OnDestroy {
  }
  private resetPayments(): void {
    this.paymentRevision++;
+   this.paymentState.set('idle');
    this.paymentSummary.set(null);
    this.paymentRows.set([]);
    this.paymentPage = 1;
    this.paymentTotal = 0;
  }
  async loadPayments(id: string, page = 1): Promise<void> {
-   if (this.selected()?.id !== id || !this.auth.has('sale_payments.read')) return;
-   const revision = ++this.paymentRevision;
+   if (this.selected()?.id !== id || this.pendingPayment || !this.auth.has('sale_payments.read')) return;
+   this.resetPayments();
+   this.paymentState.set('loading');
+   const revision = this.paymentRevision;
    const current = () => revision === this.paymentRevision && this.selected()?.id === id;
    try {
      const [summary, list] = await Promise.all([
@@ -156,11 +160,12 @@ export class VentasComponent implements OnDestroy {
      this.paymentRows.set(list.rows);
      this.paymentPage = page;
      this.paymentTotal = list.total;
-   } catch (e) {
-     if (current()) this.error.set(this.message(e));
+     this.paymentState.set('idle');
+   } catch {
+     if (current()) this.paymentState.set('error');
    }
  }
- async registerPayment(){const s=this.selected();if(!s||this.busy()||!this.auth.has('sale_payments.create'))return;
+ async registerPayment(){const s=this.selected();if(!s||this.busy()||this.paymentState()!=='idle'||!this.auth.has('sale_payments.create'))return;
    if (this.pendingPayment && this.pendingPayment.sale_id !== s.id) return;
    if(!this.pendingPayment){if(!/^\d+(\.\d{1,2})?$/.test(this.paymentAmount)||Number(this.paymentAmount)<=0||this.operationCode.length>120||this.externalRef.length>120){this.error.set('Importe positivo con máximo dos decimales; referencias de hasta 120 caracteres.');return;}
    this.pendingPayment={sale_id:s.id,amount:this.paymentAmount,method:this.paymentMethod,operation_code:this.operationCode.trim()||null,external_ref:this.externalRef.trim()||null,request_id:crypto.randomUUID()};}
@@ -168,7 +173,7 @@ export class VentasComponent implements OnDestroy {
    catch(e){const code=(e as {code?:string}).code;if(code&&/^(22|23|40|42)/.test(code))this.pendingPayment=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
  async decidePayment(p: SalePayment, verify: boolean): Promise<void> {
    const s = this.selected();
-   if (!s || p.sale_id !== s.id || this.pendingPayment || this.busy() || !this.auth.has('sale_payments.verify')) return;
+   if (!s || this.paymentState() !== 'idle' || p.sale_id !== s.id || this.pendingPayment || this.busy() || !this.auth.has('sale_payments.verify')) return;
    const reason = this.rejectionReasons[p.id]?.trim();
    if (!verify && !reason) {
      this.error.set('Escribe el motivo del rechazo.');
