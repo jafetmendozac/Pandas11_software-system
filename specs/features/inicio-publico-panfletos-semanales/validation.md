@@ -37,3 +37,7 @@ Recorrido representativo: OWNER entra a Configuración → Panfletos, elige el d
 ## Límites y estado final
 
 No se inspeccionó ni modificó el proyecto Supabase remoto. Las siete posiciones locales quedaron vacías y sin publicar después de la prueba; el negocio debe aportar y cargar imágenes autorizadas cuando adopte la migración. No se esperaron cinco minutos para medir la caducidad real de una URL firmada; el servicio la solicita por 300 segundos y la renueva al abrir el diálogo. No hubo pruebas con usuarios ni auditoría de accesibilidad automatizada completa.
+
+## Editor de panfletos — 2026-12-30
+
+PS-03 y PS-07, RN-31. Se retiró la importación de `RouterLink` que la plantilla no utilizaba. El botón para volver a Configuración conserva la navegación con `Router`. La compilación de producción dejó de emitir NG8113 y las pruebas del editor pasaron en ChromeHeadless. El ajuste no cambia permisos, almacenamiento ni publicación.

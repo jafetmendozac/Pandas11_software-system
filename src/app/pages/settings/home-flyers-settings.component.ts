@@ -1,6 +1,6 @@
 import { Component, ElementRef, OnDestroy, OnInit, ViewChild, computed, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router } from '@angular/router';
 import { AuthorizationService } from '../../shared/services/authorization.service';
 import { HomeFlyersService } from '../../shared/services/home-flyers.service';
 import { HOME_FLYER_DAYS, HomeFlyer, weekdayInLima } from '../../shared/services/home-flyers.models';
@@ -21,7 +21,7 @@ interface PendingSave {
 
 @Component({
   selector: 'app-home-flyers-settings', standalone: true,
-  imports: [FormsModule, RouterLink, PageBreadcrumbComponent, ComponentCardComponent, A11yModule, ModalComponent],
+  imports: [FormsModule, PageBreadcrumbComponent, ComponentCardComponent, A11yModule, ModalComponent],
   templateUrl: './home-flyers-settings.component.html',
 })
 export class HomeFlyersSettingsComponent implements OnInit, OnDestroy {
