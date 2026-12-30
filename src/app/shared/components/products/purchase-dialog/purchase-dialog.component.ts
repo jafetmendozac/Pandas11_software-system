@@ -132,14 +132,21 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
     try {
       const result = await this.api.costs(this.product.id, page);
       if (revision !== this.revision) return;
-      this.costs.set(result); this.page = page; this.price = result.price;
+      const previous = this.costs();
+      const editing = previous && previous.product_id === result.product_id && this.price !== previous.price;
+      if (!editing) {
+        this.price = result.price;
+      } else if (previous.price !== result.price) {
+        this.error.set('El precio vigente cambió. Conservamos tu importe. Revisa ambos precios antes de guardar.');
+      }
+      this.costs.set(result); this.page = page;
     } catch (e) { if (revision === this.revision) this.error.set(this.message(e)); }
     finally { if (revision === this.revision) this.loading.set(false); }
   }
   useSuggested(): void { this.price = this.costs()?.suggested_price ?? this.price; }
   async savePrice(): Promise<void> {
     const costs = this.costs();
-    if (!this.product || !costs || this.busy() || !this.auth.has('products.manage')) return;
+    if (!this.product || !costs || this.busy() || this.loading() || !this.auth.has('products.manage')) return;
     if (!this.pendingPrice) {
       if (!/^\d{1,12}(\.\d{1,2})?$/.test(this.price)) { this.error.set('Indica un precio con hasta dos decimales.'); return; }
       this.pendingPrice = {expected: costs.price, price: this.price};
@@ -147,6 +154,8 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
     this.busy.set(true); this.error.set(''); this.notice.set('');
     try {
       await this.api.setPrice(this.product.id, this.pendingPrice.expected, this.pendingPrice.price);
+      this.price = this.pendingPrice.price;
+      this.costs.set({...costs, price: this.price});
       this.pendingPrice = null; this.changed.emit('Precio de venta guardado.'); await this.loadCosts(this.page);
       this.notice.set('Precio de venta guardado.');
     } catch (e) {

@@ -109,4 +109,23 @@ describe('Compras y precio de venta', () => {
     await component.savePurchase();
     expect(component.pending).toBeNull(); expect(component.lines[0].quantity).toBe(2);
   });
+  it('conserva el precio escrito al paginar y avisa si cambia el precio vigente', async () => {
+    component.product = {id:'p'} as Product;
+    const costs: PurchaseCosts = {product_id:'p', name:'Champú', price:'29', purchase_count:12,
+      average_cost:'15', suggested_price:'30', rows:[]};
+    api.costs.and.resolveTo(costs);
+    await component.loadCosts(); component.price = '32.50';
+    await component.loadCosts(2);
+    expect(component.page).toBe(2);
+    expect(component.price).toBe('32.50');
+    api.costs.and.resolveTo({...costs, price:'30'});
+    await component.loadCosts(1);
+    expect(component.price).toBe('32.50');
+    expect(component.costs()?.price).toBe('30');
+    expect(component.error()).toContain('precio vigente cambió');
+    expect(api.setPrice).not.toHaveBeenCalled();
+    api.costs.and.resolveTo({...costs, price:'32.50'});
+    await component.savePrice();
+    expect(api.setPrice).toHaveBeenCalledOnceWith('p','30','32.50');
+  });
 });
