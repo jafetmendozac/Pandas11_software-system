@@ -33,6 +33,36 @@ describe('MascotasTableComponent: formulario', () => {
     expect(create.calls.mostRecent().args[0].breed_id).toBe('raza-1');
   });
 
+  it('mantiene la lista y solo desbloquea los formularios cuyas opciones se recuperan', async () => {
+    const clients = jasmine.createSpy().and.rejectWith(new Error('Red'));
+    const breeds = jasmine.createSpy().and.rejectWith(new Error('Red'));
+    const search = jasmine.createSpy().and.resolveTo({rows:[{id:'1',name:'Luna',client_id:'interno',client_name:'Ana'}],total:1});
+    TestBed.configureTestingModule({providers:[
+      provideRouter([]),
+      {provide: AuthorizationService, useValue:{has: () => true}},
+      {provide: ClientesService, useValue:{getAll:clients}},
+      {provide: PetBreedsService, useValue:{getAll:breeds}},
+      {provide: MascotasService, useValue:{search}},
+    ]});
+    const fixture = TestBed.createComponent(MascotasTableComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const table: PersonalizedTable = fixture.debugElement.query(By.directive(PersonalizedTable)).componentInstance;
+    expect(fixture.nativeElement.textContent).toContain('cargar los clientes');
+    expect(fixture.nativeElement.textContent).toContain('cargar las razas');
+    expect(fixture.nativeElement.textContent).not.toContain('interno');
+    expect(table.allowEdit).toBeFalse();
+    expect(table.allowCreate).toBeFalse();
+    breeds.and.resolveTo([]);
+    await fixture.componentInstance.retryOptions(); fixture.detectChanges();
+    expect(table.allowEdit).toBeTrue();
+    expect(table.allowCreate).toBeFalse();
+    clients.and.resolveTo([{id:'interno',first_name:'Ana'}]);
+    await fixture.componentInstance.retryOptions(); fixture.detectChanges();
+    expect(table.allowCreate).toBeTrue();
+    expect(search).toHaveBeenCalledTimes(1);
+    expect(breeds).toHaveBeenCalledTimes(2);
+  });
+
   it('muestra una sola raza y los tres campos booleanos como radio', async () => {
     const pets = { search: jasmine.createSpy().and.resolveTo({ rows: [], total: 0 }) };
     TestBed.configureTestingModule({

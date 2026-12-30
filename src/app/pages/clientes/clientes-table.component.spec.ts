@@ -9,6 +9,29 @@ import { ProfilesService } from '../../shared/services/profiles.service';
 import { ClientesTableComponent } from './clientes-table.component';
 
 describe('ClientesTableComponent: ficha por ruta', () => {
+  it('conserva el aviso de perfiles y evita editar UUID al fallar las opciones', async () => {
+    const getAll = jasmine.createSpy().and.rejectWith(new Error('Sin red'));
+    const search = jasmine.createSpy().and.resolveTo({rows:[{id:'1',first_name:'Ana',profile_id:'id-interno'}],total:1});
+    TestBed.configureTestingModule({providers:[
+      provideRouter([]),
+      {provide: AuthorizationService, useValue:{has: () => true}},
+      {provide: ProfilesService, useValue:{getAll}},
+      {provide: ClientesService, useValue:{search}},
+    ]});
+    const fixture = TestBed.createComponent(ClientesTableComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const table: PersonalizedTable = fixture.debugElement.query(By.directive(PersonalizedTable)).componentInstance;
+    expect(fixture.nativeElement.textContent).toContain('perfiles vinculables');
+    expect(fixture.nativeElement.textContent).not.toContain('id-interno');
+    expect(table.allowEdit).toBeFalse();
+    expect(table.allowCreate).toBeFalse();
+    getAll.and.resolveTo([]);
+    await fixture.componentInstance.loadProfiles(); fixture.detectChanges();
+    expect(table.allowEdit).toBeTrue();
+    expect(table.allowCreate).toBeTrue();
+    expect(search).toHaveBeenCalledTimes(1);
+  });
+
   it('abre la ficha del cliente y conserva el contexto del listado', () => {
     TestBed.configureTestingModule({
       imports: [ClientesTableComponent],

@@ -21,6 +21,12 @@ export class MascotasTableComponent implements OnInit {
     total = 0;
     archived = false;
     errorMessage = '';
+    clientsState: 'loading' | 'ready' | 'error' = 'loading';
+    breedsState: 'loading' | 'ready' | 'error' = 'loading';
+    readonly names = {
+        client_id: (_value: unknown, row: TableRow) => String(row['client_name'] || 'Sin información'),
+        breed_id: (_value: unknown, row: TableRow) => String(row['breed_name'] || 'Sin raza indicada'),
+    };
     loading = false;
     query: PageQuery = { search: '', page: 1, size: 10 };
     private revision = 0;
@@ -154,23 +160,29 @@ export class MascotasTableComponent implements OnInit {
             page: Number.isInteger(page) && page > 0 ? page : 1,
             size: tablePageSize(this.route.snapshot.queryParamMap.get('size')),
         };
-        if (this.authorization.has('pets.manage')) {
-            try {
-                const clients = await this.clients.getAll();
-                this.columns = this.columns.map(c => c.key === 'client_id' ? { ...c, options: [{ label: 'Selecciona un cliente', value: '' }, ...clients.map(client => ({ label: `${client.first_name} ${client.last_name ?? ''}`, value: client.id }))] } : c);
-            }
-            catch {
-                this.errorMessage = 'No se pudieron cargar los clientes.';
-            }
-        }
+        await Promise.all([this.loadClientOptions(), this.reloadBreedOptions(), this.loadPets()]);
+    }
+    private async loadClientOptions(): Promise<void> {
+        if (!this.authorization.has('pets.manage')) return;
+        this.clientsState = 'loading';
         try {
-            const breedRows = await this.petBreeds.getAll();
-            this.columns = this.columns.map(c => c.key === 'breed_id' ? { ...c, options: [{ label: 'Otro', value: '' }, ...breedRows.map(b => ({ label: b.name, value: b.id }))] } : c);
+            const clients = await this.clients.getAll();
+            this.columns = this.columns.map(c => c.key === 'client_id' ? { ...c, options: [
+                { label: 'Selecciona un cliente', value: '' },
+                ...clients.map(client => ({ label: `${client.first_name} ${client.last_name ?? ''}`, value: client.id })),
+            ] } : c);
+            this.clientsState = 'ready';
+        } catch {
+            this.clientsState = 'error';
+        } finally {
+            this.cdr.markForCheck();
         }
-        catch {
-            this.errorMessage = 'No se pudieron cargar las razas.';
-        }
-        await this.loadPets();
+    }
+    async retryOptions(): Promise<void> {
+        await Promise.all([
+            this.clientsState === 'error' ? this.loadClientOptions() : undefined,
+            this.breedsState === 'error' ? this.reloadBreedOptions() : undefined,
+        ]);
     }
     async loadPets(query = this.query): Promise<void> {
         this.query = query;
@@ -208,6 +220,8 @@ export class MascotasTableComponent implements OnInit {
         if (this.archived || !this.authorization.has('pets.manage'))
             throw new Error('Operación no permitida.');
         if (mode === 'create' || mode === 'update') {
+            if (this.breedsState !== 'ready' || (mode === 'create' && this.clientsState !== 'ready'))
+                throw new Error('Carga las opciones del formulario antes de guardar.');
             const breedId = row['breed_id'] ?? '';
             const customName = this.formatName(String(row['breed_custom_name'] ?? ''));
             if (!breedId && customName) {
@@ -242,11 +256,16 @@ export class MascotasTableComponent implements OnInit {
     };
 
     private async reloadBreedOptions(): Promise<void> {
+        this.breedsState = 'loading';
         try {
             const breedRows = await this.petBreeds.getAll();
             this.columns = this.columns.map(c => c.key === 'breed_id' ? { ...c, options: [{ label: 'Otro', value: '' }, ...breedRows.map(b => ({ label: b.name, value: b.id }))] } : c);
+            this.breedsState = 'ready';
+        } catch {
+            this.breedsState = 'error';
+        } finally {
+            this.cdr.markForCheck();
         }
-        catch { /* no bloquea si falla la recarga de opciones */ }
     }
 
     private formatName(value: string): string {

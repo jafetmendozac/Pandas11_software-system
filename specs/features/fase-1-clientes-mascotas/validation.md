@@ -124,3 +124,7 @@ ChromeHeadless, 7/7 entre servicio y ficha con Storage simulado. Sin cambios en 
 ## Estado de la foto tras una escritura confirmada
 
 F1-09 y migración 20261106130000. ChromeHeadless, 10/10 entre ficha y servicio. La ficha aplica la ruta confirmada, retira la vista previa obsoleta y distingue avisos de limpieza y firma. El retiro comprueba también la ruta de la foto actual. La limpieza fallida puede dejar un archivo privado desvinculado.
+
+## Opciones de edición independientes del listado
+
+F1-03, F1-09 y CR-04. ChromeHeadless, 10/10 en las tablas de Mascotas y Clientes. Un error en clientes, razas o perfiles persiste aunque la búsqueda tenga éxito. El reintento solicita solo las opciones pendientes. Los formularios que las necesitan permanecen bloqueados sin exponer un campo de texto para el identificador.

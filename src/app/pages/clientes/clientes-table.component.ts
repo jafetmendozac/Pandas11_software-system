@@ -24,6 +24,8 @@ export class ClientesTableComponent implements OnInit {
     archived = false;
     loading = false;
     errorMessage = '';
+    profilesState: 'loading' | 'ready' | 'error' = 'loading';
+    readonly unavailableProfiles = { profile_id: (id: unknown) => id ? 'Perfil vinculado' : 'Sin perfil' };
     query: PageQuery = { search: '', page: 1, size: 10 };
     private revision = 0;
     columns: TableColumn[] = [
@@ -106,18 +108,26 @@ export class ClientesTableComponent implements OnInit {
             page: Number.isInteger(page) && page > 0 ? page : 1,
             size: tablePageSize(this.route.snapshot.queryParamMap.get('size')),
         };
-        if (this.authorization.has('profiles.read')) {
-            try {
-                const profiles = await this.profiles.getAll();
-                this.columns = this.columns.map(c => c.key === 'profile_id' ? { ...c, options: [{ label: 'Sin perfil', value: '' }, ...profiles.map(p => ({ label: profileLabel(p), value: p.id }))] } : c);
-            }
-            catch {
-                this.errorMessage = 'No se pudieron cargar los perfiles vinculables.';
-            }
-        }
-        else
+        await Promise.all([this.loadProfiles(), this.loadClients()]);
+    }
+    async loadProfiles(): Promise<void> {
+        if (!this.authorization.has('profiles.read')) {
             this.columns = this.columns.filter(c => c.key !== 'profile_id');
-        await this.loadClients();
+            this.profilesState = 'ready';
+            return;
+        }
+        this.profilesState = 'loading';
+        try {
+            const profiles = await this.profiles.getAll();
+            this.columns = this.columns.map(c => c.key === 'profile_id' ? { ...c, options: [
+                { label: 'Sin perfil', value: '' }, ...profiles.map(p => ({ label: profileLabel(p), value: p.id })),
+            ] } : c);
+            this.profilesState = 'ready';
+        } catch {
+            this.profilesState = 'error';
+        } finally {
+            this.cdr.markForCheck();
+        }
     }
     async loadClients(query = this.query): Promise<void> {
         this.query = query;
@@ -150,6 +160,8 @@ export class ClientesTableComponent implements OnInit {
     readonly saveClient = async (row: TableRow, mode: 'create' | 'update' | 'delete'): Promise<void> => {
         if (this.selfService || this.archived || !this.authorization.has('clients.manage'))
             throw new Error('Operación no permitida.');
+        if (mode !== 'delete' && this.profilesState !== 'ready')
+            throw new Error('Carga las opciones de perfil antes de guardar.');
         await (mode === 'create' ? this.clients.create(row) : mode === 'update' ? this.clients.update(row) : this.clients.remove(row));
         if (mode !== 'update') {
             this.query = { ...this.query, page: 1 };
