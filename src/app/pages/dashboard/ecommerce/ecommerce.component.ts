@@ -4,7 +4,7 @@ import { ChangeDetectionStrategy, Component, DestroyRef, computed, effect, injec
 import { RouterLink } from '@angular/router';
 import {
   ApexAxisChartSeries, ApexChart, ApexDataLabels, ApexLegend, ApexPlotOptions,
-  ApexTooltip, ApexXAxis, NgApexchartsModule,
+  ApexResponsive, ApexTooltip, ApexXAxis, NgApexchartsModule,
 } from 'ng-apexcharts';
 import { AuthorizationService } from '../../../shared/services/authorization.service';
 import { DashboardAnalyticsService } from '../../../shared/services/dashboard-analytics.service';
@@ -95,6 +95,10 @@ export class EcommerceComponent {
   readonly trendChart: ApexChart = { type: 'bar', height: 320, toolbar: { show: false }, fontFamily: 'Outfit, sans-serif' };
   readonly rankChart: ApexChart = { type: 'bar', height: 280, toolbar: { show: false }, fontFamily: 'Outfit, sans-serif' };
   readonly trendPlot: ApexPlotOptions = { bar: { columnWidth: '55%', borderRadius: 4 } };
+  readonly rankResponsive: ApexResponsive[] = [{
+    breakpoint: 480,
+    options: { chart: { height: 220 }, yaxis: { labels: { maxWidth: 92 } } },
+  }];
   readonly rankPlot: ApexPlotOptions = { bar: { horizontal: true, borderRadius: 4 } };
   readonly dataLabels: ApexDataLabels = { enabled: false };
   readonly legend: ApexLegend = { show: true, position: 'top' };

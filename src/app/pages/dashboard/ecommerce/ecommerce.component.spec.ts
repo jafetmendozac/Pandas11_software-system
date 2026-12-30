@@ -11,6 +11,7 @@ import { EcommerceComponent } from './ecommerce.component';
 class FakeChartComponent {
   @Input() series: unknown;
   @Input() chart: unknown;
+  @Input() responsive: unknown;
   @Input() xaxis: unknown;
   @Input() plotOptions: unknown;
   @Input() dataLabels: unknown;
@@ -72,6 +73,23 @@ describe('Dashboard de analítica', () => {
     expect(text).not.toContain('Monthly Target');
     expect(fixture.componentInstance.trendSeries()[0].data).toEqual([12.5]);
     expect(fixture.componentInstance.trendSeries()[1].data).toEqual([8.3]);
+  });
+
+  it('conserva el nombre completo y la cantidad en la lista aunque se acorte la etiqueta del gráfico', async () => {
+    const data = report();
+    const name = 'Arnés'.repeat(22);
+    data.products = [{product_id:'long', name, quantity:12345}];
+    analytics.and.resolveTo(data);
+    const fixture = await mount();
+    const root = fixture.nativeElement as HTMLElement;
+    root.style.display = 'block';
+    root.style.width = '288px';
+    const values = root.querySelectorAll('ol li');
+    const last = values[values.length - 1];
+    expect(last.querySelector('span')?.textContent).toBe(name);
+    expect(last.querySelector('strong')?.textContent).toBe('12345');
+    expect(last.querySelector('strong')!.getBoundingClientRect().right)
+      .toBeLessThanOrEqual(root.getBoundingClientRect().right + 1);
   });
 
   it('conserva acceso operativo a STAFF sin llamar a la RPC financiera', async () => {
