@@ -31,4 +31,16 @@ describe('MultiSelectComponent', () => {
     expect(emit).not.toHaveBeenCalled();
     expect(fixture.componentInstance.selectedOptions).toEqual(['a']);
   });
+  it('reutiliza la etiqueta al sustituir el único servicio y quita el valor actualizado', () => {
+    const fixture = TestBed.createComponent(MultiSelectComponent);
+    fixture.componentRef.setInput('options', [{value:'a',text:'Baño'}, {value:'b',text:'Corte'}]);
+    fixture.componentRef.setInput('selected',['a']); fixture.detectChanges();
+    const remove = fixture.nativeElement.querySelector('button button') as HTMLButtonElement;
+    fixture.componentRef.setInput('selected',['b']); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('button button')).toBe(remove);
+    expect(remove.parentElement?.textContent).toContain('Corte');
+    const emit = spyOn(fixture.componentInstance.selectionChange,'emit');
+    remove.click();
+    expect(emit).toHaveBeenCalledWith([]);
+  });
 });

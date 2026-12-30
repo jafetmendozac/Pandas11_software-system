@@ -21,3 +21,7 @@ Se conservan el selector de archivos del sistema, las reglas de negocio y los co
 ## Calendario en español — 2026-12-30
 
 CA2. Los cuatro componentes que usan la traducción española de Flatpickr importan su versión ESM. La declaración local reutiliza los tipos distribuidos con el paquete. Las estadísticas de la compilación de producción solo incluyen `flatpickr/dist/esm/l10n/es.js` para ese idioma. Una prueba del calendario comprueba el mes «Abril» y el lunes como primer día de la semana. No se modificaron las dependencias ni la lista de excepciones CommonJS.
+
+### Revisión del 30 de diciembre de 2026
+
+F4-UI-03. Se localizó NG0956 al reemplazar la única selección en MultiSelectComponent. Chrome Headless verificó que el elemento visual se reutiliza por posición y que su acción de quitar actúa sobre el nuevo valor. Las opciones disponibles mantienen su identidad por valor.
