@@ -275,6 +275,11 @@
 						<p class="text-sm text-gray-600 dark:text-gray-300">Registrar un cobro no confirma su recepción. El propietario verifica el cobro con <a routerLink="/caja" class="font-medium text-brand-600 underline underline-offset-2 dark:text-brand-400">caja abierta</a>.</p>
 						@for (p of paymentRows(); track p.id) {
 							<article class="space-y-2 border-t border-brand-200 pt-3 text-sm dark:border-brand-500/30"><strong>S/ {{money(p.amount)}} · {{paymentMethods[p.method]}} · {{paymentStatuses[p.status]}}</strong>
+								<div class="space-y-1 break-words text-sm text-gray-700 dark:text-gray-200">
+									<p>Registrado el {{date(p.created_at)}} (Lima)</p>
+									@if (p.operation_code) { <p>Operación: {{p.operation_code}}</p> }
+									@if (p.external_ref) { <p>Referencia: {{p.external_ref}}</p> }
+								</div>
 								@if (p.rejection_reason) { <p>Motivo del rechazo: {{p.rejection_reason}}</p> }
 								@if (p.status === 'PENDING' && auth.has('sale_payments.verify')) {
 									<div class="flex flex-wrap gap-2"><button type="button" class="rounded-lg bg-success-600 px-3 py-2 font-medium text-white hover:bg-success-700 disabled:opacity-50" (click)="decidePayment(p, true)" [disabled]="busy() || !!pendingPayment">Verificar</button><label class="min-w-48 flex-1">Motivo de rechazo<input aria-label="Motivo de rechazo" [(ngModel)]="rejectionReasons[p.id]" [class]="field + ' mt-1'" maxlength="500" [disabled]="busy() || !!pendingPayment" /></label><button type="button" class="rounded-lg border border-error-600 px-3 py-2 font-medium text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" (click)="decidePayment(p, false)" [disabled]="busy() || !!pendingPayment">Rechazar</button></div>

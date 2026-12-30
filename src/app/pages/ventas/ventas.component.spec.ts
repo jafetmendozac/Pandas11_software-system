@@ -368,4 +368,25 @@ describe('Registro de ventas', () => {
   fixture.destroy();
  });
 
+ it('distingue cobros del mismo importe y método antes de verificarlos', async () => {
+   const fixture = TestBed.createComponent(VentasComponent);
+   fixture.detectChanges(); await fixture.whenStable();
+   const view = fixture.componentInstance;
+   api.get.and.resolveTo({...sale, status:'CONFIRMED', appointment_id:null, created_at:'2026-12-29T16:00:00Z',
+     total:'24', service_total:'0', product_total:'24', confirmed_product_payments:'0', confirmed_appointment_payments:'0',
+     items:[{kind:'PRODUCT', unit_price:'24', line_total:'24', quantity:1}]} as Sale);
+   const rows = ['1','2'].map(n => ({id:n, sale_id:sale.id, amount:'12', method:'YAPE', status:'PENDING',
+     operation_code:'OP-'+n, external_ref:'REF-'+n, created_at:'2026-12-29T1'+n+':00:00Z'} as SalePayment));
+   commercial.salePayments.and.resolveTo({rows,total:2});
+   await view.detail(sale); fixture.detectChanges();
+   const cards = (fixture.nativeElement as HTMLElement).querySelectorAll('[aria-labelledby="sale-product-payments-title"] article');
+   expect(cards.length).toBe(2);
+   rows.forEach((p,i) => {
+     const card = cards[i].textContent!;
+     expect(card).toContain(view.date(p.created_at));
+     expect(card).toContain(p.operation_code!);
+     expect(card).toContain(p.external_ref!);
+     expect(card).toContain('Verificar');
+   });
+ });
 });

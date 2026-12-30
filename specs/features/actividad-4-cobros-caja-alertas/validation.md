@@ -72,3 +72,7 @@ La suite completa pasó 290 de 290 pruebas. La compilación de producción termi
 ## 2026-12-30 · aislar movimientos pendientes por sesión
 
 COM-05 y COM-07 (RN-29). Un movimiento sin respuesta impide cerrar su caja. Al cambiar de sesión se limpia el formulario y al regresar se recupera la solicitud original, incluso si otro usuario ya cerró esa caja. Pasaron las 6 pruebas de Caja en Chrome Headless.
+
+## 2026-12-30 · identificar cobros por fecha, operación y referencia
+
+COM-02 y COM-07 (RN-27). Se muestran la fecha en Lima y las referencias disponibles en cada tarjeta. Con dos cobros Yape por S/ 12 se comprobaron ambos identificadores junto a su acción de verificación. Pasaron las 27 pruebas de Ventas en Chrome Headless.
