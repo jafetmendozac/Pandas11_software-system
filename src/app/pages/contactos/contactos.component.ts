@@ -155,9 +155,13 @@ export class ContactosComponent implements OnDestroy {
       await this.service.record({client: row.client_id, appointment: row.appointment_id, kind: row.kind,
         channel: this.channel, result: this.result, note: this.note, requestId: this.pendingRequest});
       this.pendingRequest = null;
-      this.success.set('Intento registrado. La lista se actualizó.');
+      this.result = '';
+      this.note = '';
+      this.selected = null;
+      this.success.set('Intento registrado.');
       await this.load(this.page);
-      if (!this.selected) this.restoreTriggerFocus();
+      if (this.error()) this.error.set('No se pudo actualizar la lista. Pulsa «Buscar» para volver a consultarla.');
+      this.restoreTriggerFocus();
     } catch (e) {
       const code = (e as {code?: string} | null)?.code;
       if (code === '23505' || code === '22023' || code === '42501') {

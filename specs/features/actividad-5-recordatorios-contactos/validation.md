@@ -71,3 +71,7 @@ RC-05 y RC-06 (RN-39). Ante un rechazo del servidor se permite cerrar o corregir
 ### Revisión del 30 de diciembre de 2026
 
 RC-04 y RN-38. Chrome Headless verificó que al revocar se retira WhatsApp de las citas del cliente incluso al perder la respuesta. Solo la consulta posterior puede volver a habilitarlo. No se enviaron mensajes.
+
+### Revisión del 30 de diciembre de 2026
+
+RN-39, RC-05 y RC-06. En Chrome Headless se simuló un intento sin respuesta ya registrado seguido de una consulta fallida. Se comprobó un solo envío y la apertura de un formulario limpio para un intento posterior.

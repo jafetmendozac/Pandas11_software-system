@@ -205,4 +205,19 @@ describe('Lista por contactar', () => {
     await component.load();
     expect(component.selected?.whatsapp_allowed).toBeTrue();
   });
+  it('cierra un intento confirmado sin respuesta aunque falle la actualización de la lista', async () => {
+    const fixture = TestBed.createComponent(ContactosComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const c = fixture.componentInstance;
+    c.choose(row); c.result = 'NO_ANSWER'; c.note = 'Primer intento';
+    list.and.rejectWith(new Error('Sin red'));
+    await c.saveAttempt(); fixture.detectChanges();
+    expect(c.success()).toBe('Intento registrado.');
+    expect(c.error()).toContain('Buscar');
+    expect(c.result).toBe(''); expect(c.selected).toBeNull();
+    await c.saveAttempt(); expect(record).toHaveBeenCalledTimes(1);
+    list.and.resolveTo({rows:[{...row,attempted:true}], total:1, today:'2026-10-29'});
+    await c.load(); c.choose(c.rows()[0]);
+    expect(c.note).toBe(''); expect(c.result).toBe('');
+  });
 });
