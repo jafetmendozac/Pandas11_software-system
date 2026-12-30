@@ -274,7 +274,7 @@ export class VentasComponent implements OnDestroy {
  async create(){
  if(this.busy() || this.pendingPayment || !this.auth.has('sales.manage'))return;
  if(!this.pending){
-   if (!this.clientId && (this.appointmentId || this.clientPickerOpen)) {
+   if (this.clientPickerOpen || (!this.clientId && this.appointmentId)) {
      this.error.set('Selecciona un cliente o elige Venta de mostrador para vender solo productos.'); return;
    }
    if (!this.appointmentId && !this.lines.length) { this.error.set('Añade al menos un producto o vincula una cita completada.'); return; }

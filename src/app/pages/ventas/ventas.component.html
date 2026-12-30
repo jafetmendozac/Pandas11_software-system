@@ -40,10 +40,18 @@
             } @else {
               <button type="button" [class]="button" (click)="useCounter()">Venta de mostrador sin cliente</button>
             }
-						@if (clientId && !clientPickerOpen) {
+						@if (clientPickerOpen) {
+              <p role="status" class="text-sm text-gray-600 dark:text-gray-300">Completa la selección de cliente antes de guardar.</p>
+              @if (clientId) {
+                <button type="button" [class]="button" (click)="clientPickerOpen=false">Conservar cliente actual</button>
+              }
+              @if (optionKind !== 'clients') {
+                <button type="button" [class]="button" (click)="showClients()">Volver a elegir cliente</button>
+              }
+            } @else if (clientId) {
 							<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:hover:bg-gray-800" (click)="showClients()">Cambiar cliente</button>
 						}
-						@if (optionKind === 'clients' && (!clientId || clientPickerOpen)) {
+						@if (optionKind === 'clients' && clientPickerOpen) {
 							<form (ngSubmit)="options('clients', 1)" class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
 								<label for="sale-client-search" class="sr-only">Buscar cliente</label>
 								<input id="sale-client-search" name="options" [(ngModel)]="optionSearch" [class]="field" placeholder="Nombre del cliente" autocomplete="off" />
@@ -168,7 +176,7 @@
 					<p class="text-sm text-gray-600 dark:text-gray-300">Al guardar el borrador verás el total definitivo. Al confirmar la venta se descuentan las unidades. Registra el cobro por separado.</p>
 					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
 						<button type="button" class="min-h-11 rounded-lg border border-gray-300 px-4 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="creating.set(false)" [disabled]="busy() || !!pending">Cancelar</button>
-						<button type="button" class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" (click)="create()" [disabled]="busy()">{{pending ? 'Reintentar mismo envío' : 'Guardar borrador'}}</button>
+						<button type="button" class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" (click)="create()" [disabled]="busy() || (clientPickerOpen && !pending)">{{pending ? 'Reintentar mismo envío' : 'Guardar borrador'}}</button>
 					</div>
 				</section>
 			</section>

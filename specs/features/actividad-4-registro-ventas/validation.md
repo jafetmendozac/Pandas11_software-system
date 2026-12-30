@@ -65,3 +65,7 @@ RV-08 y RN-27. Pasaron las 19 pruebas de Ventas en ChromeHeadless. Se simuló un
 ## Mantener accesible el reintento del borrador pendiente — 2026-12-29
 
 RV-08. Pasaron las 23 pruebas de Ventas en ChromeHeadless. Una prueba del formulario comprueba el estado efectivo de los botones tras una respuesta perdida. Solo el reintento queda operativo en la revisión y su clic real vuelve a enviar el mismo UUID y contenido.
+
+### Revisión del 30 de diciembre de 2026
+
+RV-02, RV-09 y RN-49. Chrome Headless verificó que al pasar de elegir o cambiar cliente a productos se puede reabrir el selector. Se impide enviar al cliente anterior sin confirmarlo y se conserva el artículo al elegir otro cliente. Mostrador sigue admitiendo productos sin cliente.

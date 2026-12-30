@@ -33,7 +33,7 @@ describe('Registro de ventas', () => {
   commercial.salePayments.and.resolveTo({rows:[],total:0});
   payments = jasmine.createSpyObj<PaymentsService>('PaymentsService', ['summary']);
   payments.summary.and.resolveTo(appointment);
-  TestBed.configureTestingModule({providers:[provideRouter([]),{provide:PaymentsService,useValue:payments},{provide:SalesService,useValue:api},{provide:CommercialService,useValue:commercial},{provide:AuthorizationService,useValue:{has:()=>true}},{provide:ClientesService,useValue:{}}]});
+  TestBed.configureTestingModule({providers:[provideRouter([]),{provide:PaymentsService,useValue:payments},{provide:SalesService,useValue:api},{provide:CommercialService,useValue:commercial},{provide:AuthorizationService,useValue:{has:()=>true}},{provide:ClientesService,useValue:{search:async()=>({rows:[],total:0})}}]});
   component=TestBed.runInInjectionContext(()=>new VentasComponent());
  });
  it('descarta cobros antiguos y nunca verifica ni rechaza cobros de otra venta', async () => {
@@ -411,5 +411,24 @@ describe('Registro de ventas', () => {
    expect(component.paymentState()).toBe('idle');
    expect(component.paymentSummary()?.product_outstanding).toBe('4');
    expect(component.paymentRows()[0].status).toBe('PAID');
+ });
+ it('permite retomar la selección tras añadir productos y exige resolver el cambio de cliente', async () => {
+   const fixture=TestBed.createComponent(VentasComponent);
+   fixture.detectChanges(); await fixture.whenStable();
+   const c=fixture.componentInstance;
+   c.start(); c.showClients(); await c.options('products');
+   c.add({id:'p',name:'Pelota',price:'4',quantity:2,active:true} as Product);
+   fixture.detectChanges();
+   const root=fixture.nativeElement as HTMLElement;
+   const resume=()=>[...root.querySelectorAll('button')].find(b=>b.textContent?.trim()==='Volver a elegir cliente')!;
+   resume().click(); fixture.detectChanges();
+   expect(root.querySelector('#sale-client-search')).not.toBeNull();
+   c.chooseClient({id:'a',first_name:'Ana'} as never);
+   c.showClients(); await c.options('products'); fixture.detectChanges();
+   await c.create(); expect(api.createDraft).not.toHaveBeenCalled();
+   resume().click(); c.chooseClient({id:'b',first_name:'Luis'} as never);
+   api.createDraft.and.resolveTo(sale); await c.create();
+   expect(api.createDraft.calls.first().args[0].client_id).toBe('b');
+   expect(api.createDraft.calls.first().args[0].products).toEqual([{product_id:'p',quantity:1}]);
  });
 });
