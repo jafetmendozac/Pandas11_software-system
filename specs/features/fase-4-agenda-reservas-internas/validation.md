@@ -166,3 +166,7 @@ F4-UI-01 y RN-01/RN-13. ChromeHeadless, 57/57 en CalendarioComponent. Una cita d
 ## Diagnóstico de disponibilidad
 
 F4-06, F4-11 y FTS03. ChromeHeadless, 61/61 en CalendarioComponent. Si una segunda consulta falla o una reserva es rechazada por ocupación, se retiran el detalle habilitado y el resumen anteriores. Las respuestas tardías se descartan mediante la revisión de horario.
+
+## Filtros en móvil y tablet
+
+UX55-06 y RN-01. En Chrome táctil simulado se comprobó la separación entre búsqueda y actualización en diez anchos de 320 a 1280 px. A 390 px el campo mide 332 px. En Angular pasaron 62 pruebas de Agenda, incluida la conservación del empleado y la restitución del foco al limpiar la búsqueda.

@@ -287,6 +287,21 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(events[0].subtitle).toContain('4 servicios');
  });
 
+ it('permite borrar una búsqueda sin perder los otros filtros de agenda', async () => {
+  const f = await fixture();
+  const c = f.componentInstance;
+  c.setEmployeeFilter('e');
+  c.search = 'Luna';
+  f.detectChanges();
+  const root = f.nativeElement as HTMLElement;
+  const search = root.querySelector<HTMLInputElement>('input[type="search"]')!;
+  expect(search.labels?.[0]?.textContent).toContain('Cliente o mascota');
+  root.querySelector<HTMLButtonElement>('button[aria-label="Limpiar búsqueda"]')!.click();
+  expect(c.search).toBe('');
+  expect(c.employeeFilter).toBe('e');
+  expect(document.activeElement).toBe(search);
+ });
+
  it('permite cambiar vista y filtros con los selectores compartidos',async()=>{
   const f=await fixture();const c=f.componentInstance;
   const choose=(label:string,option:string)=>{

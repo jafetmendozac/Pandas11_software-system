@@ -4,8 +4,8 @@
   @if(error()){<p role="alert" class="rounded-xl border border-error-200 bg-error-50 p-4 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400">{{ error() }}</p>}
   @if(loading() || optionsLoading()){<p role="status" class="text-sm text-gray-500 dark:text-gray-400">Cargando agenda…</p>}
   <div class="overflow-hidden rounded-2xl border border-gray-200 bg-white dark:border-gray-800 dark:bg-white/[0.03]">
-    <nav aria-label="Navegación de agenda" class="flex flex-col gap-4 px-6 pt-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
-      <div class="flex flex-wrap items-center justify-center gap-2 sm:justify-start">
+    <nav aria-label="Navegación de agenda" class="grid grid-cols-[1fr_auto] items-center gap-3 px-3 pt-4 sm:flex sm:flex-wrap sm:justify-between sm:gap-4 sm:px-6 sm:pt-6">
+      <div class="col-span-full flex flex-wrap items-center justify-center gap-2 sm:justify-start">
         <button type="button" (click)="navigate('prev')" aria-label="Período anterior" class="flex h-10 w-10 items-center justify-center rounded-lg border border-gray-200 text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-800 dark:text-gray-400 dark:hover:bg-gray-900">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="h-6 w-6 rtl:rotate-180"><path d="m15 18-6-6 6-6" /></svg>
         </button>
@@ -19,12 +19,12 @@
       <h2 aria-live="polite" class="text-center text-lg font-medium text-gray-800 dark:text-white/90">{{ calendarTitle() }}</h2>
       <div class="flex items-center justify-center gap-2 sm:justify-end">
         <button type="button" (click)="navigate('today')" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Hoy</button>
-        <div class="w-32 any-pointer-coarse:hidden"><app-custom-select [options]="viewSelectOptions" [value]="currentView()" (valueChange)="selectView($event)" ariaLabel="Vista del calendario" /></div>
+        <div class="max-sm:hidden w-32 any-pointer-coarse:hidden"><app-custom-select [options]="viewSelectOptions" [value]="currentView()" (valueChange)="selectView($event)" ariaLabel="Vista del calendario" /></div>
       </div>
-      <div role="group" aria-label="Vista del calendario" class="hidden w-full grid-cols-4 gap-1.5 any-pointer-coarse:grid sm:w-auto">
+      <div role="group" aria-label="Vista del calendario" class="col-span-full hidden w-full grid-cols-[1fr_1fr_1.35fr_1fr] gap-1.5 max-sm:grid any-pointer-coarse:grid sm:w-auto sm:grid-cols-4">
         @for(view of viewOptions;track view.key){
           <button type="button" (click)="changeView(view.key)" [attr.aria-pressed]="currentView()===view.key"
-            class="min-h-11 min-w-11 touch-manipulation rounded-lg border px-2 text-sm font-medium focus-visible:outline-2 focus-visible:outline-brand-500"
+            class="min-h-11 min-w-11 touch-manipulation rounded-lg border px-1 text-sm sm:px-2 font-medium focus-visible:outline-2 focus-visible:outline-brand-500"
             [class]="currentView()===view.key
               ? 'border-brand-300 bg-brand-50 text-brand-700 dark:border-brand-500/40 dark:bg-brand-500/15 dark:text-brand-300'
               : 'border-gray-200 text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800'">
@@ -33,23 +33,24 @@
         }
       </div>
     </nav>
-    <div class="mt-5 flex flex-wrap items-end gap-4 border-y border-gray-100 bg-gray-50/50 px-6 py-4 dark:border-gray-800 dark:bg-gray-900/30">
-      <div class="w-40 text-sm font-medium text-gray-700 dark:text-gray-300"><span class="mb-1.5 block">Empleado</span>
+    <div class="mt-4 grid grid-cols-2 items-end gap-3 border-y border-gray-100 bg-gray-50/50 px-3 py-4 sm:px-6 md:mt-5 md:grid-cols-[10rem_10rem_minmax(0,1fr)_auto] md:gap-4 dark:border-gray-800 dark:bg-gray-900/30">
+      <div class="min-w-0 text-sm font-medium text-gray-700 dark:text-gray-300"><span class="mb-1.5 block">Empleado</span>
         <app-custom-select [options]="employeeFilterOptions()" [value]="employeeFilter" (valueChange)="setEmployeeFilter($event)" ariaLabel="Filtrar por empleado" />
       </div>
-      <div class="w-40 text-sm font-medium text-gray-700 dark:text-gray-300"><span class="mb-1.5 block">Estado</span>
+      <div class="min-w-0 text-sm font-medium text-gray-700 dark:text-gray-300"><span class="mb-1.5 block">Estado</span>
         <app-custom-select [options]="statusSelectOptions" [value]="statusFilter" (valueChange)="setStatusFilter($event)" ariaLabel="Filtrar por estado" />
       </div>
-      <label class="min-w-0 flex-1 text-sm font-medium text-gray-700 dark:text-gray-300">Cliente o mascota
+      <div class="col-span-full min-w-0 text-sm font-medium text-gray-700 md:col-span-1 dark:text-gray-300">
+        <label for="agenda-search">Cliente o mascota</label>
         <span class="relative block">
-          <input #searchField type="search" [(ngModel)]="search" (ngModelChange)="loadRange()" placeholder="Buscar cliente o mascota…" class="mt-1.5 block h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-gray-500" />
+          <input #searchField id="agenda-search" type="search" [(ngModel)]="search" (ngModelChange)="loadRange()" placeholder="Buscar cliente o mascota…" class="mt-1.5 block h-11 w-full rounded-lg border border-gray-300 bg-white px-3 text-sm text-gray-800 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none dark:border-gray-700 dark:bg-gray-900 dark:text-white/90 dark:placeholder:text-gray-500" />
           @if (search) {
             <button type="button" aria-label="Limpiar búsqueda" class="pandas-clear"
               (click)="search = ''; loadRange(); searchField.focus()">×</button>
           }
         </span>
-      </label>
-      <button type="button" (click)="loadRange()" class="h-11 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Actualizar</button>
+      </div>
+      <button type="button" (click)="loadRange()" class="col-span-full md:col-span-1 h-11 rounded-lg border border-gray-300 bg-white px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700">Actualizar</button>
     </div>
     <div class="custom-calendar relative" [class.hidden]="currentView()==='timeGridDay'"><full-calendar [options]="options()" /></div>
     @if(currentView()==='timeGridDay'){
