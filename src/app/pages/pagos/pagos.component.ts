@@ -37,7 +37,8 @@ export class PagosComponent implements OnInit, OnDestroy {
   readonly buttonClass = 'rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800';
   query: PaymentQuery = { search: '', appointmentId: '', status: '', method: '', from: '', until: '', page: 1, size: 10 };
   candidateSearch = ''; candidatePage = 1; amount = ''; method: PaymentMethod = 'CASH'; operation = ''; reference = ''; reason = '';
-  private requestId = ''; private submitted: PaymentInput | null = null;
+  private requestId = ''; submitted: PaymentInput | null = null;
+  private submittedSummary: PaymentSummary | null = null;
   private revision = 0; private modalRevision = 0; private candidateRevision = 0;
   ngOnInit(): void {
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
@@ -58,7 +59,13 @@ export class PagosComponent implements OnInit, OnDestroy {
   }
   async openCreate(): Promise<void> {
     if (this.busy() || !this.authorization.has('payments.create')) return;
-    this.modalRevision++; this.candidateRevision++; this.submitted = null; this.requestId = crypto.randomUUID();
+    this.modalRevision++; this.candidateRevision++;
+    if (this.submitted) {
+      this.selected.set(null); this.modalSummary.set(this.submittedSummary);
+      this.detailLoading.set(false); this.formError.set(''); this.modal.set('create');
+      return;
+    }
+    this.requestId = crypto.randomUUID();
     this.amount = ''; this.method = 'CASH'; this.operation = ''; this.reference = ''; this.candidateSearch = ''; this.candidatePage = 1;
     this.formError.set(''); this.selected.set(null); this.modalSummary.set(null); this.modal.set('create'); this.detailLoading.set(false);
     if (this.summary()?.status === 'COMPLETED') await this.choose(this.summary()!.appointment_id);
@@ -92,11 +99,14 @@ export class PagosComponent implements OnInit, OnDestroy {
         amount: paymentAmount(this.amount), operation_code: paymentReference(this.operation), external_ref: paymentReference(this.reference), request_id: this.requestId };
       // Respuesta perdida: preservar la misma clave para el mismo contenido; no duplicar al reintentar.
       if (this.submitted && JSON.stringify(input) !== JSON.stringify(this.submitted)) throw new Error('Hay un envío sin confirmar. Reintenta con los mismos datos o consulta los pagos de la cita antes de cambiar el cobro.');
-      this.submitted = input; this.busy.set(true);
-      await this.payments.register(input); this.modal.set(null); this.modalRevision++; await this.load(this.query.page);
+      this.submitted = input; this.submittedSummary = summary; this.busy.set(true);
+      await this.payments.register(input);
+      this.submitted = null; this.submittedSummary = null; this.modal.set(null); this.modalRevision++; await this.load(this.query.page);
     } catch (error) {
       // Error PostgreSQL explícito: la transacción no se confirmó y se puede corregir el formulario.
-      if (error instanceof PaymentRpcError && /^[0-9]{5}$/.test(error.code)) this.submitted = null;
+      if (error instanceof PaymentRpcError && /^(22|23|40|42)[0-9A-Z]{3}$/.test(error.code)) {
+        this.submitted = null; this.submittedSummary = null;
+      }
       this.formError.set(this.message(error));
     }
     finally { this.busy.set(false); }

@@ -89,3 +89,7 @@ Resultado final correcto:
 Los primeros intentos del script no se contabilizan como éxito: la inyección directa de sesión recibió denegación y se sustituyó por el inicio de sesión real; otro intento pulsó antes de que terminara la carga del saldo y se ajustó la espera. El recorrido final usa controles habilitados y el flujo de acceso normal.
 
 Para repetir manualmente: usar la configuración local, entrar como OWNER/ADMIN, completar una cita interna, registrar un cobro y comprobar que solo OWNER puede confirmarlo y reducir saldo. STAFF no debe entrar a pagos. Usar siempre datos de prueba.
+
+## 2026-12-30 · retomar el mismo cobro al reabrir el formulario
+
+F5-07 y F5-14 (RN-16). La vista conserva el envío sin respuesta y su cita al cerrar y volver a abrir. Se probó cambiar el filtro, reintentar con el contenido y UUID originales y habilitar otro cobro solo al resolver el anterior. Pasaron las 9 pruebas de Pagos en Chrome Headless.

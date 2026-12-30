@@ -70,4 +70,20 @@ describe('Pagos: permisos, modales y recuperación de errores', () => {
     await component.register(); expect(service.register).toHaveBeenCalledTimes(2); expect(component.modal()).toBeNull();
   });
 
+  it('retoma el mismo registro tras cerrar y volver a abrir con otro filtro de cita', async () => {
+    component.summary.set(summary); await component.openCreate();
+    component.method = 'YAPE'; component.operation = 'OP-20'; component.amount = '20.10';
+    service.register.and.rejectWith(new Error('Sin respuesta'));
+    await component.register();
+    const original = service.register.calls.first().args[0];
+    component.close(); component.summary.set({ ...summary, appointment_id: 'otra' });
+    await component.openCreate(); fixture.detectChanges();
+    expect(component.modalSummary()?.appointment_id).toBe('a');
+    expect(fixture.nativeElement.querySelector('fieldset').disabled).toBeTrue();
+    service.register.and.resolveTo(payment); await component.register();
+    expect(service.register.calls.mostRecent().args[0]).toEqual(original);
+    await component.openCreate();
+    expect(component.submitted).toBeNull();
+    expect(component.amount).toBe('');
+  });
 });

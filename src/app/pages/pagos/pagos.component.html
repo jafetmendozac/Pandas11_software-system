@@ -4,7 +4,7 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
       <p class="text-sm text-gray-500 dark:text-gray-400">Cobro al finalizar. Comprobantes por operación y referencia; sin archivos adjuntos.</p>
       @if(authorization.has('cash.read')){<a routerLink="/caja" class="text-sm text-brand-500 underline">Ver caja</a>}
-      @if(authorization.has('payments.create')){<button type="button" (click)="openCreate()" class="rounded-lg bg-brand-500 px-4 py-3 text-sm font-medium text-white hover:bg-brand-600">Registrar cobro</button>}
+      @if(authorization.has('payments.create')){<button type="button" (click)="openCreate()" class="rounded-lg bg-brand-500 px-4 py-3 text-sm font-medium text-white hover:bg-brand-600">{{submitted ? 'Retomar cobro sin confirmar' : 'Registrar cobro'}}</button>}
     </div>
     <form (ngSubmit)="load()" class="space-y-3"><div class="grid gap-3 sm:grid-cols-2">
       <label class="space-y-1 text-sm">Cliente, operación o referencia<input name="search" [(ngModel)]="query.search" [class]="inputClass" /></label>
@@ -42,7 +42,9 @@
       <div class="flex items-center justify-between gap-3"><h2 id="payment-title" class="text-xl font-semibold">{{modal()==='create' ? 'Registrar cobro pendiente' : 'Detalle del pago'}}</h2><button type="button" #closeButton cdkFocusInitial [disabled]="busy()" (click)="close()" [class]="buttonClass">Cerrar</button></div>
       @if(formError()){<p role="alert" class="text-error-600 dark:text-error-400">{{formError()}}</p>}
       @if(detailLoading()){<p role="status">Consultando saldo…</p>}
-      @if(modalSummary();as s){
+      @if(modal()==='create' && submitted){
+        <p role="status">Cobro de {{modalSummary()?.client_name}}. {{busy() ? 'Esperando confirmación…' : 'No se recibió la confirmación. Reintenta el mismo registro antes de iniciar otro cobro.'}}</p>
+      } @else if(modalSummary();as s){
         <section aria-label="Resumen de la cita" class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-semibold">{{s.client_name}}</h3><span class="rounded-full bg-white px-3 py-1 text-xs font-medium dark:bg-gray-800">{{appointmentLabels[s.status]}}</span></div>
           @if(modal()==='review' && selected();as current){<p class="mt-1 text-sm text-gray-500 dark:text-gray-400">Cita del {{date(current.appointment_starts_at)}}</p>}
@@ -59,14 +61,15 @@
           <div class="flex justify-between gap-2"><button type="button" [disabled]="candidateLoading() || candidatePage<=1" (click)="loadCandidates(candidatePage-1)" [class]="buttonClass">Anterior</button><button type="button" [disabled]="candidateLoading() || candidatePage*10>=candidateTotal()" (click)="loadCandidates(candidatePage+1)" [class]="buttonClass">Siguiente</button></div>
         }
         @if(modalSummary();as s){
-          <form (ngSubmit)="register()" class="space-y-4"><fieldset [disabled]="busy() || detailLoading()" class="space-y-4">
+          <form (ngSubmit)="register()" class="space-y-4"><fieldset [disabled]="busy() || detailLoading() || !!submitted" class="space-y-4">
             <label class="block space-y-1 text-sm">Importe (S/)<input name="amount" required inputmode="decimal" [(ngModel)]="amount" [class]="inputClass" placeholder="Ej. 20.50" /></label>
             <label class="block space-y-1 text-sm">Método<app-custom-select ariaLabel="Método de pago" name="method" [(ngModel)]="method" [options]="methods" /></label>
             <label class="block space-y-1 text-sm">Número de operación (opcional)<input name="operation" maxlength="120" [(ngModel)]="operation" [class]="inputClass" /></label>
             <label class="block space-y-1 text-sm">Referencia (opcional)<input name="reference" maxlength="120" [(ngModel)]="reference" [class]="inputClass" /></label>
             <p class="text-sm text-gray-500 dark:text-gray-400">Máximo dos decimales. Registrar no confirma que se recibió el dinero. OWNER debe verificarlo.</p>
-            <button type="submit" [disabled]="s.status!=='COMPLETED' || s.source!=='INTERNAL'" class="rounded-lg bg-brand-500 px-4 py-3 text-sm font-medium text-white disabled:opacity-50">{{busy() ? 'Registrando…' : 'Registrar por verificar'}}</button>
-          </fieldset></form>
+          </fieldset>
+            <button type="submit" [disabled]="busy() || detailLoading() || s.status!=='COMPLETED' || s.source!=='INTERNAL'" class="rounded-lg bg-brand-500 px-4 py-3 text-sm font-medium text-white disabled:opacity-50">{{busy() ? 'Registrando…' : submitted ? 'Reintentar mismo cobro' : 'Registrar por verificar'}}</button>
+          </form>
         }
       }
       @if(modal()==='review'){
