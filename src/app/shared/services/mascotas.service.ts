@@ -82,7 +82,9 @@ export class MascotasService {
         try { return { ...pet, photo_signed_url: await this.photos.signedUrl(pet.photo_url) }; }
         catch { return { ...pet, photo_signed_url: null }; }
     }
-    private payload(pet: TableRow): Record<string, unknown> {
+    static payload(pet: TableRow, creating = false): Record<string, unknown> {
+        if (creating && !pet['client_id'])
+            throw new Error('Selecciona un cliente.');
         const name = String(pet['name'] ?? '').trim();
         if (!name)
             throw new Error('El nombre de la mascota es obligatorio.');
@@ -101,17 +103,15 @@ export class MascotasService {
         };
     }
     async create(pet: TableRow): Promise<void> {
-        if (!pet['client_id'])
-            throw new Error('Selecciona un cliente.');
         const { data, error } = await this.supabase.client.from('pets')
-            .insert({ ...this.payload(pet), client_id: pet['client_id'] }).select('id').single();
+            .insert({ ...MascotasService.payload(pet, true), client_id: pet['client_id'] }).select('id').single();
         if (error)
             throw error;
         if (!data)
             throw new Error('No se creó la mascota.');
     }
     async update(pet: TableRow): Promise<void> {
-        const { data, error } = await this.supabase.client.from('pets').update(this.payload(pet)).eq('id', pet['id']).select('id').single();
+        const { data, error } = await this.supabase.client.from('pets').update(MascotasService.payload(pet)).eq('id', pet['id']).select('id').single();
         if (error)
             throw error;
         if (!data)

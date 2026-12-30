@@ -11,6 +11,28 @@ import { PetBreedsService } from '../../shared/services/pet-breeds.service';
 import { MascotasTableComponent } from './mascotas-table.component';
 
 describe('MascotasTableComponent: formulario', () => {
+  it('valida antes de crear una raza y reutiliza su UUID si falla el alta posterior', async () => {
+    const breed = jasmine.createSpy().and.resolveTo({id:'raza-1', name:'Nueva Raza'});
+    const create = jasmine.createSpy().and.rejectWith(new Error('Falló el alta'));
+    TestBed.configureTestingModule({providers:[
+      provideRouter([]),
+      {provide: AuthorizationService, useValue: {has: () => true}},
+      {provide: ClientesService, useValue: {getAll: async () => []}},
+      {provide: PetBreedsService, useValue: {create:breed, getAll: async () => []}},
+      {provide: MascotasService, useValue: {create, search:async () => ({rows:[], total:0})}},
+    ]});
+    const component = TestBed.createComponent(MascotasTableComponent).componentInstance;
+    await component.ngOnInit();
+    const row = {name:'Luna', client_id:'c', breed_id:'', breed_custom_name:'Nueva Raza'};
+    await expectAsync(component.savePet({...row, weight_kg:-1}, 'create')).toBeRejectedWithError('El peso debe ser positivo.');
+    expect(breed).not.toHaveBeenCalled();
+    await expectAsync(component.savePet({...row}, 'create')).toBeRejectedWithError('Falló el alta');
+    create.and.resolveTo(undefined);
+    await component.savePet({...row, breed_custom_name:' NUEVA raza '}, 'create');
+    expect(breed).toHaveBeenCalledTimes(1);
+    expect(create.calls.mostRecent().args[0].breed_id).toBe('raza-1');
+  });
+
   it('muestra una sola raza y los tres campos booleanos como radio', async () => {
     const pets = { search: jasmine.createSpy().and.resolveTo({ rows: [], total: 0 }) };
     TestBed.configureTestingModule({

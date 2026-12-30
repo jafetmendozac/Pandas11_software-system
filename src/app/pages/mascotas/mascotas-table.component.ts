@@ -5,7 +5,7 @@ import { PageBreadcrumbComponent } from '../../shared/components/common/page-bre
 import { PersonalizedTable, TableColumn, TableRow, tablePageSize } from '../../shared/components/tables/basic-tables/personalize-table/personalized-table.component';
 import { ClientesService, PageQuery } from '../../shared/services/clientes.service';
 import { MascotasService, Pet } from '../../shared/services/mascotas.service';
-import { PetBreed, PetBreedsService } from '../../shared/services/pet-breeds.service';
+import { PetBreedsService } from '../../shared/services/pet-breeds.service';
 import { AuthorizationService } from '../../shared/services/authorization.service';
 @Component({ selector: 'app-mascotas-table', standalone: true,
     imports: [ComponentCardComponent, PageBreadcrumbComponent, PersonalizedTable], templateUrl: './mascotas-table.component.html' })
@@ -77,7 +77,7 @@ export class MascotasTableComponent implements OnInit {
             helpText: 'Escribe el nombre de la raza si no está en la lista.',
             placeholder: 'Ej. Shitzu, Poodle, Labrador',
             required: false,
-            showWhen: (row: TableRow) => row['breed_id'] === '',
+            showWhen: (row: TableRow) => row['breed_id'] === '' && this.authorization.has('service_prices.manage'),
             formOnly: true,
         },
         {
@@ -211,12 +211,24 @@ export class MascotasTableComponent implements OnInit {
             const breedId = row['breed_id'] ?? '';
             const customName = this.formatName(String(row['breed_custom_name'] ?? ''));
             if (!breedId && customName) {
-                try {
-                    const created = await this.petBreeds.create({ name: customName, active: true } as PetBreed);
-                    (row as Pet).breed_id = created.id;
-                }
-                catch {
-                    throw new Error('No se pudo crear la raza. Inténtalo de nuevo.');
+                MascotasService.payload(row, mode === 'create');
+                const options = this.columns.find(c => c.key === 'breed_id')?.options ?? [];
+                const existing = options.find(o => o.value && o.label.trim().toLowerCase() === customName.toLowerCase());
+                if (existing) {
+                    row['breed_id'] = existing.value;
+                } else {
+                    if (!this.authorization.has('service_prices.manage'))
+                        throw new Error('Selecciona una raza existente. No tienes permiso para crear razas.');
+                    try {
+                        const created = await this.petBreeds.create({ name: customName, active: true });
+                        row['breed_id'] = created.id;
+                        // El formulario reintenta con otra copia de la fila si falla la escritura de la mascota.
+                        this.columns = this.columns.map(c => c.key === 'breed_id'
+                            ? { ...c, options: [...options, { label: customName, value: created.id }] } : c);
+                    }
+                    catch {
+                        throw new Error('No se pudo crear la raza. Inténtalo de nuevo.');
+                    }
                 }
             }
             delete row['breed_custom_name'];

@@ -21,3 +21,7 @@ La suite Angular general encontró 11 fallos fuera de esta corrección: diez tes
 La base local tenía una mascota con raza histórica, ahora vinculada a UUID (cero razas históricas sin correspondencia). Conserva los campos anteriores; las tarifas antiguas por pelaje no se convierten automáticamente a una raza. No se inspeccionó ni cambió ninguna base remota.
 
 **Actualización del 2026-11-05:** el usuario aclaró que las reglas por pelaje eran erróneas y pidió retirarlas. La migración posterior 20261105000000 las elimina junto con la dimensión antigua. La validación vigente está en [ocho servicios y limpieza de pelaje](../seed-catalogo-ocho-servicios/validation.md).
+
+## Alta con raza personalizada
+
+CR-02, CR-04, RN-11, RN-12 y F1-09. ChromeHeadless, 5/5 en MascotasTableComponent. Una mascota con peso inválido no crea la raza. Si falla el alta después de crearla, se reutiliza su UUID al corregir el formulario. La creación requiere service_prices.manage.
