@@ -25,3 +25,7 @@ No se subió un archivo persistente al servicio Storage ni se validó la descarg
 ## 2026-12-30 · rechazar ediciones con un precio desactualizado
 
 CB01 y CB03 (RN-46). Aplicada únicamente en Supabase local la migración 20261230113000. Pasaron 89 pruebas SQL de catálogo y compras y 17 de Productos en Chrome Headless. Se comprobó que un precio obsoleto o ausente impide cambios parciales y que el reintento confirmado se reconoce antes de validar el precio.
+
+## Alta sin SKU tras recargar
+
+CB02, CB05, RN-26 y RN-47. ChromeHeadless, 20/20 en ProductosComponent. El alta con tres unidades y sin categoría ni SKU recupera los mismos datos y UUID. Una foto local pendiente requiere volver a seleccionarla en Editar. El archivo no se guarda en la pestaña.

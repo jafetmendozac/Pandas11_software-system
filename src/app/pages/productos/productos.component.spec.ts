@@ -140,9 +140,38 @@ describe('Formulario y presentación de productos', () => {
     TestBed.configureTestingModule({providers: [
       {provide: SalesService, useValue: sales},
       {provide: InventoryService, useValue: {search: async () => ({rows: [], total: 0, can_adjust: false})}},
-      {provide: AuthorizationService, useValue: {has: (p: string) => p === 'products.manage'}},
+      {provide: AuthorizationService, useValue: {validatedUserId: 'catalogo-test', has: (p: string) => p === 'products.manage'}},
     ]});
   });
+  afterEach(() => {
+    sessionStorage.removeItem('pandas11:catalogo:catalogo-test:');
+    sessionStorage.removeItem('pandas11:catalogo:catalogo-test:p');
+  });
+
+  it('recupera el alta con stock sin SKU ni categoría y avisa si falta la foto', async () => {
+    const open = () => TestBed.runInInjectionContext(() => new ProductosComponent());
+    const first = open();
+    first.edit();
+    first.name = 'Pelota';
+    first.reason = 'Apertura';
+    spyOn(window, 'createImageBitmap').and.resolveTo({close() {}} as ImageBitmap);
+    await first.choosePhoto({files: [new File(['foto'], 'foto.png', {type: 'image/png'})]} as unknown as HTMLInputElement);
+    Object.assign(first.variants[0], {price: '9', opening: '3'});
+    sales.saveCatalog.and.rejectWith(new Error('Red'));
+    await first.save();
+    const recovered = open();
+    recovered.edit();
+    expect(recovered.variants[0].opening).toBe('3');
+    expect(recovered.editorError()).toContain('foto');
+    expect(sales.saveCatalog).toHaveBeenCalledTimes(1);
+    sales.saveCatalog.and.resolveTo(['p']);
+    await recovered.save();
+    expect(sales.saveCatalog.calls.argsFor(1)).toEqual(sales.saveCatalog.calls.argsFor(0));
+    expect(sales.savePhoto).not.toHaveBeenCalled();
+    expect(recovered.purchaseNotice()).toContain('foto');
+    expect(sessionStorage.getItem('pandas11:catalogo:catalogo-test:')).toBeNull();
+  });
+
   it('reintenta el alta atómica con las variantes, el mínimo y la carga originales', async () => {
     const component = TestBed.runInInjectionContext(() => new ProductosComponent());
     component.edit(); component.name = 'Arnés'; component.category = 'cat';

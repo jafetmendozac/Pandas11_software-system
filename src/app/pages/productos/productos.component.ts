@@ -96,6 +96,8 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  active = true;
  variants: VariantRow[] = [];
  reason = '';
+ private readonly catalogRequest = new TabRequest<CatalogInput>('catalogo');
+ private reattachPhoto = false;
  pendingCatalog: CatalogInput | null = null;
  private editorOpener: HTMLElement | null = null;
  private photoFile: File | null = null;
@@ -141,7 +143,7 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  }
 
  edit(p?: Product): void {
-   if (this.busy() || this.pendingMovement || !this.auth.has('products.manage')) return;
+   if (this.busy() || this.pendingMovement || this.pendingCatalog || !this.auth.has('products.manage')) return;
    this.editorOpener = document.activeElement as HTMLElement;
    this.id = p?.id ?? null;
    this.originalPrice = p?.price ?? null;
@@ -154,6 +156,32 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
    this.reason = '';
    this.resetPhoto();
    this.editorError.set('');
+   this.reattachPhoto = false;
+   try {
+     const saved = this.catalogRequest.read(this.id ?? '');
+     if (saved) {
+       const input = saved.input;
+       this.variants = input.items.map(row => ({
+         variant: row.variant ?? '', sku: row.sku ?? '', price: row.price,
+         minimum: row.minimum_stock?.toString() ?? '', opening: row.initial_quantity ? String(row.initial_quantity) : '',
+         cost: row.initial_unit_cost ?? '',
+       }));
+       this.originalPrice = input.expected_price;
+       this.name = input.name;
+       this.active = input.active;
+       this.brand = input.brand ?? '';
+       this.category = input.category_id ?? '';
+       this.reason = input.reason ?? '';
+       this.removePhoto = saved.labels?.includes('quitar') ?? false;
+       this.reattachPhoto = saved.labels?.includes('foto') ?? false;
+       this.pendingCatalog = input;
+       this.editorError.set('Hay un envío sin confirmar. Reintenta con los datos originales.' +
+         (this.reattachPhoto ? ' Después, vuelve a seleccionar la foto desde Editar.' : ''));
+     }
+   } catch (e) {
+     this.error.set(this.message(e));
+     return;
+   }
    this.editing.set(true);
  }
 
@@ -247,10 +275,15 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
    this.busy.set(true);
    this.editorError.set('');
    try {
-     this.pendingCatalog ??= this.buildInput();
-     const ids = await this.api.saveCatalog(this.pendingCatalog);
+     const input = this.pendingCatalog ?? this.buildInput();
+     const photo = this.photoFile ? ['foto'] : this.removePhoto ? ['quitar'] : undefined;
+     this.catalogRequest.save(input, input.id ?? '', photo);
+     this.pendingCatalog = input;
+     const ids = await this.api.saveCatalog(input);
+     this.catalogRequest.clear(input, input.id ?? '');
      this.pendingCatalog = null;
      let notice = ids.length === 1 ? 'Producto guardado.' : ids.length + ' presentaciones guardadas.';
+     if (this.reattachPhoto) notice += ' Vuelve a seleccionar la foto desde Editar.';
      if (this.photoFile || this.removePhoto) {
        const uploads = await Promise.allSettled(ids.map(id => this.api.savePhoto(id, this.photoFile)));
        const failed = uploads.filter(result => result.status === 'rejected').length;
@@ -262,8 +295,10 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
      this.purchaseNotice.set(notice);
      await this.load(this.id ? this.page : 1);
    } catch (e) {
-     const code = (e as {code?: string}).code ?? '';
-     if (/^(22|23|40|42|PGRST)/.test(code)) this.pendingCatalog = null;
+     if (this.pendingCatalog && rejectedRequest(e)) {
+       this.catalogRequest.clear(this.pendingCatalog, this.pendingCatalog.id ?? '');
+       this.pendingCatalog = null;
+     }
      this.editorError.set(this.message(e) + (this.pendingCatalog ? ' Reintenta el mismo envío para comprobar si se guardó.' : ''));
    } finally { this.busy.set(false); }
  }
