@@ -25,10 +25,16 @@ import { PersonalizedTable, TableColumn, TableRow } from '../../tables/basic-tab
         </dl> }
         <h4 class="font-medium">Observaciones visibles al cliente</h4><p class="whitespace-pre-wrap">{{ pet.client_notes || 'Sin observaciones.' }}</p>
         <h4 class="font-medium">Desparasitaciones</h4>
+        @if (historyError) {
+          <p role="alert">{{ historyError }}</p>
+          <button type="button" class="rounded-lg border border-gray-300 px-4 py-2 disabled:opacity-50 dark:border-gray-700"
+            (click)="refreshDewormings()" [disabled]="refreshingHistory">Actualizar historial</button>
+        } @else {
         <app-personalized-table [tableData]="dewormings" [columns]="dewormingColumns"
           [allowCreate]="!archived && authorization.has('dewormings.manage')"
           [allowEdit]="!archived && authorization.has('dewormings.manage')" [allowDelete]="false"
           [saveAction]="saveDeworming" addLabel="Registrar desparasitación" createTitle="Registrar desparasitación" editTitle="Corregir desparasitación" />
+        }
       }
       @if (authorization.has('internal.read')) {
         <h4 class="font-medium">Notas internas · solo personal autorizado</h4>
@@ -67,6 +73,8 @@ export class RecordDetailsComponent implements OnChanges {
     notes = '';
     note: InternalNote | null = null;
     dewormings: Deworming[] = [];
+    historyError = '';
+    refreshingHistory = false;
     dewormingColumns: TableColumn[] = [
         { key: 'treatment', label: 'Producto o tratamiento' }, { key: 'applied_on', label: 'Aplicada el', type: 'date' },
         { key: 'next_due_on', label: 'Próxima fecha', type: 'date', required: false },
@@ -81,6 +89,8 @@ export class RecordDetailsComponent implements OnChanges {
         this.notes = '';
         this.note = null;
         this.dewormings = [];
+        this.historyError = '';
+        this.refreshingHistory = false;
         if (!id) {
             this.loading = false;
             return;
@@ -107,15 +117,32 @@ export class RecordDetailsComponent implements OnChanges {
         }
     }
     readonly saveDeworming = async (row: TableRow, mode: 'create' | 'update' | 'delete'): Promise<void> => {
+        if (this.historyError || this.refreshingHistory) throw new Error('Actualiza el historial antes de registrar otra desparasitación.');
         if (!this.pet || this.archived || !this.authorization.has('dewormings.manage') || mode === 'delete')
             throw new Error('Operación no permitida.');
         const id = this.pet.id, revision = this.revision;
         await this.service.saveDeworming(id, row, mode === 'update');
-        const dewormings = await this.service.dewormings(id);
-        if (revision === this.revision)
-            this.dewormings = dewormings;
-        this.cdr.markForCheck();
+        // La escritura ya se confirmó. Cerrar el formulario incluso si la lectura falla.
+        if (revision === this.revision) await this.refreshDewormings();
     };
+    async refreshDewormings(): Promise<void> {
+        if (!this.pet || this.refreshingHistory) return;
+        const revision = this.revision;
+        this.refreshingHistory = true;
+        try {
+            const rows = await this.service.dewormings(this.pet.id);
+            if (revision === this.revision) {
+                this.dewormings = rows;
+                this.historyError = '';
+            }
+        } catch {
+            if (revision === this.revision)
+                this.historyError = 'Desparasitación guardada. Actualiza el historial para consultar los registros.';
+        } finally {
+            if (revision === this.revision) this.refreshingHistory = false;
+            this.cdr.markForCheck();
+        }
+    }
     async saveNotes(): Promise<void> {
         const id = this.pet?.id ?? this.client?.id;
         if (!id || this.saving || this.archived || !this.authorization.has('internal.manage'))

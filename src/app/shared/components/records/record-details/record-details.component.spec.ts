@@ -4,11 +4,12 @@ import { RecordsService } from '../../../services/records.service';
 import { AuthorizationService } from '../../../services/authorization.service';
 
 describe('RecordDetailsComponent: separación de información', () => {
-  let records: { dewormings: jasmine.Spy; note: jasmine.Spy; saveNote: jasmine.Spy };
+  let records: { saveDeworming: jasmine.Spy; dewormings: jasmine.Spy; note: jasmine.Spy; saveNote: jasmine.Spy };
   let permissions: string[];
   beforeEach(() => {
     permissions = [];
     records = {
+      saveDeworming: jasmine.createSpy().and.resolveTo(),
       dewormings: jasmine.createSpy().and.resolveTo([]),
       note: jasmine.createSpy().and.resolveTo({ notes: 'Detalle reservado', updated_by: 'owner', updated_at: '2026-10-17' }),
       saveNote: jasmine.createSpy().and.resolveTo(),
@@ -47,5 +48,23 @@ describe('RecordDetailsComponent: separación de información', () => {
     await fixture.componentInstance.saveNotes();
     expect(records.saveNote).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('textarea').readOnly).toBeTrue();
+  });
+  it('reintenta solo la lectura cuando una desparasitación ya se guardó', async () => {
+    permissions = ['dewormings.manage'];
+    const fixture = TestBed.createComponent(RecordDetailsComponent);
+    fixture.componentRef.setInput('pet', {id:'pet', name:'Toby'});
+    fixture.detectChanges(); await fixture.whenStable();
+    const component = fixture.componentInstance;
+    const row = {treatment:'Tratamiento', applied_on:'2026-12-01'};
+    records.dewormings.and.rejectWith(new Error('Sin conexión'));
+    await component.saveDeworming(row, 'create'); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Desparasitación guardada');
+    expect(fixture.nativeElement.querySelector('app-personalized-table')).toBeNull();
+    await expectAsync(component.saveDeworming(row, 'create')).toBeRejected();
+    records.dewormings.and.resolveTo([row]);
+    await component.refreshDewormings(); fixture.detectChanges();
+    expect(component.dewormings.length).toBe(1);
+    expect(component.historyError).toBe('');
+    expect(records.saveDeworming).toHaveBeenCalledTimes(1);
   });
 });

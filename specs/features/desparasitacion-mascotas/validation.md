@@ -23,3 +23,7 @@ Estado: implementado y validado localmente el 2026-11-13. Sin cambios remotos.
 - `git diff --check`: correcto.
 
 No hubo inspección visual manual ni despliegue remoto. La migración histórica de Fase 1 conserva la definición original de vacunas como parte del historial, pero la migración nueva la elimina del esquema local final. Los cambios pendientes del usuario en la agenda no se tocaron.
+
+### Revisión del 30 de diciembre de 2026
+
+DM-01, DM-A01 y F1-09. Se simuló un fallo del historial después de guardar en Chrome Headless. Se retiró el formulario hasta actualizar el historial y se verificó una única escritura.
