@@ -58,3 +58,7 @@ RN-27 y COM-02. Pasaron las 22 pruebas de Ventas en ChromeHeadless. Cambiar de v
 ## Impedir anulaciones mientras se resuelve el registro de un cobro — 2026-12-29
 
 COM-02, COM-07 y RN-27. Pasaron las 24 pruebas de Ventas en ChromeHeadless. Tras perder la respuesta se bloquearon anulación, recarga y cambios de cobros, y se mantuvo disponible el reintento con los datos originales. Al completarlo se recuperaron la anulación y el cierre.
+
+## Reiniciar el efectivo contado al cerrar o cambiar de caja — 2026-12-29
+
+RN-29 y COM-05. Pasaron las 5 pruebas de Caja en ChromeHeadless. Al cerrar y abrir otra caja el campo queda vacío y se exige un nuevo conteo. Un fallo de cierre conserva el conteo si se actualiza la misma sesión abierta.

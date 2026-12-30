@@ -23,6 +23,35 @@ describe('Caja',()=>{
     api.openCash.and.resolveTo(open);await component.open();
     expect(api.openCash.calls.mostRecent().args[1]).toBe(request);
   });
+  it('exige contar de nuevo al cerrar una caja y abrir otra, incluso con fondo cero', async () => {
+    api.cashOverview.and.resolveTo(open);
+    await component.load();
+    component.counted = '55.00';
+    api.closeCash.and.resolveTo({...open, status:'CLOSED', counted_cash:'55.00'});
+    await component.close();
+    expect(component.session()?.counted_cash).toBe('55.00');
+    const next = {...open, id:'otra', expected_cash:'0.00'};
+    api.cashOverview.and.resolveTo(next);
+    api.openCash.and.resolveTo(next);
+    await component.open();
+    expect(component.session()?.id).toBe('otra');
+    expect(component.counted).toBe('');
+    await component.close();
+    expect(api.closeCash).toHaveBeenCalledOnceWith(open, '55.00');
+    expect(component.error()).toContain('efectivo contado');
+  });
+  it('conserva el conteo tras un fallo en la misma sesión y lo descarta si cambia la caja', async () => {
+    api.cashOverview.and.resolveTo(open);
+    await component.load();
+    component.counted = '20.00';
+    api.closeCash.and.rejectWith(new Error('Sin respuesta'));
+    await component.close();
+    await component.load();
+    expect(component.counted).toBe('20.00');
+    api.cashOverview.and.resolveTo({...open, id:'otra'});
+    await component.load();
+    expect(component.counted).toBe('');
+  });
   it('no permite retiro manual sin motivo',async()=>{
     component.session.set(open);component.amount='2';component.reason=' ';component.source='MANUAL_OUT';
     await component.record();expect(api.recordCash).not.toHaveBeenCalled();
