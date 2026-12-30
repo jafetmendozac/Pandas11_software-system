@@ -675,6 +675,27 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   item.start='2027-02-30T08:00'; c.validateNewItem();
   expect(c.newItemValid()).toBeFalse(); expect(c.newItemError()).toContain('fecha válida');
  });
+ it('mantiene los segundos de Lima al mostrar, comprobar y guardar un horario', async () => {
+  const starts_at='2030-07-29T13:00:30Z', ends_at='2030-07-29T14:00:30Z';
+  const item=appointment.items[0];
+  const saved={...appointment,starts_at,ends_at,items:[{...item,stages:[{...item.stages[0],starts_at,ends_at}]}]};
+  api.get.and.resolveTo(saved);
+  api.save.and.resolveTo(saved);
+  const f=await fixture(); const c=f.componentInstance;
+  await c.openAppointment('a'); f.detectChanges();
+  expect(f.nativeElement.querySelector('input#schedule-start-time').value).toBe('08:00:30');
+  expect(f.nativeElement.querySelector('input#planned-end-time').value).toBe('09:00:30');
+  await c.checkAvailability();
+  await c.saveSchedule();
+  const checked=api.availability.calls.first().args[0];
+  expect(checked.starts_local).toBe('2030-07-29T08:00:30');
+  expect(checked.ends_local).toBe('2030-07-29T09:00:30');
+  expect(api.save.calls.first().args[0].items[0].stages[0]).toEqual(checked);
+  expect(c.scheduleChanged).toBeFalse();
+  c.editSchedule('plannedEndTime','09:15:30');
+  await c.saveSchedule();
+  expect(api.save.calls.mostRecent().args[0].items[0].stages[0].ends_local).toBe('2030-07-29T09:15:30');
+ });
  it('comprueba el horario editado y retira la aprobación si el servidor lo rechaza', async () => {
   const c=(await fixture()).componentInstance; await c.openAppointment('a');
   await c.checkAvailability();

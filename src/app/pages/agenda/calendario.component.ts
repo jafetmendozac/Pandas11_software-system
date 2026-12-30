@@ -21,7 +21,7 @@ import { ServiciosService, Service } from '../../shared/services/servicios.servi
 import { TarifasService } from '../../shared/services/tarifas.service';
 import { decimalLabel } from '../../shared/services/service-pricing.models';
 import { workError, limaDateTime } from '../../shared/services/work-calendar.service';
-import { Appointment, AppointmentStatus, DraftItem, ReservationAvailability, STATUS_LABELS, STAGE_LABELS, StageInput, addLocalMinutes, appointmentInput, draftItem, planDraftItems, stageInputs } from '../../shared/services/appointment.models';
+import { Appointment, AppointmentStatus, DraftItem, ReservationAvailability, STATUS_LABELS, STAGE_LABELS, StageInput, addLocalMinutes, appointmentInput, draftItem, localLima, planDraftItems, stageInputs } from '../../shared/services/appointment.models';
 import { calendarAppearance } from './calendar-appearance';
 import { CustomSelectComponent, CustomSelectOption } from '../../shared/components/form/custom-select/custom-select.component';
 import { InputFieldComponent } from '../../shared/components/form/input/input-field.component';
@@ -563,7 +563,14 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    this.isOpen.set(false);
   }catch(error){this.formError.set(workError(error));}finally{this.pending.set(false);}
  }
- itemTimeFromInstant(instant:string):string{return limaDateTime(instant).split(' ').at(-1)??'';}
+ itemTimeFromInstant(instant: string): string {
+  const time = localLima(instant).slice(11);
+  return time.endsWith(':00') ? time.slice(0, 5) : time;
+ }
+ get scheduleHasSeconds(): boolean {
+  const a = this.current();
+  return !!a && this.itemTimeFromInstant(a.starts_at).length === 8;
+ }
  private scheduleRevision = 0;
  private resetAvailability(): void {
   this.scheduleRevision++;
@@ -591,7 +598,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   this.adjustError.set('');this.formError.set('');this.pending.set(true);
   try{
    this.resetAvailability();
-   const adjusted = this.plannedSchedule(a);
+   const adjusted = this.plannedItems();
    const saved=await this.appointments.save(appointmentInput(this.clientId,this.notes,adjusted),a);
    this.current.set(saved);this.items.set(saved.items.map(draftItem));this.scheduleStartTime=this.itemTimeFromInstant(saved.starts_at);this.plannedEndTime=this.itemTimeFromInstant(saved.ends_at);this.validateNewItem();this.notice.set('Horario actualizado.');this.formRevision++;this.savedFormRevision=this.formRevision;await this.loadRange();
   }

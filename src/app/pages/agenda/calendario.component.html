@@ -117,8 +117,8 @@
             <p class="mt-1 text-sm text-gray-600 dark:text-gray-400">Horario guardado: {{ label(a.starts_at) }} — {{ label(a.ends_at) }}</p>
             <p class="mt-3 text-sm font-medium">Fecha de atención: {{ items()[0] ? appointmentDate(items()[0]) : label(a.starts_at).slice(0,10) }}</p>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
-              <app-time-picker id="schedule-start-time" label="Hora de inicio" [value]="scheduleStartTime" [disabled]="pending()" [use24Hour]="true" [aboveModal]="true" (timeChange)="editSchedule('scheduleStartTime',$event)" />
-              <app-time-picker id="planned-end-time" label="Hora prevista de término" [value]="plannedEndTime" [disabled]="pending()" [use24Hour]="true" [aboveModal]="true" (timeChange)="editSchedule('plannedEndTime',$event)" />
+              <app-time-picker id="schedule-start-time" label="Hora de inicio" [value]="scheduleStartTime" [enableSeconds]="scheduleHasSeconds" [disabled]="pending()" [use24Hour]="true" [aboveModal]="true" (timeChange)="editSchedule('scheduleStartTime',$event)" />
+              <app-time-picker id="planned-end-time" label="Hora prevista de término" [value]="plannedEndTime" [enableSeconds]="scheduleHasSeconds" [disabled]="pending()" [use24Hour]="true" [aboveModal]="true" (timeChange)="editSchedule('plannedEndTime',$event)" />
             </div>
             <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">Se comprobarán los turnos y otras reservas al guardar.</p>
             @if(formChanged && scheduleChanged){
