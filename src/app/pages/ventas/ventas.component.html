@@ -235,8 +235,21 @@
 					<div class="flex flex-wrap items-center justify-between gap-2"><h3 id="sale-appointment-payments-title" class="font-semibold">Servicios y cobros de cita</h3>@if(s.appointment_id && auth.has('payments.read')){<a routerLink="/pagos" [queryParams]="{cita:s.appointment_id}" class="text-sm font-medium text-brand-600 underline underline-offset-2 dark:text-brand-400">Ver pagos de la cita</a>}</div>
 					<dl class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 dark:border-gray-700">
 						<div><dt class="text-sm text-gray-500 dark:text-gray-400">Servicios de la venta</dt><dd class="font-semibold">S/ {{money(s.service_total)}}</dd></div>
-						<div><dt class="text-sm text-gray-500 dark:text-gray-400">Cobrado en la cita</dt><dd class="font-semibold">S/ {{money(s.confirmed_appointment_payments)}}</dd></div>
+						@let summary = auth.has('payments.read') ? appointmentSummary() : null;
+						<div><dt class="text-sm text-gray-500 dark:text-gray-400">Cobrado en la cita</dt><dd class="font-semibold">S/ {{money(summary?.confirmed ?? s.confirmed_appointment_payments)}}</dd></div>
+						@if (summary) {
+							<div><dt class="text-sm text-gray-500 dark:text-gray-400">Pendiente de verificar</dt><dd class="font-semibold">S/ {{money(summary.pending)}}</dd></div>
+							<div><dt class="text-sm text-gray-500 dark:text-gray-400">Saldo de la cita</dt><dd class="font-semibold">S/ {{money(summary.outstanding)}}</dd></div>
+						}
 					</dl>
+					@if (s.appointment_id && auth.has('payments.read') && !appointmentSummary()) {
+						@if (appointmentError()) {
+							<p role="alert" class="text-sm text-error-700 dark:text-error-400">{{appointmentError()}}</p>
+							<button type="button" [class]="button" (click)="loadAppointmentSummary()">Reintentar consulta de la cita</button>
+						} @else {
+							<p role="status" class="text-sm">Consultando saldo de la cita…</p>
+						}
+					}
 					<p class="text-xs text-gray-500 dark:text-gray-400">Los pagos de la cita se consultan y registran por separado; no reducen el saldo de productos.</p>
 				</section>
 
@@ -247,7 +260,7 @@
 							@if (paymentSummary(); as ps) { <p class="rounded-lg bg-white px-3 py-2 text-end shadow-sm dark:bg-gray-900"><span class="block text-xs text-gray-500 dark:text-gray-400">Saldo de productos</span><strong class="text-lg">S/ {{money(ps.product_outstanding)}}</strong></p> }
 						</div>
 						@if (paymentSummary(); as ps) {
-							<div class="grid gap-2 text-sm sm:grid-cols-2"><p>Confirmado: <strong>S/ {{money(ps.product_paid)}}</strong></p><p>Pendiente de verificar: <strong>S/ {{money(ps.product_pending)}}</strong></p></div>
+							<div class="grid gap-2 text-sm sm:grid-cols-2"><p class="sm:col-span-2">Subtotal de productos: <strong>S/ {{money(ps.product_total)}}</strong></p><p>Confirmado: <strong>S/ {{money(ps.product_paid)}}</strong></p><p>Pendiente de verificar: <strong>S/ {{money(ps.product_pending)}}</strong></p></div>
 						} @else { <p class="text-sm">Subtotal de productos: <strong>S/ {{money(s.product_total)}}</strong> · confirmado: <strong>S/ {{money(s.confirmed_product_payments)}}</strong></p> }
 						@if (auth.has('sale_payments.create')) {
 							<div class="grid gap-3 border-t border-brand-200 pt-3 sm:grid-cols-2 dark:border-brand-500/30">

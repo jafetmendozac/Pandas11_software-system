@@ -62,3 +62,9 @@ COM-02, COM-07 y RN-27. Pasaron las 24 pruebas de Ventas en ChromeHeadless. Tras
 ## Reiniciar el efectivo contado al cerrar o cambiar de caja — 2026-12-29
 
 RN-29 y COM-05. Pasaron las 5 pruebas de Caja en ChromeHeadless. Al cerrar y abrir otra caja el campo queda vacío y se exige un nuevo conteo. Un fallo de cierre conserva el conteo si se actualiza la misma sesión abierta.
+
+## Mostrar los saldos y pendientes de cita y productos por separado — 2026-12-29
+
+COM-01, COM-07 y RN-27. Pasaron las 26 pruebas de Ventas en ChromeHeadless. El resumen de cita usa la consulta existente con permiso `payments.read`. Se probó la separación de importes, la omisión en mostrador o sin permiso y el reintento independiente si falla la consulta después de confirmar.
+
+La suite completa pasó 290 de 290 pruebas. La compilación de producción terminó con los avisos previos de RouterLink en la configuración de panfletos, presupuesto CSS de Inicio y módulo de idioma de Flatpickr. En Chrome local, con datos sintéticos y escrituras simuladas, se repitieron los recorridos de Ventas, Caja, Historial y Reportes. La vista de 390 px en modo oscuro separó los saldos sin desbordamiento horizontal. Se comprobó el saldo de cita de S/ 25.00 sobre S/ 45.00, con S/ 20.00 confirmados y S/ 5.25 por verificar. El saldo de productos permaneció en S/ 24.00 con S/ 8.00 aún por verificar. No se ejecutaron migraciones ni operaciones contra producción.

@@ -15,7 +15,8 @@ import { ComponentCardComponent } from '../../shared/components/common/component
 import { decimalLabel } from '../../shared/services/service-pricing.models';
 import { CommercialService } from '../../shared/services/commercial.service';
 import { SalePayment, SalePaymentSummary } from '../../shared/services/commercial.models';
-import { PaymentMethod, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../shared/services/payment.models';
+import { PaymentsService } from '../../shared/services/payments.service';
+import { PaymentSummary, PaymentMethod, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../shared/services/payment.models';
 interface DraftLine {
   product_id: string;
   quantity: number;
@@ -40,6 +41,10 @@ export class VentasComponent implements OnDestroy {
 
  readonly api = inject(SalesService); readonly auth = inject(AuthorizationService);
  readonly commercial = inject(CommercialService);
+ private readonly payments = inject(PaymentsService);
+ readonly appointmentSummary = signal<PaymentSummary | null>(null);
+ readonly appointmentError = signal('');
+ private appointmentRevision = 0;
  readonly error = signal(''); readonly loading = signal(false); readonly busy = signal(false);
  readonly money = decimalLabel;
  readonly paymentMethods = PAYMENT_METHODS;
@@ -48,7 +53,7 @@ export class VentasComponent implements OnDestroy {
  readonly button = 'rounded-lg border border-gray-300 px-4 py-2 disabled:opacity-50 dark:border-gray-700';
  search = ''; page = 1; total = 0; private revision = 0;
  private paymentRevision = 0;
- ngOnDestroy() { this.revision++; this.optionRevision++; this.paymentRevision++; }
+ ngOnDestroy() { this.revision++; this.optionRevision++; this.paymentRevision++; this.appointmentRevision++; }
  message(e: unknown) { return (e as {message?:string})?.message || 'No se pudo completar la operación.'; }
  readonly clientsApi=inject(ClientesService);
  rows=signal<Sale[]>([]); selected=signal<Sale|null>(null); creating=signal(false);
@@ -73,6 +78,9 @@ export class VentasComponent implements OnDestroy {
  async load(page=1){const rev=++this.revision;this.page=page;this.loading.set(true);this.error.set('');try{const r=await this.api.search(this.search,page);if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;}}catch(e){if(rev===this.revision)this.error.set(this.message(e));}finally{if(rev===this.revision)this.loading.set(false);}}
  private selectSale(sale: Sale | null): void {
    this.resetPayments();
+   this.appointmentRevision++;
+   this.appointmentSummary.set(null);
+   this.appointmentError.set('');
    if (!this.pendingPayment) {
      this.paymentAmount = '';
      this.paymentMethod = 'CASH';
@@ -95,12 +103,34 @@ export class VentasComponent implements OnDestroy {
    this.busy.set(true);
    this.error.set('');
    try {
-     this.selectSale(await this.api.get(s.id));
-     await this.loadPayments(s.id);
+     await this.showSale(await this.api.get(s.id));
    } catch (e) {
      this.error.set(this.message(e));
    } finally {
      this.busy.set(false);
+   }
+ }
+ private async showSale(sale: Sale): Promise<void> {
+   this.selectSale(sale);
+   await Promise.all([
+     this.loadAppointmentSummary(),
+     sale.status === 'CONFIRMED' && this.hasProducts(sale) ? this.loadPayments(sale.id) : undefined,
+   ]);
+ }
+ async loadAppointmentSummary(): Promise<void> {
+   const sale = this.selected();
+   if (!sale?.appointment_id || !this.auth.has('payments.read')) return;
+   const revision = ++this.appointmentRevision;
+   this.appointmentError.set('');
+   try {
+     const summary = await this.payments.summary(sale.appointment_id);
+     if (revision !== this.appointmentRevision || !this.auth.has('payments.read')) return;
+     if (summary.appointment_id !== sale.appointment_id) throw new Error('Cita incorrecta');
+     this.appointmentSummary.set(summary);
+   } catch {
+     if (revision === this.appointmentRevision) {
+       this.appointmentError.set('No se pudo consultar el saldo de la cita.');
+     }
    }
  }
  private resetPayments(): void {
@@ -249,7 +279,19 @@ export class VentasComponent implements OnDestroy {
    this.pending = {request_id: crypto.randomUUID(), client_id: this.clientId || null,
      appointment_id: this.appointmentId || null, products: this.lines.map(({product_id,quantity})=>({product_id,quantity}))};
  }
- this.busy.set(true);this.error.set('');try{this.selectSale(await this.api.createDraft(this.pending));this.creating.set(false);this.pending=null;await this.load();}catch(e){const code=(e as {code?:string}).code; if(code && /^(22|23|42)/.test(code)) this.pending=null; this.error.set(this.message(e)+(this.pending?' Reintenta el mismo envío para comprobar si se guardó.':''));}finally{this.busy.set(false);}}
+ this.busy.set(true);
+ this.error.set('');
+ try {
+   const draft = await this.api.createDraft(this.pending);
+   this.creating.set(false);
+   this.pending = null;
+   await Promise.all([this.load(), this.showSale(draft)]);
+ } catch (e) {
+   const code = (e as {code?:string}).code;
+   if (code && /^(22|23|42)/.test(code)) this.pending = null;
+   this.error.set(this.message(e) + (this.pending ? ' Reintenta el mismo envío para comprobar si se guardó.' : ''));
+ } finally { this.busy.set(false); }
+ }
  hasProducts(s: Sale) { return s.items.some(i => i.kind === 'PRODUCT'); }
  needsDisposition(s: Sale) { return s.status === 'CONFIRMED' && this.hasProducts(s); }
  canCancel(s: Sale) {
@@ -260,7 +302,18 @@ export class VentasComponent implements OnDestroy {
  async action(cancel=false){const s=this.selected();if(!s||this.busy()||this.pendingPayment||this.conflict||!this.auth.has('sales.manage'))return;
  if(cancel && this.needsDisposition(s) && !this.disposition){this.error.set('Selecciona si la mercadería vuelve al inventario.');return;}
  if(cancel&&!this.reason.trim()){this.error.set('Escribe el motivo de anulación.');return;}
- this.busy.set(true);this.error.set('');try{this.selected.set(await(cancel?this.api.cancel(s,this.reason.trim(),this.needsDisposition(s) ? this.disposition as InventoryDisposition : null):this.api.confirm(s)));await this.load(this.page);}catch(e){this.conflict=(e as {code?:string}).code==='40001';this.error.set(this.message(e));}finally{this.busy.set(false);}}
+ this.busy.set(true);
+ this.error.set('');
+ try {
+   const updated = cancel
+     ? await this.api.cancel(s, this.reason.trim(), this.needsDisposition(s) ? this.disposition as InventoryDisposition : null)
+     : await this.api.confirm(s);
+   await Promise.all([this.load(this.page), this.showSale(updated)]);
+ } catch (e) {
+   this.conflict = (e as {code?:string}).code === '40001';
+   this.error.set(this.message(e));
+ } finally { this.busy.set(false); }
+ }
  async reloadDetail(){const s=this.selected();if(s)await this.detail(s);}
  label(s:Sale){return {DRAFT:'Borrador',CONFIRMED:'Confirmada',CANCELLED:'Anulada'}[s.status];}
  date(value:string){return this.saleDateFormatter.format(new Date(value));}

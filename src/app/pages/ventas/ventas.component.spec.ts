@@ -6,12 +6,19 @@ import { ClientesService } from '../../shared/services/clientes.service';
 import { Product, Sale } from '../../shared/services/sale.models';
 import { CommercialService } from '../../shared/services/commercial.service';
 import { Paged, SalePayment, SalePaymentSummary } from '../../shared/services/commercial.models';
+import { PaymentsService } from '../../shared/services/payments.service';
+import { PaymentSummary } from '../../shared/services/payment.models';
 import { provideRouter } from '@angular/router';
 
 describe('Registro de ventas', () => {
  let component: VentasComponent;
  let api: jasmine.SpyObj<SalesService>;
  let commercial: jasmine.SpyObj<CommercialService>;
+ let payments: jasmine.SpyObj<PaymentsService>;
+ const appointment: PaymentSummary = {
+   appointment_id:'appointment', client_name:'Cliente de prueba', status:'COMPLETED', source:'INTERNAL',
+   total:'45.00', confirmed:'20.00', pending:'5.25', outstanding:'25.00', requires_resolution:false,
+ };
  const summary = (id: string): SalePaymentSummary => ({
    sale_id:id, status:'CONFIRMED', sale_total:'8', service_total:'0', product_total:'8',
    product_paid:'0', product_pending:'0', product_outstanding:'8', appointment_paid:'0',
@@ -24,7 +31,9 @@ describe('Registro de ventas', () => {
   commercial=jasmine.createSpyObj('CommercialService',['saleSummary','salePayments','registerSalePayment','verifySalePayment','rejectSalePayment']);
   commercial.saleSummary.and.resolveTo({sale_id:'sale',status:'DRAFT',sale_total:'0',service_total:'0',product_total:'0',product_paid:'0',product_pending:'0',product_outstanding:'0',appointment_paid:'0'});
   commercial.salePayments.and.resolveTo({rows:[],total:0});
-    TestBed.configureTestingModule({providers:[provideRouter([]),{provide:SalesService,useValue:api},{provide:CommercialService,useValue:commercial},{provide:AuthorizationService,useValue:{has:()=>true}},{provide:ClientesService,useValue:{}}]});
+  payments = jasmine.createSpyObj<PaymentsService>('PaymentsService', ['summary']);
+  payments.summary.and.resolveTo(appointment);
+  TestBed.configureTestingModule({providers:[provideRouter([]),{provide:PaymentsService,useValue:payments},{provide:SalesService,useValue:api},{provide:CommercialService,useValue:commercial},{provide:AuthorizationService,useValue:{has:()=>true}},{provide:ClientesService,useValue:{}}]});
   component=TestBed.runInInjectionContext(()=>new VentasComponent());
  });
  it('descarta cobros antiguos y nunca verifica ni rechaza cobros de otra venta', async () => {
@@ -32,7 +41,7 @@ describe('Registro de ventas', () => {
    const currentPayment = {id:'p-B', sale_id:'B'} as SalePayment;
    let finish!: (page: Paged<SalePayment>) => void;
    const delayed = new Promise<Paged<SalePayment>>(resolve => finish = resolve);
-   api.get.and.callFake(async id => ({...sale, id, status:'CONFIRMED'} as Sale));
+   api.get.and.callFake(async id => ({...sale, id, status:'CONFIRMED', items:[{kind:'PRODUCT'}]} as Sale));
    commercial.saleSummary.and.callFake(async id => summary(id));
    commercial.salePayments.and.callFake(async (id, page) => page === 2 ? delayed
      : {rows:[id === 'A' ? oldPayment : currentPayment], total:11});
@@ -303,16 +312,56 @@ describe('Registro de ventas', () => {
   fixture.destroy();
  });
 
+ it('omite el resumen de cita en mostrador y cuando falta el permiso de pagos', async () => {
+   api.get.and.resolveTo({...sale, appointment_id:null});
+   await component.detail(sale);
+   expect(payments.summary).not.toHaveBeenCalled();
+   spyOn(component.auth, 'has').and.callFake(permission => permission !== 'payments.read');
+   api.get.and.resolveTo(sale);
+   await component.detail(sale);
+   expect(payments.summary).not.toHaveBeenCalled();
+   expect(component.appointmentSummary()).toBeNull();
+ });
+ it('recupera el saldo de cita de forma independiente tras confirmar una venta mixta', async () => {
+   const draft = {...sale, items:[{kind:'SERVICE'}, {kind:'PRODUCT'}]} as Sale;
+   api.confirm.and.resolveTo({...draft, status:'CONFIRMED'});
+   commercial.saleSummary.and.resolveTo(summary(sale.id));
+   payments.summary.and.rejectWith(new Error('Sin conexión'));
+   component.selected.set(draft);
+   await component.action();
+   expect(component.appointmentSummary()).toBeNull();
+   expect(component.appointmentError()).toContain('saldo de la cita');
+   expect(component.paymentSummary()?.product_outstanding).toBe('8');
+   payments.summary.and.resolveTo(appointment);
+   await component.loadAppointmentSummary();
+   expect(component.appointmentError()).toBe('');
+   expect(component.appointmentSummary()).toEqual(appointment);
+   expect(api.confirm).toHaveBeenCalledTimes(1);
+   component.close();
+   expect(component.appointmentSummary()).toBeNull();
+ });
  it('separa en el detalle los cobros de cita del saldo de productos',async()=>{
   const fixture=TestBed.createComponent(VentasComponent);
   fixture.detectChanges();await fixture.whenStable();
   const view=fixture.componentInstance;
-  view.selected.set({...sale,status:'CONFIRMED',client_name:'María Pérez',created_at:'2026-11-30T15:00:00Z',appointment_id:'appointment',total:'51.00',service_total:'45.00',product_total:'6.00',confirmed_appointment_payments:'20.00',confirmed_product_payments:'0.00',items:[{id:'item',kind:'PRODUCT',description:'Champú',quantity:2,unit_price:'3.00',line_total:'6.00'}]} as Sale);
-  view.paymentSummary.set({sale_id:'sale',status:'CONFIRMED',sale_total:'51.00',service_total:'45.00',product_total:'6.00',product_paid:'0.00',product_pending:'0.00',product_outstanding:'6.00',appointment_paid:'20.00'});
+  api.get.and.resolveTo({...sale,status:'CONFIRMED',client_name:'María Pérez',created_at:'2026-11-30T15:00:00Z',appointment_id:'appointment',total:'51.00',service_total:'45.00',product_total:'6.00',confirmed_appointment_payments:'20.00',confirmed_product_payments:'0.00',items:[{id:'item',kind:'PRODUCT',description:'Champú',quantity:2,unit_price:'3.00',line_total:'6.00'}]} as Sale);
+  commercial.saleSummary.and.resolveTo({sale_id:'sale',status:'CONFIRMED',sale_total:'51.00',service_total:'45.00',product_total:'6.00',product_paid:'0.00',product_pending:'1.50',product_outstanding:'6.00',appointment_paid:'20.00'});
+  await view.detail(sale);
+  expect(payments.summary).toHaveBeenCalledOnceWith('appointment');
   fixture.detectChanges();
   const root=fixture.nativeElement as HTMLElement;
   expect(root.querySelector('#sale-appointment-payments-title')?.textContent).toContain('Servicios y cobros de cita');
   expect(root.querySelector('#sale-product-payments-title')?.textContent).toContain('Cobros de productos');
+  const services = root.querySelector('[aria-labelledby="sale-appointment-payments-title"]')!.textContent!;
+  const products = root.querySelector('[aria-labelledby="sale-product-payments-title"]')!.textContent!;
+  expect(services).toContain('S/ 45.00');
+  expect(services).toContain('S/ 20.00');
+  expect(services).toContain('S/ 5.25');
+  expect(services).toContain('Saldo de la cita');
+  expect(services).toContain('S/ 25.00');
+  expect(products).toContain('Subtotal de productos: S/ 6.00');
+  expect(products).toContain('Pendiente de verificar: S/ 1.50');
+  expect(products).not.toContain('S/ 5.25');
   expect(root.textContent).toContain('Saldo de productos');
   expect(root.textContent).toContain('S/ 6.00');
   expect(root.textContent).toContain('Los pagos de la cita se consultan y registran por separado');
