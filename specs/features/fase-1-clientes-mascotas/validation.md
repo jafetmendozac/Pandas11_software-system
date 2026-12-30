@@ -120,3 +120,7 @@ UI-03 y RN-44. Se comparte la traducción de los cinco tamaños en fichas intern
 La exclusión de Storage en el alcance inicial es histórica. La migración 20261106130000 ya habilitó fotos privadas de mascotas. Conforme a F1-09, ante un resultado incierto se relee pets.photo_url con la política de lectura vigente. Solo se retira la foto previa tras confirmar la nueva. Un rechazo SQL definitivo permite limpiar la carga rechazada. Si la lectura tampoco confirma, ambas rutas se conservan para evitar pérdida de datos y se pide recargar la ficha.
 
 ChromeHeadless, 7/7 entre servicio y ficha con Storage simulado. Sin cambios en RLS ni archivos reales.
+
+## Estado de la foto tras una escritura confirmada
+
+F1-09 y migración 20261106130000. ChromeHeadless, 10/10 entre ficha y servicio. La ficha aplica la ruta confirmada, retira la vista previa obsoleta y distingue avisos de limpieza y firma. El retiro comprueba también la ruta de la foto actual. La limpieza fallida puede dejar un archivo privado desvinculado.

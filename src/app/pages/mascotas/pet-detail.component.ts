@@ -64,9 +64,16 @@ export class PetDetailComponent implements OnInit {
     this.photoError = '';
     this.photoNotice = '';
     try {
-      this.pet.photo_url = await this.photos.replace(this.pet.id, this.pet.photo_url, file);
-      this.pet.photo_signed_url = await this.photos.signedUrl(this.pet.photo_url);
+      const {path, cleanupFailed} = await this.photos.replace(this.pet.id, this.pet.photo_url, file);
+      this.pet.photo_url = path;
+      this.pet.photo_signed_url = null;
       this.photoNotice = 'Foto guardada.';
+      if (cleanupFailed) this.photoError = 'No se pudo eliminar el archivo anterior.';
+      try {
+        this.pet.photo_signed_url = await this.photos.signedUrl(path);
+      } catch {
+        this.photoError = (this.photoError + ' No se pudo cargar la vista previa. Recarga la ficha.').trim();
+      }
     } catch (error) {
       this.photoError = error instanceof Error ? error.message : 'No se pudo guardar la foto.';
     } finally {
@@ -81,7 +88,8 @@ export class PetDetailComponent implements OnInit {
     this.photoError = '';
     this.photoNotice = '';
     try {
-      await this.photos.remove(this.pet.id, this.pet.photo_url);
+      const {cleanupFailed} = await this.photos.remove(this.pet.id, this.pet.photo_url);
+      if (cleanupFailed) this.photoError = 'No se pudo eliminar el archivo desvinculado.';
       this.pet.photo_url = null;
       this.pet.photo_signed_url = null;
       this.photoNotice = 'Foto retirada.';

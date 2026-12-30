@@ -30,7 +30,7 @@ export class PetPhotosService {
     return data.signedUrl;
   }
 
-  async replace(petId: string, previousPath: string | null, file: File): Promise<string> {
+  async replace(petId: string, previousPath: string | null, file: File): Promise<{path: string; cleanupFailed: boolean}> {
     const path = this.preparePath(petId, file);
     const { error: uploadError } = await this.supabase.storage.from(BUCKET)
       .upload(path, file, { contentType: file.type, upsert: false, cacheControl: '300' });
@@ -49,20 +49,24 @@ export class PetPhotosService {
         throw new Error('No se pudo confirmar la foto. Recarga la ficha antes de volver a subirla.');
       }
     }
-    if (previousPath && previousPath !== path) {
-      const { error } = await this.supabase.storage.from(BUCKET).remove([previousPath]);
-      if (error)
-        throw new Error('La foto nueva se guardó, pero no se pudo retirar la anterior.');
-    }
-    return path;
+    const cleanupFailed = !!previousPath && previousPath !== path && !await this.deleteFile(previousPath);
+    return {path, cleanupFailed};
   }
 
-  async remove(petId: string, path: string): Promise<void> {
-    const { data, error } = await this.supabase.from('pets').update({ photo_url: null }).eq('id', petId).select('id').single();
-    if (error || !data)
-      throw error ?? new Error('No se pudo retirar la foto de la mascota.');
-    const { error: storageError } = await this.supabase.storage.from(BUCKET).remove([path]);
-    if (storageError)
-      throw new Error('La foto dejó de estar vinculada, pero no se pudo retirar el archivo.');
+  async remove(petId: string, path: string): Promise<{cleanupFailed: boolean}> {
+    const { data, error } = await this.supabase.from('pets').update({ photo_url: null })
+      .eq('id', petId).eq('photo_url', path).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('No se pudo confirmar la foto actual. Recarga la ficha antes de retirarla.');
+    return {cleanupFailed: !await this.deleteFile(path)};
+  }
+
+  private async deleteFile(path: string): Promise<boolean> {
+    try {
+      const { error } = await this.supabase.storage.from(BUCKET).remove([path]);
+      return !error;
+    } catch {
+      return false;
+    }
   }
 }

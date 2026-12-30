@@ -26,6 +26,31 @@ describe('PetDetailComponent', () => {
     ],
   }));
 
+  it('conserva la ruta guardada y borra la vista anterior si fallan limpieza y firma', async () => {
+    const active = route(pet.id);
+    active.snapshot.queryParamMap.get = () => null;
+    TestBed.overrideProvider(ActivatedRoute, {useValue:active});
+    TestBed.overrideProvider(AuthorizationService, {useValue:{has: () => true}});
+    TestBed.overrideProvider(MascotasService, {useValue:{get:async () => ({...pet,photo_url:'vieja',photo_signed_url:'anterior'})}});
+    const remove = jasmine.createSpy().and.resolveTo({cleanupFailed:true});
+    TestBed.overrideProvider(PetPhotosService, {useValue:{
+      replace:async () => ({path:'nueva',cleanupFailed:true}),
+      signedUrl:async () => { throw new Error('Red'); }, remove,
+    }});
+    const view = TestBed.createComponent(PetDetailComponent).componentInstance;
+    await view.ngOnInit();
+    await view.selectPhoto({target:{files:[new File(['a'],'a.jpg')]}} as unknown as Event);
+    expect(view.pet?.photo_url).toBe('nueva');
+    expect(view.pet?.photo_signed_url).toBeNull();
+    expect(view.photoNotice).toContain('guardada');
+    expect(view.photoError).toContain('archivo anterior');
+    expect(view.photoError).toContain('vista previa');
+    await view.removePhoto();
+    expect(remove).toHaveBeenCalledOnceWith(pet.id, 'nueva');
+    expect(view.pet?.photo_url).toBeNull();
+    expect(view.photoError).toContain('desvinculado');
+  });
+
   it('carga la mascota de la ruta y presenta un retorno con el contexto del listado', async () => {
     TestBed.overrideProvider(ActivatedRoute, { useValue: route('pet-1') });
     const pets = { get: jasmine.createSpy().and.resolveTo(pet) };
