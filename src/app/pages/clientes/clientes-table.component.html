@@ -25,7 +25,7 @@
       searchPlaceholder="Nombre, teléfono, WhatsApp o documento..."
       detailsLabel="Consultar ficha y mascotas"
       [serverTotal]="total" [showPagination]="!loading && !errorMessage && total > 0" [currentPage]="query.page" [itemsPerPage]="query.size" [searchTerm]="query.search" (queryChanged)="loadClients($event)"
-      [saveAction]="saveClient"
+      [cardsOnTablet]="true" [saveAction]="saveClient"
       [allowCreate]="profilesState === 'ready' && !selfService && !archived && authorization.has('clients.manage')"
       [allowEdit]="!loading && !errorMessage && profilesState === 'ready' && !selfService && !archived && authorization.has('clients.manage')"
       [allowDelete]="!loading && !errorMessage && !selfService && !archived && authorization.has('clients.manage')"

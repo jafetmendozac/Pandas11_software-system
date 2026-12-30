@@ -26,6 +26,7 @@ export interface TableColumn {
   options?: Array<{ label: string; value: string }>;
   showWhen?: (formData: TableRow) => boolean;
   formOnly?: boolean;
+  wideInCard?: boolean;
 }
 
 const DEFAULT_PAGE_SIZES = [10, 15, 20];
@@ -75,6 +76,7 @@ export class PersonalizedTable {
   @Input() searchPlaceholder = 'Buscar...';
   @Input() showSearch = true;
   @Input() showPagination = true;
+  @Input() cardsOnTablet = false;
   @Input() detailsLabel = '';
 
   @Input() expandable = false;

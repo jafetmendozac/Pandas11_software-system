@@ -138,3 +138,7 @@ F1-03 y F1-09. ChromeHeadless, 12/12 en las dos tablas. Al iniciar otra consulta
 - Angular, 365/365 en ChromeHeadless. Compilación de producción sin advertencias.
 - PostgreSQL, 476/476 en 16 archivos pgTAP sobre una base temporal con datos sintéticos y sustitutos mínimos de Auth y Storage.
 - Se inspeccionaron los fragmentos de cobros anulados y reintento de búsqueda renderizados por Chrome a 390 px en claro y oscuro, sin desbordamiento horizontal. Sin recorrido autenticado contra datos reales.
+
+## Clientes en tablet
+
+UI-02 y F1-09. PersonalizedTable permite activar tarjetas hasta 1024 px sin cambiar el umbral de otras tablas. A 768 px el listado de Clientes muestra la ficha y acciones completas dentro de los 668 px disponibles. Se comprobó en Chrome la edición en oscuro y RTL y la vuelta a la tabla en 1280 px. El caso Angular de solo lectura confirma que únicamente se ofrece consultar la ficha.

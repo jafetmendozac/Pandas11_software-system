@@ -59,7 +59,7 @@ export class ClientesTableComponent implements OnInit {
             placeholder: 'Ej. 999 999 999',
         },
         {
-            key: 'email', required: false,
+            key: 'email', required: false, wideInCard: true,
             label: 'Correo electrónico',
             type: 'text',
             placeholder: 'Ej. cliente@correo.com',

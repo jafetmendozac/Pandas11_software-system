@@ -32,6 +32,24 @@ describe('ClientesTableComponent: ficha por ruta', () => {
     expect(search).toHaveBeenCalledTimes(1);
   });
 
+  it('abre la ficha desde la tarjeta y conserva los permisos de consulta en tablet', async () => {
+    const row = {id:'c',first_name:'Lucía',last_name:'Pérez'};
+    TestBed.configureTestingModule({providers:[
+      provideRouter([]),
+      {provide: AuthorizationService, useValue:{has: (p:string) => p === 'clients.read'}},
+      {provide: ProfilesService, useValue:{}},
+      {provide: ClientesService, useValue:{search:async () => ({rows:[row],total:1})}},
+    ]});
+    const fixture = TestBed.createComponent(ClientesTableComponent);
+    const navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const card = fixture.nativeElement.querySelector('article') as HTMLElement;
+    const actions = card.querySelectorAll('button');
+    expect(actions.length).toBe(1);
+    actions[0].click();
+    expect(navigate.calls.mostRecent().args[0]).toEqual(['/clientes', row.id]);
+  });
+
   it('abre la ficha del cliente y conserva el contexto del listado', () => {
     TestBed.configureTestingModule({
       imports: [ClientesTableComponent],
