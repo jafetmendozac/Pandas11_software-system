@@ -489,12 +489,12 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
  unavailable(item:DraftItem,index:number,id:string):boolean{const r=this.checks()[this.checkKey(item,index,id)];return !!r&&!r.can_start_service;}
  async checkAvailability():Promise<void>{
   if(!this.canEdit||this.pending()||this.checking()||this.items().some(item=>item.quoting))return;
+  this.resetAvailability();
   const revision=this.formRevision;
   const scheduleRevision=this.scheduleRevision;
   const active=()=>revision===this.formRevision && scheduleRevision===this.scheduleRevision;
   this.checking.set(true);
   this.formError.set('');
-  this.availabilitySummary.set('');
   const result:Record<string,ReservationAvailability>={};
   try{
    for (const group of this.petGroups()) {
@@ -550,13 +550,14 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    const customized=wasNew&&!!estimatedEnd&&!!chosenEnd&&chosenEnd!==estimatedEnd.slice(0,16);
    const items=customized&&group?this.plannedItemsForNewEnd(group):this.items();
    const payload=appointmentInput(this.clientId,this.notes,items);this.pending.set(true);
+   this.resetAvailability();
    const a=customized?await this.appointments.createWithPlannedEnd(payload,chosenEnd!):await this.appointments.save(payload,this.current());
    if(wasNew){this.internalLoaded=this.authorization.has('appointment_internal.read');this.internalNotes='';this.savedInternalNotes='';}
    this.automaticStarts.clear(); this.removedItems.clear();
    this.current.set(a); this.items.set(a.items.map(draftItem));
    if (!keepSchedule) this.syncSchedule(a);
    this.savedFormRevision = ++this.formRevision;
-   this.resetAvailability(); this.adjustError.set('');
+   this.adjustError.set('');
    this.validateNewItem();
    await this.loadRange();
    // HUC-04. El segundo guardado debe usar la versión devuelta por el primero.

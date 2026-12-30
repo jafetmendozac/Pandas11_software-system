@@ -20,6 +20,34 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   TestBed.configureTestingModule({imports:[CalendarioComponent],providers:[provideRouter([]),{provide:AppointmentsService,useValue:api},{provide:AuthorizationService,useValue:auth},{provide:ClientesService,useValue:{getAll:async()=>[{id:'c',first_name:'Cliente'}]}},{provide:MascotasService,useValue:{getAll:async()=>[]}},{provide:EmpleadosService,useValue:{getAll:async()=>[{id:'e',employee_name:'Empleado',active:true,profile_active:true,skill_level:'ALL_SERVICES'}]}},{provide:ServiciosService,useValue:{getAll:async()=>[],allowedAddons:async()=>[]}},{provide:TarifasService,useValue:{quote:async()=>({})}}]});
  });
  const fixture=async()=>{const f=TestBed.createComponent(CalendarioComponent);f.detectChanges();for(let n=0;n<10&&f.componentInstance.optionsLoading();n++)await Promise.resolve();f.detectChanges();expect(f.componentInstance.optionsLoading()).toBeFalse();return f;};
+ it('retira el horario habilitado si falla una segunda consulta', async () => {
+   const f = await fixture();
+   const c = f.componentInstance;
+   await c.openAppointment('a');
+   await c.checkAvailability();
+   expect(c.availabilityLabel(c.items()[0], 0, 'e')).toContain('Horario habilitado');
+   api.availability.and.rejectWith(new Error('Sin conexión'));
+   await c.checkAvailability();
+   f.detectChanges();
+   expect(c.formError()).toBe('Sin conexión');
+   expect(f.nativeElement.textContent).not.toContain('Horario habilitado');
+   expect(c.checks()).toEqual({});
+ });
+ it('invalida la comprobación previa al rechazar una reserva', async () => {
+   const f = await fixture();
+   const c = f.componentInstance;
+   c.openNew();
+   c.clientId = 'c';
+   c.items.set([draft()]);
+   c.touch();
+   await c.checkAvailability();
+   expect(c.availabilitySummary()).toBeTruthy();
+   api.save.and.rejectWith(new Error('Empleado ocupado'));
+   await c.save();
+   expect(c.formError()).toBe('Empleado ocupado');
+   expect(c.availabilitySummary()).toBe('');
+   expect(c.checks()).toEqual({});
+ });
  it('STAFF consulta pero no tiene acciones de escritura ni puede ejecutar callbacks',async()=>{
   auth.has.and.callFake((p:string)=>p.endsWith('.read'));
   const f=await fixture();await f.componentInstance.openAppointment('a');f.detectChanges();await Promise.resolve();f.detectChanges();

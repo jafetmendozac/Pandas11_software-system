@@ -162,3 +162,7 @@ F4-05, F4-UI-03, FTS-02/03/05/06 y RN-03/07/10/15. Recepción puede separar el s
 ## Precisión del horario existente
 
 F4-UI-01 y RN-01/RN-13. ChromeHeadless, 57/57 en CalendarioComponent. Una cita de 08:00:30 a 09:00:30 muestra los segundos de Lima y conserva los mismos intervalos al comprobar y guardar. Se verificó también la edición del fin a las 09:15:30.
+
+## Diagnóstico de disponibilidad
+
+F4-06, F4-11 y FTS03. ChromeHeadless, 61/61 en CalendarioComponent. Si una segunda consulta falla o una reserva es rechazada por ocupación, se retiran el detalle habilitado y el resumen anteriores. Las respuestas tardías se descartan mediante la revisión de horario.
