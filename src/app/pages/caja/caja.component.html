@@ -19,8 +19,15 @@
 <button [class]="button" [disabled]="busy()">{{pendingMove?'Reintentar mismo movimiento':'Registrar movimiento'}}</button></form>}
 @if(s.status==='OPEN' && auth.has('cash.close')){<form (ngSubmit)="close()" class="flex flex-wrap items-end gap-3"><label>Efectivo contado<input name="counted" [(ngModel)]="counted" [class]="field" inputmode="decimal"></label><button [class]="button" [disabled]="busy() || !!pendingMove">Cerrar caja</button></form>}
 <h3 class="font-semibold">Movimientos</h3>
+@if(movementState()==='loading'){
+  <p role="status">Consultando movimientos…</p>
+} @else if(movementState()==='error'){
+  <p role="alert">No se pudieron consultar los movimientos de esta caja.</p>
+  <button type="button" [class]="button" (click)="movements(page)" [disabled]="busy()">Reintentar consulta</button>
+} @else {
 @for(m of rows();track m.id){<article class="border-b border-gray-200 py-2 dark:border-gray-700"><strong>{{label(m.source)}} · {{paymentMethods[m.method]}} · S/ {{money(m.amount)}}</strong><p>{{m.reason}} · {{date(m.created_at)}}</p></article>}@empty{<p>No hay movimientos en esta caja.</p>}
 <div class="flex gap-3"><button [class]="button" (click)="movements(page-1)" [disabled]="page===1">Anterior</button><span>Página {{page}} · {{total}}</span><button [class]="button" (click)="movements(page+1)" [disabled]="page*10>=total">Siguiente</button></div>
+}
 } @else {<p>Aún no hay caja registrada.</p>}
 @if(!hasOpen()){
 @if(auth.has('cash.open')){<form (ngSubmit)="open()" class="flex flex-wrap items-end gap-3"><label>Fondo inicial de efectivo<input name="opening" [(ngModel)]="opening" [class]="field" inputmode="decimal" [disabled]="busy() || !!pendingOpen"></label><button [class]="button" [disabled]="busy()">{{pendingOpen?'Reintentar apertura':'Abrir caja'}}</button></form>}}

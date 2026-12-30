@@ -80,3 +80,7 @@ COM-02 y COM-07 (RN-27). Se muestran la fecha en Lima y las referencias disponib
 ## 2026-12-30 · invalidar cobros y saldos cuando falla la consulta
 
 COM-02 y COM-07 (RN-27). Al consultar se retira la información anterior. Una recarga fallida permite recuperar los cobros sin repetir la acción financiera. Pasaron las 28 pruebas de Ventas en Chrome Headless, incluida la verificación seguida de error y recuperación.
+
+## 2026-12-30 · descartar movimientos e historiales de consultas anteriores
+
+COM-05 y COM-07 (RN-29). La sesión y sus movimientos descartan respuestas antiguas. Si falla la consulta se muestra el reintento sin filas ni totales anteriores. Pasaron las 8 pruebas de Caja en Chrome Headless, incluidas respuestas en orden inverso.

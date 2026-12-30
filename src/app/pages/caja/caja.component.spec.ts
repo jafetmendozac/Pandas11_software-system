@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { CajaComponent } from './caja.component';
 import { CommercialService } from '../../shared/services/commercial.service';
 import { AuthorizationService } from '../../shared/services/authorization.service';
-import { CashSession } from '../../shared/services/commercial.models';
+import { CashSession, CashMovement, Paged } from '../../shared/services/commercial.models';
 
 describe('Caja',()=>{
   let component:CajaComponent;
@@ -74,5 +74,30 @@ describe('Caja',()=>{
     expect(api.recordCash.calls.mostRecent().args[0]).toEqual(original);
     expect(component.pendingMove).toBeNull();
     await component.record(); expect(api.recordCash).toHaveBeenCalledTimes(2);
+  });
+  it('no mezcla páginas tardías ni muestra filas de otra caja tras un error', async () => {
+    const row = {id:'m',session_id:open.id} as CashMovement;
+    const other: CashSession = {...open,id:'otra',status:'CLOSED'};
+    api.cashOverview.and.callFake(async id => id === other.id ? other : open);
+    api.cashMovements.and.resolveTo({rows:[row],total:11}); await component.load();
+    let finish!: (result: Paged<CashMovement>) => void;
+    api.cashMovements.and.returnValue(new Promise(resolve => finish = resolve));
+    const oldPage = component.movements(2);
+    api.cashMovements.and.rejectWith(new Error('Sin red'));
+    await component.load(other.id);
+    expect(component.rows()).toEqual([]); expect(component.movementState()).toBe('error');
+    const newRow = {...row, id:'n',session_id:other.id};
+    api.cashMovements.and.resolveTo({rows:[newRow],total:1}); await component.movements();
+    finish({rows:[row],total:11}); await oldPage;
+    expect(component.rows()).toEqual([newRow]);
+    expect(component.total).toBe(1); expect(component.page).toBe(1);
+  });
+  it('descarta una cabecera de sesión que llegó después de otra selección', async () => {
+    let finish!: (s: CashSession) => void;
+    api.cashOverview.and.returnValue(new Promise(resolve=>finish=resolve));
+    const old = component.load();
+    api.cashOverview.and.resolveTo({...open,id:'nueva'});
+    await component.load(); finish(open); await old;
+    expect(component.session()?.id).toBe('nueva');
   });
 });
