@@ -69,3 +69,7 @@ RV-08. Pasaron las 23 pruebas de Ventas en ChromeHeadless. Una prueba del formul
 ### Revisión del 30 de diciembre de 2026
 
 RV-02, RV-09 y RN-49. Chrome Headless verificó que al pasar de elegir o cambiar cliente a productos se puede reabrir el selector. Se impide enviar al cliente anterior sin confirmarlo y se conserva el artículo al elegir otro cliente. Mostrador sigue admitiendo productos sin cliente.
+
+## Recuperación del borrador
+
+RV08, RN-19 y RN-49. ChromeHeadless, 31/31 en VentasComponent. Nueva venta recupera un envío incierto con el mismo UUID y las líneas originales. La vista recuerda nombre, fecha y totales sin copiar notas de la cita. Solo la acción manual vuelve a enviar la solicitud.

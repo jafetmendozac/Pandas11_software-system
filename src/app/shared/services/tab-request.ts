@@ -1,13 +1,14 @@
 import { inject } from '@angular/core';
 import { AuthorizationService } from './authorization.service';
 
-interface SavedRequest<T> {
+interface SavedRequest<T, Context> {
   input: T;
   labels?: string[];
+  context?: Context;
 }
 
 /** Una solicitud sin respuesta por usuario, pestaña y operación. Nunca se reenvía automáticamente. */
-export class TabRequest<T extends { request_id: string }> {
+export class TabRequest<T extends { request_id: string }, Context = never> {
   private readonly auth = inject(AuthorizationService);
   private readonly user = this.auth.validatedUserId;
 
@@ -20,12 +21,12 @@ export class TabRequest<T extends { request_id: string }> {
     return ['pandas11', this.operation, this.user, scope].join(':');
   }
 
-  read(scope = ''): SavedRequest<T> | null {
+  read(scope = ''): SavedRequest<T, Context> | null {
     const key = this.key(scope);
     try {
       const raw = sessionStorage.getItem(key);
       if (raw === null) return null;
-      const saved: SavedRequest<T> = JSON.parse(raw);
+      const saved: SavedRequest<T, Context> = JSON.parse(raw);
       if (!saved.input?.request_id || typeof saved.input.request_id !== 'string') throw new Error();
       return saved;
     } catch {
@@ -33,7 +34,7 @@ export class TabRequest<T extends { request_id: string }> {
     }
   }
 
-  save(input: T, scope = '', labels?: string[]): void {
+  save(input: T, scope = '', labels?: string[], context?: Context): void {
     const saved = this.read(scope);
     if (saved) {
       if (JSON.stringify(saved.input) !== JSON.stringify(input)) {
@@ -42,7 +43,7 @@ export class TabRequest<T extends { request_id: string }> {
       return;
     }
     try {
-      sessionStorage.setItem(this.key(scope), JSON.stringify({input, labels}));
+      sessionStorage.setItem(this.key(scope), JSON.stringify({input, labels, context}));
     } catch {
       throw new Error('No se realizó el envío. Comprueba el almacenamiento de esta pestaña y vuelve a intentarlo.');
     }

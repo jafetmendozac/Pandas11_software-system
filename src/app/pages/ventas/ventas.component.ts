@@ -21,6 +21,13 @@ import { TabRequest, rejectedRequest } from '../../shared/services/tab-request';
 
 type SalePaymentInput = Parameters<CommercialService['registerSalePayment']>[0];
 
+type DraftAppointment = Pick<Appointment, 'client_name' | 'starts_at' | 'total_price'>;
+interface DraftPreview {
+  clientName: string;
+  appointment: DraftAppointment | null;
+  lines: DraftLine[];
+}
+
 interface DraftLine {
   product_id: string;
   quantity: number;
@@ -63,12 +70,13 @@ export class VentasComponent implements OnDestroy {
  rows=signal<Sale[]>([]); selected=signal<Sale|null>(null); creating=signal(false);
  clients=signal<Client[]>([]); appointments=signal<Appointment[]>([]); products=signal<Product[]>([]);
  optionSearch=''; optionPage=1; optionTotal=0; optionKind: 'clients'|'appointments'|'products'='clients'; clientPickerOpen=false; private optionRevision=0;
- clientId=''; clientName=''; appointmentId=''; appointmentSelected:Appointment|null=null; lines: DraftLine[] = [];
+ clientId=''; clientName=''; appointmentId=''; appointmentSelected:DraftAppointment|null=null; lines: DraftLine[] = [];
  readonly categories = signal<ProductCategory[]>([]);
  readonly productPhotos = signal<Record<string, string>>({});
  category = '';
  get counter(): boolean { return !this.clientId && !this.clientPickerOpen; }
  disposition: InventoryDisposition | '' = '';
+ private readonly draftRequest = new TabRequest<SaleDraftInput, DraftPreview>('borrador');
  reason=''; pending:SaleDraftInput|null=null; conflict=false;
  readonly paymentSummary=signal<SalePaymentSummary|null>(null);
  readonly paymentState = signal<'idle' | 'loading' | 'error'>('idle');
@@ -236,6 +244,26 @@ export class VentasComponent implements OnDestroy {
  close(){if(this.busy())return;if(this.pendingPayment){this.error.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selectSale(null);this.opener?.focus();}
  start(): void {
    if (this.busy() || this.pending || this.pendingPayment || !this.auth.has('sales.manage')) return;
+   try {
+     const saved = this.draftRequest.read();
+     if (saved) {
+       if (!saved.context) throw new Error('No se pudo recuperar el detalle del borrador. Revisa el historial.');
+       this.optionRevision++;
+       this.clientPickerOpen = false;
+       this.clientId = saved.input.client_id ?? '';
+       this.clientName = saved.context.clientName;
+       this.appointmentId = saved.input.appointment_id ?? '';
+       this.appointmentSelected = saved.context.appointment;
+       this.lines = saved.context.lines;
+       this.pending = saved.input;
+       this.creating.set(true);
+       this.error.set('Hay un borrador sin confirmar. Reintenta el mismo envío para comprobar si se guardó.');
+       return;
+     }
+   } catch (e) {
+     this.error.set(this.message(e));
+     return;
+   }
    this.lines = [];
    this.optionSearch = '';
    this.category = '';
@@ -321,19 +349,31 @@ export class VentasComponent implements OnDestroy {
    if (this.lines.some(line => !this.validQuantity(line))) {
      this.error.set('Revisa las cantidades. Usa unidades enteras positivas sin superar las existencias.'); return;
    }
-   this.pending = {request_id: crypto.randomUUID(), client_id: this.clientId || null,
-     appointment_id: this.appointmentId || null, products: this.lines.map(({product_id,quantity})=>({product_id,quantity}))};
  }
+ const input = this.pending ?? {request_id: crypto.randomUUID(), client_id: this.clientId || null,
+     appointment_id: this.appointmentId || null, products: this.lines.map(({product_id,quantity})=>({product_id,quantity}))};
+ const appointment = this.appointmentSelected;
  this.busy.set(true);
  this.error.set('');
  try {
+   this.draftRequest.save(input, '', undefined, {
+     clientName: this.clientName, lines: this.lines,
+     appointment: appointment && {
+       client_name: appointment.client_name, starts_at: appointment.starts_at, total_price: appointment.total_price,
+     },
+   });
+   this.optionRevision++;
+   this.pending = input;
    const draft = await this.api.createDraft(this.pending);
+   this.draftRequest.clear(this.pending);
    this.creating.set(false);
    this.pending = null;
    await Promise.all([this.load(), this.showSale(draft)]);
  } catch (e) {
-   const code = (e as {code?:string}).code;
-   if (code && /^(22|23|42)/.test(code)) this.pending = null;
+   if (this.pending && rejectedRequest(e)) {
+     this.draftRequest.clear(this.pending);
+     this.pending = null;
+   }
    this.error.set(this.message(e) + (this.pending ? ' Reintenta el mismo envío para comprobar si se guardó.' : ''));
  } finally { this.busy.set(false); }
  }

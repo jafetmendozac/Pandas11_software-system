@@ -70,6 +70,27 @@ describe('Registro de ventas', () => {
    await previous;
    expect(component.error()).toBe('');
  });
+ afterEach(() => sessionStorage.removeItem('pandas11:borrador:ventas-test:'));
+ it('reabre el borrador con su vista original, sin reenviar ni guardar notas de la cita', async () => {
+   component.clientId = 'client';
+   component.clientName = 'Cliente de prueba';
+   component.chooseAppointment({id: 'appointment', client_name: component.clientName, starts_at: '2026-12-30T14:00:00Z',
+     total_price: '40', client_notes: 'nota privada'} as Parameters<VentasComponent['chooseAppointment']>[0]);
+   component.add({id:'s', name:'Arnés', price:'10.15', quantity:2, active:true} as Product);
+   api.createDraft.and.rejectWith(new Error('Red'));
+   await component.create();
+   const recovered = TestBed.runInInjectionContext(() => new VentasComponent());
+   recovered.start();
+   expect(sessionStorage.getItem('pandas11:borrador:ventas-test:')).not.toContain('nota privada');
+   expect(recovered.appointmentSelected?.total_price).toBe('40');
+   expect(recovered.previewTotal(recovered.lines)).toBe('S/ 10.15');
+   expect(recovered.creating()).toBeTrue();
+   expect(api.createDraft).toHaveBeenCalledTimes(1);
+   api.createDraft.and.resolveTo(sale);
+   await recovered.create();
+   expect(api.createDraft.calls.argsFor(1)).toEqual(api.createDraft.calls.argsFor(0));
+   expect(sessionStorage.getItem('pandas11:borrador:ventas-test:')).toBeNull();
+ });
  it('conserva UUID y contenido después de una respuesta de red ambigua',async()=>{
   component.clientId='client';component.appointmentId='appointment';
   api.createDraft.and.rejectWith(new Error('network'));await component.create();
