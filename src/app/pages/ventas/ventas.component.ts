@@ -17,6 +17,10 @@ import { CommercialService } from '../../shared/services/commercial.service';
 import { SalePayment, SalePaymentSummary } from '../../shared/services/commercial.models';
 import { PaymentsService } from '../../shared/services/payments.service';
 import { PaymentSummary, PaymentMethod, PAYMENT_METHODS, PAYMENT_STATUSES } from '../../shared/services/payment.models';
+import { TabRequest, rejectedRequest } from '../../shared/services/tab-request';
+
+type SalePaymentInput = Parameters<CommercialService['registerSalePayment']>[0];
+
 interface DraftLine {
   product_id: string;
   quantity: number;
@@ -72,7 +76,8 @@ export class VentasComponent implements OnDestroy {
  paymentPage=1; paymentTotal=0;
  paymentAmount=''; paymentMethod:PaymentMethod='CASH'; operationCode=''; externalRef='';
  rejectionReasons: Record<string, string> = {};
- pendingPayment:{sale_id:string;amount:string;method:PaymentMethod;operation_code:string|null;external_ref:string|null;request_id:string}|null=null;
+ private readonly paymentRequest = new TabRequest<SalePaymentInput>('cobro-venta');
+ pendingPayment: SalePaymentInput | null = null;
  private opener:HTMLElement|null=null;
  private readonly saleDateFormatter=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
  constructor(){void this.load();}
@@ -112,7 +117,17 @@ export class VentasComponent implements OnDestroy {
    }
  }
  private async showSale(sale: Sale): Promise<void> {
+   const pending = sale.status === 'CONFIRMED' && this.hasProducts(sale) && this.auth.has('sale_payments.create')
+     ? this.paymentRequest.read(sale.id)?.input : null;
+   if (pending && pending.sale_id !== sale.id) throw new Error('El cobro pendiente no corresponde a esta venta.');
    this.selectSale(sale);
+   if (pending) {
+     this.pendingPayment = pending;
+     this.paymentAmount = pending.amount;
+     this.paymentMethod = pending.method;
+     this.operationCode = pending.operation_code ?? '';
+     this.externalRef = pending.external_ref ?? '';
+   }
    await Promise.all([
      this.loadAppointmentSummary(),
      sale.status === 'CONFIRMED' && this.hasProducts(sale) ? this.loadPayments(sale.id) : undefined,
@@ -165,12 +180,37 @@ export class VentasComponent implements OnDestroy {
      if (current()) this.paymentState.set('error');
    }
  }
- async registerPayment(){const s=this.selected();if(!s||this.busy()||this.paymentState()!=='idle'||!this.auth.has('sale_payments.create'))return;
+ async registerPayment(): Promise<void> {
+   const s = this.selected();
+   if (!s || this.busy() || this.paymentState() !== 'idle' || !this.auth.has('sale_payments.create')) return;
    if (this.pendingPayment && this.pendingPayment.sale_id !== s.id) return;
-   if(!this.pendingPayment){if(!/^\d+(\.\d{1,2})?$/.test(this.paymentAmount)||Number(this.paymentAmount)<=0||this.operationCode.length>120||this.externalRef.length>120){this.error.set('Importe positivo con máximo dos decimales; referencias de hasta 120 caracteres.');return;}
-   this.pendingPayment={sale_id:s.id,amount:this.paymentAmount,method:this.paymentMethod,operation_code:this.operationCode.trim()||null,external_ref:this.externalRef.trim()||null,request_id:crypto.randomUUID()};}
-   this.busy.set(true);this.error.set('');try{await this.commercial.registerSalePayment(this.pendingPayment);this.pendingPayment=null;this.paymentAmount='';this.operationCode='';this.externalRef='';await this.loadPayments(s.id);}
-   catch(e){const code=(e as {code?:string}).code;if(code&&/^(22|23|40|42)/.test(code))this.pendingPayment=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
+   if (!this.pendingPayment && (!/^\d+(\.\d{1,2})?$/.test(this.paymentAmount) || Number(this.paymentAmount) <= 0 ||
+       this.operationCode.length > 120 || this.externalRef.length > 120)) {
+     this.error.set('Importe positivo con máximo dos decimales y referencias de hasta 120 caracteres.');
+     return;
+   }
+   const input = this.pendingPayment ?? {
+     sale_id:s.id, amount:this.paymentAmount, method:this.paymentMethod, request_id:crypto.randomUUID(),
+     operation_code:this.operationCode.trim() || null, external_ref:this.externalRef.trim() || null,
+   };
+   this.busy.set(true);
+   this.error.set('');
+   try {
+     this.paymentRequest.save(input, s.id);
+     this.pendingPayment = input;
+     await this.commercial.registerSalePayment(input);
+     this.paymentRequest.clear(input, s.id);
+     this.pendingPayment = null;
+     this.paymentAmount = ''; this.operationCode = ''; this.externalRef = '';
+     await this.loadPayments(s.id);
+   } catch (e) {
+     if (rejectedRequest(e)) {
+       this.paymentRequest.clear(input, s.id);
+       this.pendingPayment = null;
+     }
+     this.error.set(this.message(e));
+   } finally { this.busy.set(false); }
+ }
  async decidePayment(p: SalePayment, verify: boolean): Promise<void> {
    const s = this.selected();
    if (!s || this.paymentState() !== 'idle' || p.sale_id !== s.id || this.pendingPayment || this.busy() || !this.auth.has('sale_payments.verify')) return;

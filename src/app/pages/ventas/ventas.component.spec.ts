@@ -33,7 +33,7 @@ describe('Registro de ventas', () => {
   commercial.salePayments.and.resolveTo({rows:[],total:0});
   payments = jasmine.createSpyObj<PaymentsService>('PaymentsService', ['summary']);
   payments.summary.and.resolveTo(appointment);
-  TestBed.configureTestingModule({providers:[provideRouter([]),{provide:PaymentsService,useValue:payments},{provide:SalesService,useValue:api},{provide:CommercialService,useValue:commercial},{provide:AuthorizationService,useValue:{has:()=>true}},{provide:ClientesService,useValue:{search:async()=>({rows:[],total:0})}}]});
+  TestBed.configureTestingModule({providers:[provideRouter([]),{provide:PaymentsService,useValue:payments},{provide:SalesService,useValue:api},{provide:CommercialService,useValue:commercial},{provide:AuthorizationService,useValue:{has:()=>true,validatedUserId:'ventas-test'}},{provide:ClientesService,useValue:{search:async()=>({rows:[],total:0})}}]});
   component=TestBed.runInInjectionContext(()=>new VentasComponent());
  });
  it('descarta cobros antiguos y nunca verifica ni rechaza cobros de otra venta', async () => {
@@ -274,6 +274,35 @@ describe('Registro de ventas', () => {
    view.close();
    expect(view.selected()).toBeNull();
    fixture.destroy();
+ });
+ afterEach(() => sessionStorage.removeItem('pandas11:cobro-venta:ventas-test:sale'));
+ it('recupera el mismo cobro al reabrir su venta después de una recarga', async () => {
+   const confirmed = {...sale, status:'CONFIRMED', items:[{kind:'PRODUCT'}]} as Sale;
+   api.get.and.callFake(async id => ({...confirmed, id}));
+   commercial.saleSummary.and.callFake(async id => summary(id));
+   await component.detail(confirmed);
+   component.paymentAmount = '4.25'; component.paymentMethod = 'YAPE';
+   component.operationCode = '123'; component.externalRef = 'ref';
+   commercial.registerSalePayment.and.rejectWith(new Error('Sin respuesta'));
+   await component.registerPayment();
+   const original = commercial.registerSalePayment.calls.first().args[0];
+   const restored = TestBed.runInInjectionContext(() => new VentasComponent());
+   await restored.detail({...confirmed, id:'otra'});
+   expect(restored.pendingPayment).toBeNull();
+   restored.close();
+   await restored.detail(confirmed);
+   expect(restored.pendingPayment).toEqual(original);
+   expect([restored.paymentAmount, restored.paymentMethod, restored.operationCode, restored.externalRef])
+     .toEqual(['4.25','YAPE','123','ref']);
+   expect(commercial.registerSalePayment).toHaveBeenCalledTimes(1);
+   await restored.action(true);
+   expect(api.cancel).not.toHaveBeenCalled();
+   commercial.registerSalePayment.and.resolveTo({id:'pago'} as SalePayment);
+   await restored.registerPayment();
+   expect(commercial.registerSalePayment.calls.mostRecent().args[0]).toEqual(original);
+   restored.close();
+   await restored.detail(confirmed);
+   expect(restored.pendingPayment).toBeNull();
  });
  it('reintenta cobro de productos con el mismo UUID ante red ambigua',async()=>{
   component.selected.set({...sale,status:'CONFIRMED',items:[{kind:'PRODUCT'}]} as Sale);

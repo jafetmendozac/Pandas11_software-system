@@ -92,3 +92,7 @@ COM-05, COM-07 y RN-29. Prueba en Chrome Headless con un ingreso de S/ 8 y fallo
 ## Movimientos manuales al recargar
 
 COM-05/07 y RN-29. ChromeHeadless, 10/10 en CajaComponent. Tras un fallo de red, el historial identifica la caja con el movimiento pendiente. Solo el mismo usuario en esa pestaña recupera sus datos y UUID. El reintento es explícito y se mantiene bloqueado el cierre hasta resolverlo.
+
+## Cobros de productos al recargar
+
+COM-02/07 y RN-27. ChromeHeadless, 30/30 en VentasComponent. Al volver a la venta en la misma pestaña, el usuario recupera importe, método, operación, referencia y UUID. La prueba verifica que otra venta permanece independiente, que la anulación se bloquea y que la confirmación elimina el envío pendiente.
