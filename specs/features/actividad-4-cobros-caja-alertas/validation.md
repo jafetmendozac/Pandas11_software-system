@@ -104,3 +104,7 @@ COM-05/07 y RN-29. La migración 20261230180000 incrementa la versión por movim
 - Angular, 11/11 en CajaComponent. Se comprobó también el cambio de versión sin cambio de efectivo.
 - PostgreSQL temporal, 54 migraciones y 474/474 comprobaciones de 16 suites con Auth y Storage mínimos. Las 41 de caja cubren la versión después del cobro y el retiro, el cierre obsoleto, la diferencia legítima y el reintento idéntico.
 - En la base de desarrollo ya había una caja abierta. La repetición de commercial_cash.test.sql requiere empezar sin caja y se revirtió por ese estado inicial. No se cerró la caja existente. La prueba de API que requiere la misma precondición solo se verificó con node --check.
+
+## Cobros tras anular
+
+COM02, COM07 y RN-27. ChromeHeadless, 32/32 en VentasComponent. La venta anulada muestra su historial y permite al propietario rechazar con motivo sin registrar ni verificar cobros. pgTAP, 476/476 en 16 archivos con datos sintéticos, migraciones en una base temporal y sustitutos locales de Auth y Storage. La anulación conserva PENDING y el rechazo cambia a FAILED.

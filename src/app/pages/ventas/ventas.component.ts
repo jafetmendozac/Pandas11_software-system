@@ -138,7 +138,7 @@ export class VentasComponent implements OnDestroy {
    }
    await Promise.all([
      this.loadAppointmentSummary(),
-     sale.status === 'CONFIRMED' && this.hasProducts(sale) ? this.loadPayments(sale.id) : undefined,
+     sale.status !== 'DRAFT' && this.hasProducts(sale) ? this.loadPayments(sale.id) : undefined,
    ]);
  }
  async loadAppointmentSummary(): Promise<void> {
@@ -190,7 +190,7 @@ export class VentasComponent implements OnDestroy {
  }
  async registerPayment(): Promise<void> {
    const s = this.selected();
-   if (!s || this.busy() || this.paymentState() !== 'idle' || !this.auth.has('sale_payments.create')) return;
+   if (!s || s.status !== 'CONFIRMED' || !this.hasProducts(s) || this.busy() || this.paymentState() !== 'idle' || !this.auth.has('sale_payments.create')) return;
    if (this.pendingPayment && this.pendingPayment.sale_id !== s.id) return;
    if (!this.pendingPayment && (!/^\d+(\.\d{1,2})?$/.test(this.paymentAmount) || Number(this.paymentAmount) <= 0 ||
        this.operationCode.length > 120 || this.externalRef.length > 120)) {
@@ -222,6 +222,7 @@ export class VentasComponent implements OnDestroy {
  async decidePayment(p: SalePayment, verify: boolean): Promise<void> {
    const s = this.selected();
    if (!s || this.paymentState() !== 'idle' || p.sale_id !== s.id || this.pendingPayment || this.busy() || !this.auth.has('sale_payments.verify')) return;
+   if (s.status === 'DRAFT' || (verify && s.status !== 'CONFIRMED') || p.status !== 'PENDING') return;
    const reason = this.rejectionReasons[p.id]?.trim();
    if (!verify && !reason) {
      this.error.set('Escribe el motivo del rechazo.');

@@ -59,6 +59,8 @@ select is(public.search_sale_payments(current_setting('test.b.sale')::uuid)->'ro
 select set_config('request.jwt.claim.sub',current_setting('test.b.owner'),true);
 select is(public.cancel_sale(current_setting('test.b.sale')::uuid,2,'Prueba de devolución','RESTOCK')->>'status','CANCELLED','Anulación con reposición por propietario');
 select is((select quantity from public.inventory_balances where product_id=current_setting('test.b.p')::uuid),4,'Repone sin duplicar');
+select is(public.search_sale_payments(current_setting('test.b.sale')::uuid)->'rows'->0->>'status','PENDING','Anular mantiene el cobro pendiente en el historial');
+select is(public.reject_sale_payment((public.search_sale_payments(current_setting('test.b.sale')::uuid)->'rows'->0->>'id')::uuid,1,'Venta anulada')->>'status','FAILED','El propietario puede rechazar el cobro de la venta anulada');
 select set_config('test.b.edit',jsonb_build_object('request_id',gen_random_uuid(),'id',current_setting('test.b.m'),
  'category_id',current_setting('test.b.cat'),'name','Arnés sintético','brand','Prueba','active',true,'expected_price','16.00',
  'items','[{"variant":"M","price":"19","sku":"SKU-BOUTIQUE-TEST"}]'::jsonb)::text,true);

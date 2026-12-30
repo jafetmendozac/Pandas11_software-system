@@ -246,8 +246,8 @@ describe('Registro de ventas', () => {
    expect(commercial.registerSalePayment).not.toHaveBeenCalled();
  });
  it('pide el motivo del cobro elegido y conserva el de los demás', async () => {
-   component.selected.set(sale);
-   const target = {id:'p2', sale_id:sale.id} as SalePayment;
+   component.selected.set({...sale, status:'CONFIRMED'});
+   const target = {id:'p2', sale_id:sale.id, status:'PENDING'} as SalePayment;
    component.rejectionReasons['p1'] = 'Otro motivo';
    await component.decidePayment(target, false);
    expect(commercial.rejectSalePayment).not.toHaveBeenCalled();
@@ -418,6 +418,33 @@ describe('Registro de ventas', () => {
   fixture.destroy();
  });
 
+ it('una venta anulada muestra el histórico y solo permite rechazar cobros pendientes', async () => {
+   const fixture = TestBed.createComponent(VentasComponent);
+   const view = fixture.componentInstance;
+   const cancelled = {...sale, status:'CANCELLED', appointment_id:null, created_at:'2026-12-29T16:00:00Z',
+     total:'8', service_total:'0', product_total:'8', confirmed_product_payments:'0', confirmed_appointment_payments:'0',
+     items:[{kind:'PRODUCT', unit_price:'8', line_total:'8', quantity:1}]} as Sale;
+   const pending = {id:'p', sale_id:sale.id, status:'PENDING', amount:'8', method:'CASH',
+     created_at:cancelled.created_at} as SalePayment;
+   api.get.and.resolveTo(cancelled);
+   commercial.saleSummary.and.resolveTo({...summary(sale.id),status:'CANCELLED'});
+   commercial.salePayments.and.resolveTo({rows:[pending],total:1});
+   await view.detail(cancelled);
+   fixture.detectChanges();
+   const section = fixture.nativeElement.querySelector('[aria-labelledby="sale-product-payments-title"]');
+   expect(section.textContent).toContain('Rechazar');
+   expect(section.textContent).not.toContain('Verificar');
+   expect(section.textContent).not.toContain('Saldo de productos');
+   expect(section.textContent).not.toContain('Registrar cobro');
+   view.paymentAmount = '8';
+   await view.registerPayment();
+   await view.decidePayment(pending, true);
+   expect(commercial.registerSalePayment).not.toHaveBeenCalled();
+   expect(commercial.verifySalePayment).not.toHaveBeenCalled();
+   view.rejectionReasons[pending.id] = 'Anulada';
+   await view.decidePayment(pending, false);
+   expect(commercial.rejectSalePayment).toHaveBeenCalledOnceWith(pending, 'Anulada');
+ });
  it('distingue cobros del mismo importe y método antes de verificarlos', async () => {
    const fixture = TestBed.createComponent(VentasComponent);
    fixture.detectChanges(); await fixture.whenStable();
