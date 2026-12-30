@@ -3,7 +3,7 @@ import { FormsModule } from '@angular/forms';
 import { AuthorizationService } from '../../../services/authorization.service';
 import { RecordsService, Deworming } from '../../../services/records.service';
 import { Client } from '../../../services/clientes.service';
-import { Pet } from '../../../services/mascotas.service';
+import { Pet, petSizeLabel } from '../../../services/mascotas.service';
 import { PersonalizedTable, TableColumn, TableRow } from '../../tables/basic-tables/personalize-table/personalized-table.component';
 @Component({
     selector: 'app-record-details', standalone: true, imports: [FormsModule, PersonalizedTable],
@@ -16,7 +16,7 @@ import { PersonalizedTable, TableColumn, TableRow } from '../../tables/basic-tab
       @if (pet) {
         @if (showPetSummary) { <dl class="grid grid-cols-2 gap-2 text-sm">
           <dt>Raza</dt><dd>{{ pet.breed_name || 'No indicada' }}</dd>
-          <dt>Tamaño</dt><dd>{{ pet.pet_size || 'No indicado' }}</dd>
+          <dt>Tamaño</dt><dd>{{ sizeLabel(pet.pet_size) }}</dd>
           <dt>Peso (kg)</dt><dd>{{ pet.weight_kg ?? 'No indicado' }}</dd>
           <dt>Alergias</dt><dd>{{ pet.allergies ? 'Sí' : 'No' }}</dd>
           <dt>Muerde</dt><dd>{{ pet.bites ? 'Sí' : 'No' }}</dd>
@@ -62,6 +62,7 @@ export class RecordDetailsComponent implements OnChanges {
     showPetSummary = true;
     @Input()
     title = '';
+    readonly sizeLabel = petSizeLabel;
     readonly authorization = inject(AuthorizationService);
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly service = inject(RecordsService);

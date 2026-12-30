@@ -5,6 +5,12 @@ import { PageQuery, PageResult } from './clientes.service';
 import { PetPhotosService } from './pet-photos.service';
 export type PetSex = 'MALE' | 'FEMALE' | 'UNKNOWN';
 export type PetSize = 'TOY' | 'SMALL' | 'MEDIUM' | 'LARGE' | 'EXTRA_LARGE';
+const SIZE_LABELS: Record<PetSize, string> = {
+    TOY: 'Toy', SMALL: 'Pequeño', MEDIUM: 'Mediano', LARGE: 'Mediano grande', EXTRA_LARGE: 'Grande - extra',
+};
+export function petSizeLabel(size: PetSize | null): string {
+    return (size && SIZE_LABELS[size]) || 'No indicado';
+}
 export interface Pet extends TableRow {
     id: string;
     client_id: string;

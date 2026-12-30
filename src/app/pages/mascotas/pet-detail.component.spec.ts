@@ -63,4 +63,12 @@ describe('PetDetailComponent', () => {
     expect(fixture.componentInstance.returnPath).toEqual(['/clientes', 'client-1']);
     expect(fixture.componentInstance.returnLabel).toBe('Volver a la ficha del cliente');
   });
+  it('traduce el tamaño extra grande en la ficha de personal', async () => {
+    TestBed.overrideProvider(ActivatedRoute, {useValue:route('pet-1')});
+    TestBed.overrideProvider(MascotasService, {useValue:{get:async()=>({...pet,pet_size:'EXTRA_LARGE'})}});
+    const fixture = TestBed.createComponent(PetDetailComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Grande - extra');
+    expect(fixture.nativeElement.textContent).not.toContain('EXTRA_LARGE');
+  });
 });

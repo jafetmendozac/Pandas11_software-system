@@ -1,6 +1,6 @@
 import { Component, OnInit, inject, signal } from '@angular/core';
 import { Client, ClientesService } from '../../shared/services/clientes.service';
-import { MascotasService, Pet } from '../../shared/services/mascotas.service';
+import { MascotasService, Pet, petSizeLabel } from '../../shared/services/mascotas.service';
 import { RecordsService, Deworming } from '../../shared/services/records.service';
 
 @Component({
@@ -61,7 +61,5 @@ export class MyRecordsComponent implements OnInit {
     }
   }
 
-  sizeLabel(size: Pet['pet_size']): string {
-    return ({ TOY: 'Toy', SMALL: 'Pequeño', MEDIUM: 'Mediano', LARGE: 'Mediano grande', EXTRA_LARGE: 'Grande - extra' } as const)[size!] ?? 'No indicado';
-  }
+  readonly sizeLabel = petSizeLabel;
 }

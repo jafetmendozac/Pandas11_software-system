@@ -33,7 +33,7 @@
       </div>
       <dl class="grid gap-4 text-sm sm:grid-cols-2 lg:grid-cols-3">
         <div><dt class="text-gray-500 dark:text-gray-400">Raza</dt><dd class="mt-1 font-medium text-gray-800 dark:text-white/90">{{ pet.breed_name || 'No indicada' }}</dd></div>
-        <div><dt class="text-gray-500 dark:text-gray-400">Tamaño</dt><dd class="mt-1 font-medium text-gray-800 dark:text-white/90">{{ pet.pet_size || 'No indicado' }}</dd></div>
+        <div><dt class="text-gray-500 dark:text-gray-400">Tamaño</dt><dd class="mt-1 font-medium text-gray-800 dark:text-white/90">{{ sizeLabel(pet.pet_size) }}</dd></div>
         <div><dt class="text-gray-500 dark:text-gray-400">Peso</dt><dd class="mt-1 font-medium text-gray-800 dark:text-white/90">{{ pet.weight_kg ? pet.weight_kg + ' kg' : 'No indicado' }}</dd></div>
         <div><dt class="text-gray-500 dark:text-gray-400">Alergias</dt><dd class="mt-1 font-medium text-gray-800 dark:text-white/90">{{ pet.allergies ? 'Sí' : 'No' }}</dd></div>
         <div><dt class="text-gray-500 dark:text-gray-400">Muerde</dt><dd class="mt-1 font-medium text-gray-800 dark:text-white/90">{{ pet.bites ? 'Sí' : 'No' }}</dd></div>

@@ -3,7 +3,7 @@ import { ActivatedRoute, RouterLink } from '@angular/router';
 import { ComponentCardComponent } from '../../shared/components/common/component-card/component-card.component';
 import { PageBreadcrumbComponent } from '../../shared/components/common/page-breadcrumb/page-breadcrumb.component';
 import { RecordDetailsComponent } from '../../shared/components/records/record-details/record-details.component';
-import { MascotasService, Pet } from '../../shared/services/mascotas.service';
+import { MascotasService, Pet, petSizeLabel } from '../../shared/services/mascotas.service';
 import { AuthorizationService } from '../../shared/services/authorization.service';
 import { PetPhotosService } from '../../shared/services/pet-photos.service';
 
@@ -20,6 +20,7 @@ export class PetDetailComponent implements OnInit {
   private readonly photos = inject(PetPhotosService);
   readonly authorization = inject(AuthorizationService);
 
+  readonly sizeLabel = petSizeLabel;
   pet: Pet | null = null;
   loading = true;
   error = '';

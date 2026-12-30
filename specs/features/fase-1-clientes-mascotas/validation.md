@@ -110,3 +110,7 @@ F1-06 y F1-09. Pruebas en Chrome Headless para notas de cliente y mascota. Despu
 ### Revisión del 30 de diciembre de 2026
 
 UI-03, UI-04 y F1-03. Chrome Headless verificó el regreso a la página 2 del archivo de clientes y mascotas con filtro. Al pasar a la página 3 se mantuvieron la búsqueda y el modo de consulta.
+
+### Revisión del 30 de diciembre de 2026
+
+UI-03 y RN-44. Se comparte la traducción de los cinco tamaños en fichas internas y del cliente. Chrome Headless comprobó la presentación de Grande - extra en la ficha de mascota.
