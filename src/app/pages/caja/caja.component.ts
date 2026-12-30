@@ -65,7 +65,7 @@ export class CajaComponent {
       if (revision !== this.overviewRevision) return;
       if (selected) this.restoreMove(selected.id);
       this.hasOpen.set(latest?.status === 'OPEN');
-      if (selected?.expected_cash !== this.session()?.expected_cash) this.counted = '';
+      if (selected?.version !== this.session()?.version || selected?.expected_cash !== this.session()?.expected_cash) this.counted = '';
       this.selectSession(selected);
       this.overviewState.set('ready');
       await this.movements();
@@ -142,9 +142,29 @@ export class CajaComponent {
       this.error.set(this.message(e));
     } finally { this.busy.set(false); }
   }
-  async close(){const s=this.session();if(this.overviewState()!=='ready'||s?.status!=='OPEN'||this.pendingMove||this.busy()||!this.auth.has('cash.close'))return;
-    if(!this.validMoney(this.counted)){this.error.set('Indica el efectivo contado en PEN.');return;}
-    this.busy.set(true);this.error.set('');try{const closed=await this.api.closeCash(s,this.counted);this.overviewRevision++;this.selectSession(closed);this.hasOpen.set(false);await this.movements();await this.loadSessions(this.sessionPage);}
-    catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}
+  async close(): Promise<void> {
+    const s = this.session();
+    if (this.overviewState() !== 'ready' || s?.status !== 'OPEN' || this.pendingMove || this.busy() || !this.auth.has('cash.close')) return;
+    if (!this.validMoney(this.counted)) { this.error.set('Indica el efectivo contado en PEN.'); return; }
+    this.busy.set(true); this.error.set('');
+    try {
+      const closed = await this.api.closeCash(s, this.counted);
+      this.overviewRevision++;
+      this.selectSession(closed);
+      this.hasOpen.set(false);
+      await this.movements();
+      await this.loadSessions(this.sessionPage);
+    } catch (e) {
+      if ((e as {code?:string})?.code === '40001') {
+        this.counted = '';
+        await this.load(s.id);
+        if (this.overviewState() === 'ready') {
+          this.error.set(this.session()?.status === 'OPEN'
+            ? 'La caja cambió. Revisa los movimientos y vuelve a contar el efectivo antes de cerrar.'
+            : 'La caja ya se cerró. Revisa el resumen del cierre.');
+        }
+      } else this.error.set(this.message(e));
+    } finally { this.busy.set(false); }
+  }
   label(source:CashMovement['source']){return {APPOINTMENT_PAYMENT:'Cobro de cita',SALE_PAYMENT:'Cobro de productos',MANUAL_IN:'Ingreso manual',MANUAL_OUT:'Retiro manual'}[source];}
 }

@@ -35,3 +35,7 @@ Estas propuestas y el cambio de modelo de `plan.md` fueron aprobados mediante «
 ## Fuera de alcance
 
 Facturas/boletas, impuestos/descuentos, pasarela, devolución de dinero, conciliación bancaria, múltiples cajas/locales/monedas, arqueo por denominación, gastos contables, notificaciones por correo/WhatsApp/push y mínimos por variante. La caja registra flujos operativos; no acredita depósitos bancarios ni contabilidad formal. No se migra ni despliega una base remota en esta entrega.
+
+## Cierre con movimientos posteriores al conteo
+
+COM-05/07 y RN-29. Un movimiento posterior al resumen consultado invalida el conteo para el cierre. La aplicación exige revisar el resumen y volver a contar. Con una versión vigente se admite una diferencia real y se mantiene el reintento del mismo cierre.

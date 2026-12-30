@@ -86,6 +86,28 @@ describe('Caja',()=>{
     await component.load();
     expect(component.counted).toBe('');
   });
+  it('descarta un conteo obsoleto y exige revisar la nueva versión antes de cerrar', async () => {
+    api.cashOverview.and.resolveTo(open);
+    await component.load();
+    component.counted = '10';
+    const updated = {...open, version:2, expected_cash:'18.00'};
+    api.cashOverview.and.resolveTo(updated);
+    api.closeCash.and.rejectWith({code:'40001'});
+    await component.close();
+    expect(component.session()).toEqual(updated);
+    expect(component.counted).toBe('');
+    expect(component.error()).toContain('vuelve a contar');
+    await component.close();
+    expect(api.closeCash).toHaveBeenCalledTimes(1);
+    component.counted = '18';
+    api.cashOverview.and.resolveTo({...updated,version:3});
+    await component.load();
+    expect(component.counted).toBe('');
+    component.counted = '17.75';
+    api.closeCash.and.resolveTo({...updated,status:'CLOSED'});
+    await component.close();
+    expect(api.closeCash.calls.mostRecent().args).toEqual([{...updated,version:3},'17.75']);
+  });
   it('no permite retiro manual sin motivo',async()=>{
     component.session.set(open);component.amount='2';component.reason=' ';component.source='MANUAL_OUT';
     await component.record();expect(api.recordCash).not.toHaveBeenCalled();

@@ -48,7 +48,10 @@ try{
  assert.equal(race.filter(r=>!r.error).length,1);assert.equal(race.filter(r=>r.error).length,1);checks++;
  assert.equal((await value(owner.rpc('sale_payment_summary',{p_sale_id:saleId}))).product_outstanding,'0.00');
  await value(owner.rpc('record_cash_movement',{p_input:{session_id:cashId,source:'MANUAL_OUT',amount:'3.00',reason:'Cambio',request_id:randomUUID()}}));
- assert.equal((await value(admin.rpc('close_cash',{p_id:cashId,p_expected_version:1,p_counted:'11.00'}))).difference,'-0.25');
+ await fail(admin.rpc('close_cash',{p_id:cashId,p_expected_version:1,p_counted:'10.00'}),'40001');
+ const currentCash=await value(admin.rpc('cash_overview',{p_id:cashId}));
+ assert.equal(currentCash.status,'OPEN');
+ assert.equal((await value(admin.rpc('close_cash',{p_id:cashId,p_expected_version:currentCash.version,p_counted:'11.00'}))).difference,'-0.25');
  assert.equal((await value(owner.rpc('cancel_sale',{p_id:saleId,p_expected_version:2,p_reason:'Fixture',p_disposition:'RESTOCK'}))).requires_resolution,true);
  assert.equal((await value(admin.rpc('search_low_stock',{p_search:prefix}))).total,0);
  console.log(`API comercial local: ${checks} operaciones comprobadas.`);

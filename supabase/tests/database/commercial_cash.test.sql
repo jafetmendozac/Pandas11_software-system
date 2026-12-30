@@ -56,6 +56,7 @@ select set_config('test.com.cash',public.open_cash('10.00',gen_random_uuid())->>
 select throws_ok($$select public.open_cash('0',gen_random_uuid())$$,'22023',null,'Una sola caja abierta');
 select is(public.verify_sale_payment(current_setting('test.com.payment')::uuid,1)->>'status','PAID','OWNER verifica con caja');
 select is(public.sale_payment_summary(current_setting('test.com.sale')::uuid)->>'product_outstanding','5.75','Saldo exacto de productos');
+select is(public.cash_overview()->>'version','2','El cobro automático invalida la versión de apertura');
 select is(public.cash_overview()->'totals'->>'CASH','4.25','Ingreso automático en caja');
 select is((public.search_cash_movements(current_setting('test.com.cash')::uuid)->>'total')::integer,1,'Movimiento automático único');
 select throws_ok($$select public.verify_sale_payment(current_setting('test.com.payment')::uuid,1)$$,'40001',null,'Versión evita doble verificación');
@@ -67,9 +68,12 @@ select is(public.record_cash_movement(current_setting('test.com.move')::jsonb)->
 select throws_ok($$select public.record_cash_movement(current_setting('test.com.move')::jsonb||'{"amount":"4.00"}')$$,'22023',null,'Reintento manual cambiado rechazado');
 select throws_ok($$select public.record_cash_movement(jsonb_build_object('session_id',current_setting('test.com.cash'),'source','MANUAL_OUT','amount','20.00','reason','Exceso','request_id',gen_random_uuid()))$$,'22023',null,'Retiro no deja efectivo negativo');
 select is(public.cash_overview()->>'expected_cash','11.25','Esperado incluye fondo, cobro y retiro');
-select is(public.close_cash(current_setting('test.com.cash')::uuid,1,'11.00')->>'difference','-0.25','Cierre conserva diferencia');
-select is(public.close_cash(current_setting('test.com.cash')::uuid,1,'11.00')->>'status','CLOSED','Cierre idempotente');
-select throws_ok($$select public.close_cash(current_setting('test.com.cash')::uuid,1,'11.01')$$,'40001',null,'Cierre no cambia contado');
+select is(public.cash_overview()->>'version','3','El retiro y su reintento incrementan la versión solo una vez');
+select throws_ok($$select public.close_cash(current_setting('test.com.cash')::uuid,2,'14.25')$$,'40001',null,'El retiro invalida el conteo anterior');
+select is(public.cash_overview()->>'status','OPEN','La caja sigue abierta tras rechazar el conteo desactualizado');
+select is(public.close_cash(current_setting('test.com.cash')::uuid,3,'11.00')->>'difference','-0.25','Cierre conserva diferencia');
+select is(public.close_cash(current_setting('test.com.cash')::uuid,3,'11.00')->>'status','CLOSED','Cierre idempotente');
+select throws_ok($$select public.close_cash(current_setting('test.com.cash')::uuid,3,'11.01')$$,'40001',null,'Cierre no cambia contado');
 select is(public.cancel_sale(current_setting('test.com.sale')::uuid,2,'Anulada con dinero','RESTOCK')->>'requires_resolution','true','Anulación conserva cobro');
 select is((public.search_low_stock('Champú caja')->>'total')::integer,0,'Reposición elimina alerta');
 select is((select status::text from public.sale_payments where id=current_setting('test.com.payment')::uuid),'PAID','Anulación no devuelve dinero');

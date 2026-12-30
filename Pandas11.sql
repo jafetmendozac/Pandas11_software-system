@@ -657,6 +657,8 @@ create table public.cash_movements (
   or (source='MANUAL_OUT' and method='CASH' and amount<0 and appointment_payment_id is null and sale_payment_id is null and request_id is not null and request_payload is not null))
 );
 create index cash_movements_session on public.cash_movements(session_id,created_at desc,id desc);
+-- Cada inserción en cash_movements para una sesión abierta incrementa cash_sessions.version en la misma transacción.
+-- Trigger cash_movement_advances_version definido en 20261230180000_cash_movement_version.sql
 
 CREATE TABLE "billing_documents" (
   "id" uuid PRIMARY KEY,

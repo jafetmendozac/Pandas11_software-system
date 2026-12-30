@@ -96,3 +96,11 @@ COM-05/07 y RN-29. ChromeHeadless, 10/10 en CajaComponent. Tras un fallo de red,
 ## Cobros de productos al recargar
 
 COM-02/07 y RN-27. ChromeHeadless, 30/30 en VentasComponent. Al volver a la venta en la misma pestaña, el usuario recupera importe, método, operación, referencia y UUID. La prueba verifica que otra venta permanece independiente, que la anulación se bloquea y que la confirmación elimina el envío pendiente.
+
+## Cierre contra un resumen vigente
+
+COM-05/07 y RN-29. La migración 20261230180000 incrementa la versión por movimiento de una caja abierta. Se aplicó solo en Supabase local. El cierre con una versión anterior devuelve 40001, mantiene la caja abierta y obliga a contar de nuevo. Un reintento del mismo movimiento conserva la versión.
+
+- Angular, 11/11 en CajaComponent. Se comprobó también el cambio de versión sin cambio de efectivo.
+- PostgreSQL temporal, 54 migraciones y 474/474 comprobaciones de 16 suites con Auth y Storage mínimos. Las 41 de caja cubren la versión después del cobro y el retiro, el cierre obsoleto, la diferencia legítima y el reintento idéntico.
+- En la base de desarrollo ya había una caja abierta. La repetición de commercial_cash.test.sql requiere empezar sin caja y se revirtió por ese estado inicial. No se cerró la caja existente. La prueba de API que requiere la misma precondición solo se verificó con node --check.

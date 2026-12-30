@@ -34,3 +34,7 @@ No volver nullable `payments.appointment_id` ni transformar cobros previos. Mant
 ## Aprobación y ejecución
 
 COM-D01–COM-D05 y las ampliaciones de modelo fueron aprobadas mediante «Vamos con eso». Se aplicaron seis migraciones incrementales locales: `20261022160000_commercial_payments_cash.sql`, `20261022163000_product_minimum_stock.sql`, `20261022164000_low_stock_balance_metadata.sql`, `20261022165000_cash_close_alias.sql`, `20261022166000_cash_post_permission_recheck.sql` y `20261022167000_product_minimum_lock.sql`. Las últimas cuatro ajustan el contrato de listado, corrigen una ambigüedad de SQL, revalidan permisos tras esperas y eliminan una variable innecesaria sin editar migraciones ya aplicadas. No hay cambios remotos.
+
+## Protección del conteo aprobada en la revisión
+
+Incrementar la versión existente de la sesión en la misma transacción de cada inserción en cash_movements mediante un trigger. La RPC close_cash ya bloquea la sesión y compara la versión. Un reintento idempotente sin inserción deja la versión intacta. Conservar tablas, firmas, permisos y RLS. Angular invalida el conteo al cambiar la versión o recibir 40001. Probar ingresos automáticos, retiros, rechazo del cierre obsoleto y cierre idempotente en una base aislada.
