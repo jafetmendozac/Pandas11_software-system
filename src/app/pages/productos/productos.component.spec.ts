@@ -20,11 +20,37 @@ describe('Inventario en productos', () => {
     inventory.history.and.resolveTo({rows:[],total:0});
     TestBed.configureTestingModule({providers:[
       {provide:SalesService,useValue:{products:async()=>({rows:[{...p,quantity:12,balance_version:3}],total:1,categories:[],summary:null})}},{provide:InventoryService,useValue:inventory},
-      {provide:AuthorizationService,useValue:{has:(code:string)=>allowed.has(code)}},
+      {provide:AuthorizationService,useValue:{has:(code:string)=>allowed.has(code),validatedUserId:'stock-test'}},
     ]});
     component=TestBed.runInInjectionContext(()=>new ProductosComponent());
     component.balances.set({[p.id]:b});component.stockProduct.set(p);
     component.delta=2;component.stockReason='Reposición';
+  });
+  afterEach(() => sessionStorage.removeItem('pandas11:inventario:stock-test:product'));
+  it('recupera la reposición con su versión original aunque el saldo haya cambiado', async () => {
+    inventory.record.and.rejectWith(new Error('Sin respuesta'));
+    await component.recordStock();
+    const original = inventory.record.calls.first().args[0];
+    const restored = TestBed.runInInjectionContext(() => new ProductosComponent());
+    await restored.load();
+    restored.openStock({...p,id:'otro'});
+    expect(restored.pendingMovement).toBeNull();
+    restored.openStock(p);
+    expect(restored.pendingMovement).toEqual(original);
+    expect(restored.delta).toBe(2);
+    expect(restored.stockReason).toBe('Reposición');
+    expect(inventory.record).toHaveBeenCalledTimes(1);
+    inventory.record.and.resolveTo({id:'m'} as InventoryMovement);
+    await restored.recordStock();
+    expect(inventory.record.calls.mostRecent().args[0]).toEqual(original);
+    expect(sessionStorage.getItem('pandas11:inventario:stock-test:product')).toBeNull();
+  });
+  it('deja consultar el historial pero no envía si la pestaña no puede guardar', async () => {
+    spyOn(Storage.prototype, 'setItem').and.throwError('Sin espacio');
+    await component.recordStock();
+    expect(inventory.record).not.toHaveBeenCalled();
+    expect(component.pendingMovement).toBeNull();
+    expect(component.stockError()).toContain('almacenamiento');
   });
   it('conserva UUID, versión y payload ante fallo de red ambiguo',async()=>{
     inventory.record.and.rejectWith(new Error('network'));await component.recordStock();

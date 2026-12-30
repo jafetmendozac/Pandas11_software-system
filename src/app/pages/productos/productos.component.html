@@ -235,7 +235,8 @@
 @if(stockError()){<p role="alert" class="my-3 text-error-600 dark:text-error-400">{{stockError()}}</p>}
 @if(pendingMovement){<p role="status" class="my-3 text-sm text-warning-700 dark:text-warning-400">El resultado anterior no se confirmó. Reintenta el mismo movimiento para comprobarlo; los datos quedan bloqueados hasta resolverlo.</p>}
 <button [class]="button" (click)="refreshStock()" [disabled]="busy() || !!pendingMovement">Recargar stock</button>
-@if(p.active && (auth.has('inventory.receive') || canAdjust())){
+@if(movementBlocked){<p role="status">Puedes consultar el historial. Vuelve a abrir el producto para recuperar el movimiento.</p>}
+@else if(pendingMovement || (p.active && (auth.has('inventory.receive') || canAdjust()))){
 <h3 class="mt-5 text-lg font-semibold">Registrar movimiento</h3>
 <form (ngSubmit)="recordStock()" class="my-4 space-y-4 rounded-xl border border-gray-200 bg-gray-50/50 p-4 dark:border-gray-700 dark:bg-gray-800/30">
 <fieldset [disabled]="busy() || !!pendingMovement" class="space-y-3">

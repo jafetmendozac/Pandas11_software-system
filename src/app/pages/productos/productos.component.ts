@@ -1,3 +1,4 @@
+import { TabRequest, rejectedRequest } from '../../shared/services/tab-request';
 import { DisclosureComponent } from '../../shared/components/ui/disclosure.component';
 import { QuantityComponent } from '../../shared/components/form/input/quantity.component';
 import { CalendarFieldComponent } from '../../shared/components/form/calendar-field.component';
@@ -48,7 +49,7 @@ export class ProductosComponent implements OnDestroy {
  movementOptions(id: string) {
    const options = [];
    if (this.auth.has('inventory.receive')) {
-     if (this.balances()[id]?.version === 1) options.push({ value: 'INITIAL', label: 'Carga inicial' });
+     if (this.balances()[id]?.version === 1 || this.pendingMovement?.kind === 'INITIAL') options.push({ value: 'INITIAL', label: 'Carga inicial' });
      options.push({ value: 'RECEIPT', label: 'Reposición' });
    }
    if (this.canAdjust()) options.push({ value: 'ADJUSTMENT', label: 'Ajuste de existencias' });
@@ -285,18 +286,38 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  adjustDirection: 'IN' | 'OUT' = 'IN';
  stockReason = '';
  initialCost = '';
+ private readonly movementRequest = new TabRequest<InventoryInput>('inventario');
  pendingMovement: InventoryInput | null = null;
+ movementBlocked = false;
  historyQuery: InventoryHistoryQuery = {productId:null,kind:'',from:'',until:'',saleId:'',page:1};
  historyTotal = 0;
  private historyRevision = 0;
  private opener: HTMLElement | null = null;
  openStock(p: Product): void {
-   if (this.busy() || !this.auth.has('inventory.read')) return;
+   if (this.busy() || this.pendingMovement || !this.auth.has('inventory.read')) return;
    this.opener = document.activeElement as HTMLElement;
    this.stockProduct.set(p);
    this.kind = !this.auth.has('inventory.receive') && this.canAdjust() ? 'ADJUSTMENT'
      : this.balances()[p.id]?.version === 1 ? 'INITIAL' : 'RECEIPT';
    this.delta = null; this.initialCost = ''; this.adjustDirection = 'IN'; this.stockReason = ''; this.pendingMovement = null; this.stockError.set('');
+   this.movementBlocked = false;
+   try {
+     const saved = this.movementRequest.read(p.id)?.input;
+     if (saved) {
+       if (saved.product_id !== p.id || !(saved.kind === 'ADJUSTMENT' ? this.canAdjust() : this.auth.has('inventory.receive'))) {
+         throw new Error('No se puede recuperar el movimiento pendiente con los permisos actuales.');
+       }
+       this.pendingMovement = saved;
+       this.kind = saved.kind;
+       this.delta = Math.abs(saved.delta);
+       this.adjustDirection = saved.delta < 0 ? 'OUT' : 'IN';
+       this.initialCost = saved.initial_unit_cost ?? '';
+       this.stockReason = saved.reason;
+     }
+   } catch (error) {
+     this.movementBlocked = true;
+     this.stockError.set(this.message(error));
+   }
    this.historyQuery = {productId:p.id,kind:'',from:'',until:'',saleId:'',page:1};
    void this.loadHistory();
  }
@@ -339,8 +360,9 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  }
  async recordStock(): Promise<void> {
    const p = this.stockProduct();
-   if (!p || this.busy()) return;
-   if (!this.pendingMovement) {
+   if (!p || this.busy() || this.movementBlocked) return;
+   let input = this.pendingMovement;
+   if (!input) {
      const balance = this.balances()[p.id];
      const permitted = this.kind === 'ADJUSTMENT' ? this.canAdjust() : this.auth.has('inventory.receive');
      if (!p.active || !permitted || !balance) return;
@@ -352,13 +374,16 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
        this.stockError.set('Escribe un costo unitario positivo con hasta dos decimales.'); return;
      }
      const signedDelta = this.kind === 'ADJUSTMENT' && this.adjustDirection === 'OUT' ? -this.delta : this.delta;
-     this.pendingMovement = {product_id:p.id,kind:this.kind,delta:signedDelta,reason:this.stockReason.trim(),
+     input = {product_id:p.id,kind:this.kind,delta:signedDelta,reason:this.stockReason.trim(),
        ...(this.kind === 'INITIAL' && this.initialCost ? {initial_unit_cost: this.initialCost} : {}),
        expected_version:balance.version,request_id:crypto.randomUUID()};
    }
    this.busy.set(true); this.stockError.set('');
    try {
-     await this.inventory.record(this.pendingMovement);
+     this.movementRequest.save(input, p.id);
+     this.pendingMovement = input;
+     await this.inventory.record(input);
+     this.movementRequest.clear(input, p.id);
      this.pendingMovement = null; this.delta = null; this.initialCost = ''; this.adjustDirection = 'IN'; this.stockReason = '';
      await this.load(this.page);
      if (this.error()) {
@@ -369,8 +394,10 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
      if (!this.rows().some(row=>row.id===p.id)) this.stockProduct.set(null);
      this.kind = 'RECEIPT'; if(this.stockProduct()) await this.loadHistory();
    } catch(e) {
-     const code = (e as {code?:string}).code;
-     if (code && /^(22|23|40|42)/.test(code)) this.pendingMovement = null;
+     if (rejectedRequest(e)) {
+       this.movementRequest.clear(input, p.id);
+       this.pendingMovement = null;
+     }
      this.stockError.set(this.message(e)+(this.pendingMovement ? ' Reintenta el mismo envío para resolver el resultado.' : ' Recarga el stock antes de continuar.'));
    } finally { this.busy.set(false); }
  }
