@@ -100,4 +100,18 @@ describe('Caja',()=>{
     await component.load(); finish(open); await old;
     expect(component.session()?.id).toBe('nueva');
   });
+  it('impide cerrar con el resumen anterior tras un movimiento y solicita un nuevo conteo', async () => {
+    api.cashOverview.and.resolveTo(open); await component.load();
+    component.counted = '10'; component.amount = '8'; component.reason = 'Ingreso';
+    api.cashOverview.and.rejectWith(new Error('Sin conexión'));
+    await component.record();
+    expect(component.overviewState()).toBe('error');
+    expect(component.counted).toBe('');
+    component.counted = '10'; await component.close();
+    expect(api.closeCash).not.toHaveBeenCalled();
+    api.cashOverview.and.resolveTo({...open, expected_cash:'18.00'});
+    await component.load(); expect(component.counted).toBe('');
+    component.counted = '18'; api.closeCash.and.resolveTo({...open,status:'CLOSED'});
+    await component.close(); expect(api.closeCash).toHaveBeenCalledTimes(1);
+  });
 });

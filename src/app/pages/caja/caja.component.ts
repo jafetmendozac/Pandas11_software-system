@@ -30,6 +30,7 @@ export class CajaComponent {
   private overviewRevision = 0;
   private movementRevision = 0;
   private historyRevision = 0;
+  readonly overviewState = signal<'loading' | 'ready' | 'error'>('loading');
   readonly movementState = signal<'loading' | 'ready' | 'error'>('ready');
   constructor(){void this.load();}
   message(e:unknown){return (e as {message?:string})?.message||'No se pudo completar la operación.';}
@@ -46,6 +47,7 @@ export class CajaComponent {
   }
   async load(id: string | null = null): Promise<void> {
     const revision = ++this.overviewRevision;
+    this.overviewState.set('loading');
     this.error.set('');
     try {
       const latest = await this.api.cashOverview();
@@ -53,11 +55,16 @@ export class CajaComponent {
       const selected = id ? await this.api.cashOverview(id) : latest;
       if (revision !== this.overviewRevision) return;
       this.hasOpen.set(latest?.status === 'OPEN');
+      if (selected?.expected_cash !== this.session()?.expected_cash) this.counted = '';
       this.selectSession(selected);
+      this.overviewState.set('ready');
       await this.movements();
       if (revision === this.overviewRevision) await this.loadSessions(this.sessionPage);
     } catch (e) {
-      if (revision === this.overviewRevision) this.error.set(this.message(e));
+      if (revision === this.overviewRevision) {
+        this.overviewState.set('error');
+        this.error.set(this.message(e));
+      }
     }
   }
   async loadSessions(page = 1): Promise<void> {
@@ -95,7 +102,7 @@ export class CajaComponent {
     catch(e){if((e as {code?:string}).code?.match(/^(22|23|40|42)/))this.pendingOpen=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
   async record(): Promise<void> {
     const s = this.session();
-    if (!s || this.busy() || !this.auth.has('cash.move')) return;
+    if (!s || this.overviewState() !== 'ready' || this.busy() || !this.auth.has('cash.move')) return;
     let input = this.pendingMoves.get(s.id);
     if (!input) {
       if (s.status !== 'OPEN') return;
@@ -111,7 +118,7 @@ export class CajaComponent {
       await this.api.recordCash(input);
       this.pendingMoves.delete(s.id);
       if (this.session()?.id === s.id) {
-        this.amount = ''; this.reason = '';
+        this.amount = ''; this.reason = ''; this.counted = '';
         await this.load(s.id);
       }
     } catch (e) {
@@ -119,7 +126,7 @@ export class CajaComponent {
       this.error.set(this.message(e));
     } finally { this.busy.set(false); }
   }
-  async close(){const s=this.session();if(s?.status!=='OPEN'||this.pendingMove||this.busy()||!this.auth.has('cash.close'))return;
+  async close(){const s=this.session();if(this.overviewState()!=='ready'||s?.status!=='OPEN'||this.pendingMove||this.busy()||!this.auth.has('cash.close'))return;
     if(!this.validMoney(this.counted)){this.error.set('Indica el efectivo contado en PEN.');return;}
     this.busy.set(true);this.error.set('');try{const closed=await this.api.closeCash(s,this.counted);this.overviewRevision++;this.selectSession(closed);this.hasOpen.set(false);await this.movements();await this.loadSessions(this.sessionPage);}
     catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}

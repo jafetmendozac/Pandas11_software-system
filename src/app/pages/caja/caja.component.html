@@ -2,6 +2,11 @@
 <app-component-card title="Caja del local"><div class="space-y-5 text-gray-800 dark:text-gray-100">
 <p>Los cobros se registran en caja al verificarlos. Los pagos anteriores a esta función permanecen como históricos sin caja asignada.</p>
 @if(error()){<p role="alert" class="text-error-600 dark:text-error-400">{{error()}}</p>}
+@if(overviewState()==='loading'){
+  <p role="status">Actualizando el resumen de caja…</p>
+} @else if(overviewState()==='error'){
+  <p role="status">Resumen sin actualizar. Pulsa «Actualizar» antes de continuar y comprueba el efectivo contado.</p>
+} @else {
 @if(session();as s){
 <div class="rounded-lg border border-gray-200 p-4 dark:border-gray-700">
 <h2 class="font-semibold">{{s.status==='OPEN'?'Caja abierta':'Última caja cerrada'}} · {{date(s.opened_at)}}</h2>
@@ -31,6 +36,7 @@
 } @else {<p>Aún no hay caja registrada.</p>}
 @if(!hasOpen()){
 @if(auth.has('cash.open')){<form (ngSubmit)="open()" class="flex flex-wrap items-end gap-3"><label>Fondo inicial de efectivo<input name="opening" [(ngModel)]="opening" [class]="field" inputmode="decimal" [disabled]="busy() || !!pendingOpen"></label><button [class]="button" [disabled]="busy()">{{pendingOpen?'Reintentar apertura':'Abrir caja'}}</button></form>}}
+}
 <button [class]="button" (click)="load()" [disabled]="busy()">Actualizar</button>
 <section class="space-y-2"><h3 class="font-semibold">Sesiones anteriores</h3>
 @for(item of sessions();track item.id){<button [class]="button" (click)="load(item.id)" [disabled]="busy()">{{item.status==='OPEN'?'Abierta':'Cerrada'}} · {{date(item.opened_at)}} · S/ {{money(item.expected_cash)}} @if(hasPendingMove(item.id)){ · Movimiento sin confirmar }</button>}@empty{<p>Sin sesiones registradas.</p>}

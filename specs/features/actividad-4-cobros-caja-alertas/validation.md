@@ -84,3 +84,7 @@ COM-02 y COM-07 (RN-27). Al consultar se retira la información anterior. Una re
 ## 2026-12-30 · descartar movimientos e historiales de consultas anteriores
 
 COM-05 y COM-07 (RN-29). La sesión y sus movimientos descartan respuestas antiguas. Si falla la consulta se muestra el reintento sin filas ni totales anteriores. Pasaron las 8 pruebas de Caja en Chrome Headless, incluidas respuestas en orden inverso.
+
+### Revisión del 30 de diciembre de 2026
+
+COM-05, COM-07 y RN-29. Prueba en Chrome Headless con un ingreso de S/ 8 y fallo del resumen. Se bloqueó el cierre incluso con un importe anterior. La actualización mostró S/ 18 y requirió volver a contar.
