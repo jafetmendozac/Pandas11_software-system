@@ -149,10 +149,10 @@
           <div><span class="mb-1.5 block text-sm font-semibold">Notas de la cita (comunicables al cliente)</span><app-text-area name="notes" ariaLabel="Notas de la cita" placeholder="Añade una nota" [value]="notes" [disabled]="pending() || !canEdit" (valueChange)="notes=$event; touch()" /></div>
           @for(group of petGroups();track group.key){
             <section class="space-y-4 rounded-2xl border border-gray-200 bg-white p-4 shadow-theme-xs dark:border-gray-700 dark:bg-gray-900/30">
-              <div class="grid gap-3 lg:grid-cols-[1fr_1.2fr_1.25fr]">
+              <div class="grid gap-3" [class]="byStage(group) ? 'lg:grid-cols-[1fr_1.2fr]' : 'lg:grid-cols-[1fr_1.2fr_1.25fr]'">
                 <div class="rounded-xl border border-gray-200 p-3 dark:border-gray-700"><div class="mb-2 flex items-center justify-between"><span class="text-sm font-semibold">Mascota</span><span class="text-xs text-gray-400">{{ group.pet_name || 'Nueva' }}</span></div><app-custom-select [options]="petOptions(group)" [value]="group.pet_id" [disabled]="pending() || !canEdit || group.items.some(i=>!!i.id)" (valueChange)="setGroupPet(group,$event)" placeholder="Selecciona mascota del cliente" [ariaLabel]="'Mascota ' + (group.pet_name || '')" /></div>
                 <div class="rounded-xl border border-gray-200 p-3 dark:border-gray-700"><span class="mb-2 block text-sm font-semibold">Servicio principal y adicionales</span><p class="mb-2 text-xs text-gray-600 dark:text-gray-400">Elige un principal primero y luego sus adicionales.</p><app-multi-select [options]="serviceOptions(group)" [selected]="selectedServices(group)" [disabled]="pending() || !canEdit || !group.pet_id" placeholder="Selecciona un servicio" (selectionChange)="setGroupServices(group,$event)" /></div>
-              @if(!current() && group.pet_id && group.items[0];as firstItem){
+              @if(!byStage(group) && group.pet_id && group.items[0]){
                 <div class="rounded-xl border border-gray-200 bg-gray-50/60 p-3 dark:border-gray-700 dark:bg-gray-800/40">
                   <p class="text-sm font-medium text-gray-700 dark:text-gray-300">Asignación para {{ group.pet_name || 'la mascota' }}</p>
                   @if(group.items.some(item=>item.service_id)){
@@ -163,6 +163,41 @@
                 </div>
               }
               </div>
+              @for (item of group.items; track item.key) {
+                @if (item.service_id && !item.quoting && item.duration_minutes) {
+                  @if (canEdit && item.specialist && (item.service_id === bathCutServiceId || item.stages.length === 2)) {
+                    <button type="button" [disabled]="pending()" (click)="split(item, item.stages.length === 1)"
+                      class="min-h-11 rounded-lg border border-brand-300 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-brand-700 dark:text-brand-300 dark:hover:bg-brand-500/10">
+                      {{ item.stages.length === 1 ? 'Asignar baño y corte por separado' : 'Unir baño y corte con un trabajador' }}
+                    </button>
+                  }
+                  @if (byStage(group)) {
+                    <section class="space-y-3 rounded-xl border border-gray-200 p-3 dark:border-gray-700">
+                      <h3 class="text-sm font-semibold">{{ item.service_name }} · {{ item.planned_duration_minutes ?? item.duration_minutes }} min</h3>
+                      @if (item.stages.length === 2 && canEdit) {
+                        <p class="text-sm text-gray-600 dark:text-gray-300">Reparte los minutos entre baño y corte. Si cambias la hora de término, se ajustarán en la misma proporción.</p>
+                      }
+                      @for (stage of item.stages; track stage.stage; let i = $index) {
+                        <div class="grid gap-3 sm:grid-cols-3">
+                          <div [class]="item.stages.length === 2 ? 'sm:col-span-2' : 'sm:col-span-3'">
+                            <span class="mb-1 block text-sm">{{ stages[stage.stage] }} · {{ stageSchedule(item,i) || 'Horario por definir' }}</span>
+                            <app-custom-select [options]="employeeOptions(item,i)" [value]="stage.employee_id"
+                              [disabled]="!canEdit || pending()" [ariaLabel]="'Trabajador de ' + stages[stage.stage] + ' para ' + item.service_name"
+                              placeholder="Selecciona trabajador" (valueChange)="setEmployee(item,i,$event)" />
+                          </div>
+                          @if (item.stages.length === 2) {
+                            <div>
+                              <label [for]="'minutes-'+item.key+'-'+i" class="mb-1 block text-sm">Minutos de {{ stage.stage === 'BATH' ? 'baño' : 'corte' }}</label>
+                              <app-input-field type="number" min="1" [preserveEmpty]="true" [value]="stage.minutes ?? ''"
+                                [id]="'minutes-'+item.key+'-'+i" [disabled]="!canEdit || pending()" (valueChange)="setMinutes(item,i,$event)" />
+                            </div>
+                          }
+                        </div>
+                      }
+                    </section>
+                  }
+                }
+              }
               @if(!current() && group.pet_id && group.items[0];as firstItem){
                 <div class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900/30">
                   <p class="text-sm font-semibold text-gray-800 dark:text-white/90">Fecha de atención: {{ appointmentDate(firstItem) }}</p>
@@ -206,8 +241,8 @@
                     }
                   </div>
                   <div class="flex flex-col gap-3 border-t border-gray-200 bg-brand-50/70 px-4 py-4 sm:flex-row sm:items-center sm:justify-end dark:border-gray-700 dark:bg-brand-500/10">
-                    @if(groupInterval(group);as total){<span class="me-auto inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-5 w-5 shrink-0"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span>Horario previsto: {{ total.starts_local.slice(11,16) }} — {{ !current() && newPlannedEndEdited ? newPlannedEndTime : total.ends_local.slice(11,16) }}</span></span>}
-                    <div class="text-end"><span class="block text-xl font-bold leading-tight text-gray-900 dark:text-white">TOTAL: S/ {{ formatPrice(groupTotalPrice(group)) }}</span><span class="mt-1 block text-sm font-medium text-gray-700 dark:text-gray-300">@if(!current() && newPlannedDuration(group) === null){Revisa la hora prevista}@else{Duración prevista: {{ !current() ? newPlannedDuration(group) : groupDuration(group) }} min}</span></div>
+                    @if(groupInterval(group);as total){<span class="me-auto inline-flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-5 w-5 shrink-0"><circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3 2"/></svg><span>{{ scheduleChanged ? 'Horario antes del ajuste' : 'Horario previsto' }}: {{ total.starts_local.slice(11,16) }} — {{ !current() && newPlannedEndEdited ? newPlannedEndTime : total.ends_local.slice(11,16) }}</span></span>}
+                    <div class="text-end"><span class="block text-xl font-bold leading-tight text-gray-900 dark:text-white">TOTAL: S/ {{ formatPrice(groupTotalPrice(group)) }}</span><span class="mt-1 block text-sm font-medium text-gray-700 dark:text-gray-300">@if(!current() && newPlannedDuration(group) === null){Revisa la hora prevista}@else{{{ scheduleChanged ? 'Duración antes del ajuste' : 'Duración prevista' }}: {{ !current() ? newPlannedDuration(group) : groupDuration(group) }} min}</span></div>
                   </div>
                 </section>
               }

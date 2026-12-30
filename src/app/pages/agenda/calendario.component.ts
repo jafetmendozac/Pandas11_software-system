@@ -48,6 +48,8 @@ export class CalendarioComponent implements OnInit,OnDestroy {
  private readonly employeeService=inject(EmpleadosService);private readonly serviceCatalogue=inject(ServiciosService);private readonly pricing=inject(TarifasService);
  readonly clients=signal<Client[]>([]);readonly pets=signal<Pet[]>([]);readonly employees=signal<Employee[]>([]);readonly services=signal<Service[]>([]);
  readonly addonPairs=signal<Array<{addon_id:string;main_id:string}>>([]);
+ // Servicio combinado del catálogo aprobado. Corte estético e higiénico no incluyen baño.
+ readonly bathCutServiceId='d0400000-0000-4000-8000-000000000313';
  readonly nailCutServiceId='d0400000-0000-4000-8000-000000000319';
  readonly rows=signal<Appointment[]>([]);readonly loading=signal(false);readonly optionsLoading=signal(true);readonly error=signal('');
  readonly isOpen=signal(false);readonly detailLoading=signal(false);readonly detailFailed=signal(false);readonly pending=signal(false);readonly formError=signal('');readonly notice=signal('');readonly adjustError=signal('');
@@ -232,6 +234,36 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
   return options;
  }
  selectedServices(group:PetGroup):string[]{return group.items.map(item=>item.service_id).filter(Boolean);}
+ byStage(group: PetGroup): boolean {
+  return !!this.current() || group.items.some(item => item.stages.length > 1);
+ }
+ private assignmentError(group: PetGroup): string {
+  if (!this.byStage(group) && !this.groupEmployeeId(group)) return 'Selecciona un trabajador para todos los servicios.';
+  for (const item of group.items) {
+   if (!item.stages.length || item.stages.some(stage => !stage.employee_id)) return 'Selecciona un trabajador para cada etapa.';
+   if (item.stages.length > 1) {
+    const duration = item.planned_duration_minutes ?? item.duration_minutes;
+    if (item.stages.some(stage => !Number.isSafeInteger(stage.minutes) || (stage.minutes ?? 0) <= 0)
+      || item.stages.reduce((total, stage) => total + (stage.minutes ?? 0), 0) !== duration) {
+     return `Indica minutos enteros positivos para baño y corte que sumen ${duration} min.`;
+    }
+   }
+  }
+  return '';
+ }
+ private plannedItems(): DraftItem[] {
+  const current = this.current();
+  if (current && this.scheduleChanged) return this.plannedSchedule(current);
+  if (!current && this.newPlannedEndEdited) return this.plannedItemsForNewEnd(this.petGroups()[0]);
+  return this.items();
+ }
+ stageSchedule(item: DraftItem, index: number): string {
+  try {
+   const service = this.plannedItems().find(candidate => candidate.key === item.key);
+   const interval = service && this.interval(service, index);
+   return interval ? interval.starts_local.slice(11,16) + ' – ' + interval.ends_local.slice(11,16) : '';
+  } catch { return ''; }
+ }
  groupEmployeeId(group:PetGroup):string{
   const ids=group.items.flatMap(item=>item.stages.map(stage=>stage.employee_id));
   return ids.length>0&&ids[0]!==''&&ids.every(id=>id===ids[0])?ids[0]:'';
@@ -294,10 +326,8 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   catch { this.newItemError.set('Indica una fecha válida.'); return; }
   if(limaDay===7){this.newItemError.set('El local solo abre de lunes a sábado.');return;}
   if(!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)){this.newItemError.set('Indica una hora de inicio válida.');return;}
-  const assigned = this.current()
-    ? group.items.every(item => item.stages.length && item.stages.every(stage => !!stage.employee_id))
-    : !!this.groupEmployeeId(group);
-  if(!assigned){this.newItemError.set('Selecciona un trabajador.');return;}
+  const assignmentError = this.assignmentError(group);
+  if (assignmentError) { this.newItemError.set(assignmentError); return; }
   if(group.items.some(item=>item.service_id&&!item.id&&(item.quoting||item.duration_minutes<=0)))return;
   if(group.items.some(item=>item.service_id&&!item.id&&item.duration_minutes>0&&!item.quoting&&(!/^\d+(?:\.\d{1,2})?$/.test(item.price)||
     (item.service_id===this.nailCutServiceId&&Number(item.price)!==Number(item.min_price))||
@@ -364,8 +394,18 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   this.reflowPet(group.pet_id);this.touch();
   for(const item of added)void this.quote(item);
  }
- setEmployee(item:DraftItem,index:number,value:string|number|null):void{item.stages[index].employee_id=String(value??'');this.touch();}
- setMinutes(item:DraftItem,index:number,value:string|number):void{this.resetNewPlannedEnd();item.stages[index].minutes=value===''?null:Number(value);this.touch();}
+ setEmployee(item: DraftItem, index: number, value: string | number | null): void {
+  if (!this.canEdit || this.pending()) return;
+  const id = String(value ?? '');
+  if (id && !this.candidates(item, index).some(employee => employee.id === id)) return;
+  item.stages[index].employee_id = id;
+  this.touch();
+ }
+ setMinutes(item: DraftItem, index: number, value: string | number): void {
+  if (!this.canEdit || this.pending() || item.stages.length !== 2) return;
+  item.stages[index].minutes = value === '' ? null : Number(value);
+  this.touch();
+ }
  itemDate(item:DraftItem):string{return item.start.split('T')[0]??'';}
  appointmentDate(item:DraftItem):string{
   const date=this.itemDate(item);
@@ -404,10 +444,16 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   if(!this.canEdit||item.id||item.service_id===this.nailCutServiceId)return;
   item.price=String(value);this.touch();
  }
- split(item:DraftItem,enabled:boolean):void{
-  if(!this.canEdit)return;
-  this.resetNewPlannedEnd();
-  item.stages=enabled?[{stage:'BATH',employee_id:'',minutes:null},{stage:'CUT',employee_id:'',minutes:null}]:[{stage:'SERVICE',employee_id:'',minutes:item.duration_minutes}];this.touch();
+ split(item: DraftItem, enabled: boolean): void {
+  if (!this.canEdit || this.pending() || item.quoting || !item.specialist) return;
+  if (enabled && item.service_id !== this.bathCutServiceId) return;
+  const specialist = item.stages.at(-1)?.employee_id ?? '';
+  const qualified = this.employees().some(employee => employee.id === specialist && employee.skill_level === 'ALL_SERVICES');
+  item.stages = enabled
+    ? [{stage:'BATH', employee_id:item.stages[0]?.employee_id ?? '', minutes:null},
+       {stage:'CUT', employee_id:qualified ? specialist : '', minutes:null}]
+    : [{stage:'SERVICE', employee_id:qualified ? specialist : '', minutes:item.planned_duration_minutes ?? item.duration_minutes}];
+  this.touch();
  }
  interval(item:DraftItem,index:number):StageInput|null{
   try{
@@ -443,11 +489,11 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   this.availabilitySummary.set('');
   const result:Record<string,ReservationAvailability>={};
   try{
-   if(!this.current()&&this.petGroups().some(group=>group.items.some(item=>!!item.service_id)&&!this.groupEmployeeId(group)))
-    throw new Error('Selecciona un trabajador para todos los servicios antes de comprobar disponibilidad.');
-   const current = this.current();
-   const checkedItems = current && this.scheduleChanged ? this.plannedSchedule(current)
-     : !current && this.newPlannedEndEdited ? this.plannedItemsForNewEnd(this.petGroups()[0]) : this.items();
+   for (const group of this.petGroups()) {
+    const error = this.assignmentError(group);
+    if (error) throw new Error(error);
+   }
+   const checkedItems = this.plannedItems();
    await Promise.all(checkedItems.flatMap(item=>item.stages.flatMap((stage,index)=>{
     const interval=this.interval(item,index);
     if(!interval)throw new Error('Completa fechas y minutos para consultar disponibilidad.');
@@ -471,7 +517,10 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
      }
     }
     const unique=[...new Set(conflictLines)];
-    this.availabilitySummary.set(unique.length?'No disponible — '+unique.join('. ')+'.':'Disponibilidad comprobada: el trabajador seleccionado está habilitado para este horario.');
+    const approved = checkedItems.some(item => item.stages.length > 1)
+      ? 'Disponibilidad comprobada para cada etapa y trabajador.'
+      : 'Disponibilidad comprobada: el trabajador seleccionado está habilitado para este horario.';
+    this.availabilitySummary.set(unique.length ? 'No disponible — ' + unique.join('. ') + '.' : approved);
    }
   }catch(error){
    if(active())this.formError.set(workError(error));
@@ -486,7 +535,8 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    const wasNew=!this.current();const group=this.petGroups()[0];const estimatedInterval=group?this.groupInterval(group):null;const estimatedEnd=estimatedInterval?.ends_local;
    const keepSchedule = this.scheduleChanged;
    if(keepSchedule && !this.formChanged)throw new Error('Confirma los cambios con el botón «Guardar horario».');
-   if(wasNew&&group&&!this.groupEmployeeId(group))throw new Error('Selecciona un trabajador para todos los servicios.');
+   const assignmentError = group && this.assignmentError(group);
+   if (assignmentError) throw new Error(assignmentError);
    if(wasNew&&this.newPlannedEndEdited&&!this.newPlannedEndTime)throw new Error('Indica la hora prevista de término.');
    const chosenEnd=estimatedInterval&&this.newPlannedEndEdited?`${estimatedInterval.starts_local.slice(0,11)}${this.newPlannedEndTime}`:null;
    const customized=wasNew&&!!estimatedEnd&&!!chosenEnd&&chosenEnd!==estimatedEnd.slice(0,16);

@@ -150,3 +150,11 @@ F4-11 y RN-03. Chrome Headless comprobó que cerrar una cita y abrir otra elimin
 ### Revisión del 30 de diciembre de 2026
 
 F4-10 y F4-11. Chrome Headless verificó la edición simultánea de una nota comunicable y una interna. La ficha permanece abierta, la nota privada queda fuera de la petición general y su guardado utiliza la nueva versión.
+
+### Revisión del 30 de diciembre de 2026
+
+F4-05, F4-UI-03, FTS-02/03/05/06 y RN-03/07/10/15. Recepción puede separar el servicio combinado del catálogo en dos etapas, elegir el mismo trabajador o hacer un relevo y volver a la asignación completa. Se requieren minutos enteros positivos que cubran el servicio. Los adicionales tienen su propia asignación cuando hay relevo. Se reutilizan las etapas y los permisos de la API existente.
+
+- Chrome Headless verificó la suma de minutos, la selección de especialista para el corte, la continuidad con adicionales y el reparto proporcional al ajustar el fin. Una cita de 60 min con 20 de baño y 40 de corte se amplió a 90 min con 30 y 60 min respectivamente.
+- En Chrome local con datos ficticios se probaron teclado, escritorio a 1360 px y móvil oscuro a 390 px. Para un baño de 35 min y un corte de 55 min se compararon las dos consultas de disponibilidad con lo enviado al guardado simulado y coincidieron los intervalos y trabajadores.
+- Verificación conjunta del lote de correcciones en Angular con 332 pruebas satisfactorias y compilación de producción sin advertencias. No apareció NG0956. No se modificaron el esquema, las migraciones ni los permisos.
