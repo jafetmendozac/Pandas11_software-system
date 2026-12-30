@@ -62,6 +62,30 @@ describe('Inventario en productos', () => {
     expect(component.pendingMovement).toBeNull();expect(component.stockError()).toContain('Recarga');
     expect(inventory.record).toHaveBeenCalledTimes(1);
   });
+  it('retira el historial anterior si falla la consulta del siguiente producto y permite reintentar', async () => {
+    const load = spyOn(component, 'loadHistory').and.callThrough();
+    const first = {id:'m1', product_id:p.id, reason:'Solo del primero'} as InventoryMovement;
+    inventory.history.and.resolveTo({rows:[first], total:11});
+    component.openStock(p);
+    await load.calls.mostRecent().returnValue;
+    expect(component.historyRows()).toEqual([first]);
+    component.closeStock();
+    inventory.history.and.rejectWith(new Error('Sin red'));
+    component.openStock({...p, id:'segundo'});
+    expect(component.historyRows()).toEqual([]);
+    expect(component.historyTotal).toBe(0);
+    await load.calls.mostRecent().returnValue;
+    expect(component.historyError()).toContain('Sin red');
+    expect(component.historyLoading()).toBeFalse();
+    expect(component.historyRows()).toEqual([]);
+    const second = {id:'m2', product_id:'segundo'} as InventoryMovement;
+    inventory.history.and.resolveTo({rows:[second], total:1});
+    await component.loadHistory();
+    expect(inventory.history.calls.mostRecent().args[0].productId).toBe('segundo');
+    expect(component.historyError()).toBe('');
+    expect(component.historyRows()).toEqual([second]);
+    expect(component.historyTotal).toBe(1);
+  });
   it('ignora una página de historial que llega después de la nueva búsqueda',async()=>{
     let resolve!: (v:{rows:InventoryMovement[];total:number})=>void;
     inventory.history.and.returnValue(new Promise(r=>resolve=r));

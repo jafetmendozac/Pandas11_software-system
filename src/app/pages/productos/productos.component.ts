@@ -272,6 +272,7 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  readonly stockProduct = signal<Product | null>(null);
  readonly historyRows = signal<InventoryMovement[]>([]);
  readonly historyLoading = signal(false);
+ readonly historyError = signal('');
  readonly stockError = signal('');
  readonly historyOptions = [{ value: '', label: 'Todos' },
    ...Object.entries(INVENTORY_LABELS).map(([value, label]) => ({ value, label }))];
@@ -303,11 +304,15 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  }
  async loadHistory(page = 1): Promise<void> {
    const rev = ++this.historyRevision;
-   this.historyQuery.page = page; this.historyLoading.set(true); this.stockError.set('');
+   this.historyQuery.page = page;
+   this.historyLoading.set(true);
+   this.historyError.set('');
+   this.historyRows.set([]);
+   this.historyTotal = 0;
    try {
      const r = await this.inventory.history({...this.historyQuery});
      if (rev === this.historyRevision) { this.historyRows.set(r.rows); this.historyTotal = r.total; }
-   } catch(e) { if (rev === this.historyRevision) this.stockError.set(this.message(e)); }
+   } catch(e) { if (rev === this.historyRevision) this.historyError.set(this.message(e)); }
    finally { if (rev === this.historyRevision) this.historyLoading.set(false); }
  }
  async refreshStock(): Promise<void> {

@@ -256,13 +256,19 @@
 <label>Hasta (sin incluir, Lima)<app-calendar-field ariaLabel="Hasta (sin incluir, Lima)" mode="date" name="until" [(ngModel)]="historyQuery.until" /></label>
 <button [class]="button">Filtrar historial</button>
 </form>
-@if(historyLoading()){<p role="status">Cargando movimientos…</p>}@else{
+@if(historyLoading()){
+  <p role="status">Cargando movimientos…</p>
+} @else if(historyError()){
+  <p role="alert" class="my-3 text-error-600 dark:text-error-400">No se pudo cargar el historial. {{historyError()}}</p>
+  <button type="button" [class]="button" (click)="loadHistory(historyQuery.page)">Reintentar historial</button>
+} @else {
 @for(m of historyRows();track m.id){
 <article class="my-3 border-b border-gray-200 pb-3 dark:border-gray-700">
 <strong>{{kindLabels[m.kind]}} · {{m.delta > 0 ? '+' : ''}}{{m.delta}}</strong><p>Stock: {{m.balance_before}} → {{m.balance_after}}</p>@if(m.initial_unit_cost != null){<p>Costo inicial unitario S/ {{money(m.initial_unit_cost.toString())}}</p>}<p>{{m.reason}}</p><p>{{m.actor_name || m.created_by}} · {{date(m.created_at)}}</p>
 @if(m.sale_id){<p class="break-all text-sm">Venta: {{m.sale_id}}</p>}
-</article>}@empty{<p class="my-3">No hay movimientos para estos filtros.</p>}}
-<div class="flex flex-wrap gap-3"><button [class]="button" (click)="loadHistory(historyQuery.page-1)" [disabled]="historyLoading() || historyQuery.page===1">Anterior</button><span>Página {{historyQuery.page}} · {{historyTotal}} movimientos</span><button [class]="button" (click)="loadHistory(historyQuery.page+1)" [disabled]="historyLoading() || historyQuery.page*10>=historyTotal">Siguiente</button></div>
+</article>}@empty{<p class="my-3">No hay movimientos para estos filtros.</p>}
+<div class="flex flex-wrap gap-3"><button [class]="button" (click)="loadHistory(historyQuery.page-1)" [disabled]="historyQuery.page===1">Anterior</button><span>Página {{historyQuery.page}} · {{historyTotal}} movimientos</span><button [class]="button" (click)="loadHistory(historyQuery.page+1)" [disabled]="historyQuery.page*10>=historyTotal">Siguiente</button></div>
+}
 </app-disclosure>
 </section></div>}
 

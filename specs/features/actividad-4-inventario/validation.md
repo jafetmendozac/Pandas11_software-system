@@ -69,3 +69,7 @@ La UI revisada no cubre visualmente cada combinación de filtros/roles ni todas 
 ## Exigir una decisión de reposición propia de cada venta — 2026-12-29
 
 RN-25 e INV-D04. Pasaron las 20 pruebas de Ventas en ChromeHeadless. Tras cerrar una venta con reposición y motivo, crear y confirmar otra deja ambos campos vacíos y exige una decisión antes de llamar al servicio de anulación.
+
+## Limpiar el historial de inventario al consultar otro producto — 2026-12-29
+
+INV-05 y RN-26. Pasaron las 16 pruebas de Productos en ChromeHeadless. Se comprobó que, al fallar la consulta del segundo artículo, se eliminan las filas y el total anteriores, se presenta un error propio del historial y el reintento trae solo los movimientos del producto actual.
