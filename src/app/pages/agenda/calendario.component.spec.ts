@@ -665,4 +665,14 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(api.save.calls.mostRecent().args[0].items[0].stages[0].ends_local).toBe('2030-07-29T09:30:00');
   expect(c.hasUnsavedChanges).toBeFalse();
  });
+ it('valida la fecha civil de Lima sin convertir la medianoche del navegador a UTC', async () => {
+  const f=await fixture(); const c=f.componentInstance;
+  const item=draft(); c.items.set([item]);
+  item.start='2027-01-04T08:00'; c.validateNewItem();
+  expect(c.newItemValid()).toBeTrue();
+  item.start='2027-01-10T08:00'; c.validateNewItem();
+  expect(c.newItemValid()).toBeFalse(); expect(c.newItemError()).toContain('lunes a sábado');
+  item.start='2027-02-30T08:00'; c.validateNewItem();
+  expect(c.newItemValid()).toBeFalse(); expect(c.newItemError()).toContain('fecha válida');
+ });
 });

@@ -284,9 +284,11 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   const date=first.start.split('T')[0]??'';const time=first.start.split('T')[1]??'';
   if(!date){this.newItemError.set('Selecciona la fecha de la atención.');return;}
   if(!time){this.newItemError.set('Selecciona la hora de inicio.');return;}
-  const day=new Date(`${date}T00:00:00`).getUTCDay();
-  const limaDay=((day+6)%7)+1;
-  if(limaDay<1||limaDay>6){this.newItemError.set('El local solo abre de lunes a sábado.');return;}
+  // La fecha ya corresponde a Lima. Interpretar medianoche en el navegador puede cambiar el día.
+  let limaDay: number;
+  try { limaDay = Temporal.PlainDate.from(date).dayOfWeek; }
+  catch { this.newItemError.set('Indica una fecha válida.'); return; }
+  if(limaDay===7){this.newItemError.set('El local solo abre de lunes a sábado.');return;}
   if(!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)){this.newItemError.set('Indica una hora de inicio válida.');return;}
   const assigned = this.current()
     ? group.items.every(item => item.stages.length && item.stages.every(stage => !!stage.employee_id))
