@@ -59,3 +59,7 @@ Corrección posterior: el filtro de tipo, el canal y el origen del consentimient
 Se reorganizaron visualmente filtros, conteo, filas y paginación. Cada fila diferencia tipo, pendiente/intentado aún abierto y autorización de WhatsApp; conserva el mismo botón «Gestionar contacto» y no incorpora enlaces ni acciones nuevas.
 
 `npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/pages/contactos/contactos.component.spec.ts`: 7/7 correctas. `npm run build`: correcto; reportó avisos existentes de RouterLink no usado en ajustes, presupuesto CSS excedido en inicio y dependencia CommonJS de Flatpickr. La inspección visual manual en navegador y la comprobación de móvil/modo oscuro quedan pendientes: el servidor local no se inició.
+
+## 2026-12-30 · retirar WhatsApp al confirmar la revocación
+
+RC-04 (RN-38). Se retira el permiso de todas las citas visibles del cliente antes de volver a consultar. Prueba de regresión en Chrome Headless con recarga fallida y un segundo cliente autorizado. Pasaron las 8 pruebas de Contactos.

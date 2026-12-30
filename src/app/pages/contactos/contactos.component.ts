@@ -169,10 +169,14 @@ export class ContactosComponent implements OnDestroy {
     try {
       await this.service.consent(row.client_id, granted, this.source);
       this.success.set(granted ? 'Consentimiento de WhatsApp registrado.' : 'Consentimiento de WhatsApp revocado.');
+      if (!granted) {
+        // El consentimiento corresponde al cliente, incluso si tiene varias citas.
+        this.rows.update(rows => rows.map(item => item.client_id === row.client_id
+          ? { ...item, whatsapp_allowed: false } : item));
+        this.selected = { ...row, whatsapp_allowed: false };
+        this.channel = 'PHONE';
+      }
       await this.load(this.page);
-      const updated = this.rows().find(item => this.key(item) === this.key(row));
-      if (updated) this.selected = updated;
-      if (!granted && this.channel === 'WHATSAPP') this.channel = 'PHONE';
     } catch (e) { this.error.set(this.message(e)); }
     finally { this.busy.set(false); }
   }

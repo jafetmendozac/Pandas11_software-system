@@ -155,4 +155,21 @@ describe('Lista por contactar', () => {
     expect(fixture.componentInstance.source).toBe('WRITTEN');
     expect(root.querySelector('select')).toBeNull();
   });
+  it('retira WhatsApp de todas las citas del cliente al revocar aunque falle la recarga', async () => {
+    permissions.push('contacts.consent');
+    const allowed = { ...row, whatsapp_allowed: true };
+    list.and.resolveTo({ rows: [allowed, { ...allowed, appointment_id: 'otra' },
+      { ...allowed, client_id: 'otro', appointment_id: 'tercera' }], total: 3, today: '2026-10-29' });
+    const fixture = TestBed.createComponent(ContactosComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const component = fixture.componentInstance;
+    component.choose(allowed); fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('a[href^="https://wa.me/"]')).not.toBeNull();
+    list.and.rejectWith(new Error('Sin conexión'));
+    await component.saveConsent(false); fixture.detectChanges();
+    expect(component.rows().map(item => item.whatsapp_allowed)).toEqual([false, false, true]);
+    expect(component.channel).toBe('PHONE');
+    expect(fixture.nativeElement.querySelector('a[href^="https://wa.me/"]')).toBeNull();
+    expect(component.error()).toContain('Sin conexión');
+  });
 });
