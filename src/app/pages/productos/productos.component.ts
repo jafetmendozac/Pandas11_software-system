@@ -87,6 +87,7 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  categoryFilter = '';
  activeFilter = '';
  category = '';
+ private originalPrice: string | null = null;
  originalCategory = '';
  brand = '';
  id: string | null = null;
@@ -142,6 +143,7 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
    if (this.busy() || this.pendingMovement || !this.auth.has('products.manage')) return;
    this.editorOpener = document.activeElement as HTMLElement;
    this.id = p?.id ?? null;
+   this.originalPrice = p?.price ?? null;
    this.name = p?.model ?? p?.name ?? '';
    this.active = p?.active ?? true;
    this.brand = p?.brand ?? '';
@@ -233,7 +235,7 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
      };
    });
    return {
-     request_id: crypto.randomUUID(), id: this.id, category_id: this.category || null,
+     request_id: crypto.randomUUID(), id: this.id, expected_price: this.originalPrice, category_id: this.category || null,
      brand: this.brand.trim() || null, name: this.name.trim(), active: this.active,
      reason: this.hasOpening ? this.reason.trim() : null, items,
    };

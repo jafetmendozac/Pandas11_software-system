@@ -178,4 +178,17 @@ describe('Formulario y presentación de productos', () => {
     expect(sales.saveCatalog).toHaveBeenCalled();
     expect(root.querySelector('[role="dialog"]')).toBeNull();
   });
+  it('envía el precio leído al abrir y conserva los cambios si otro usuario ya lo modificó', async () => {
+    const component = TestBed.runInInjectionContext(() => new ProductosComponent());
+    component.edit(product);
+    component.variants[0].sku = 'CH-02';
+    component.rows.set([{ ...product, price: '29' }]);
+    sales.saveCatalog.and.rejectWith({code:'40001', message:'El precio cambió.'});
+    await component.save();
+    expect(sales.saveCatalog.calls.first().args[0].expected_price).toBe('25');
+    expect(component.variants[0].sku).toBe('CH-02');
+    expect(component.editing()).toBeTrue();
+    expect(component.pendingCatalog).toBeNull();
+    expect(component.editorError()).toContain('precio cambió');
+  });
 });

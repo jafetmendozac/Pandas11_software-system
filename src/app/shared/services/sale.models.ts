@@ -16,6 +16,7 @@ export interface CatalogSummary {
 }
 
 export interface CatalogInput {
+  expected_price: string | null;
   request_id: string;
   id: string | null;
   category_id: string | null;

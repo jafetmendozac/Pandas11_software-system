@@ -6,3 +6,7 @@
 4. Permitir sales.client_id nulo únicamente sin cita. Adaptar creación, búsqueda, confirmación, detalle y cobros. Ampliar el borrador con venta sin cliente, búsqueda, disponibilidad y subtotales exactos. Mantener permisos y comprobación final transaccional.
 
 Validar con datos sintéticos, pgTAP en transacciones revertidas, pruebas Angular, compilación y Chrome local. La versión anterior de RV-03 exigía cliente en mostrador y RN-22 excluía variantes. La aprobación actual sustituye esas limitaciones. Los requisitos históricos de la primera entrega sobre cobros e inventario se leen junto a las validaciones posteriores.
+
+## Corrección del 30 de diciembre de 2026
+
+Enviar `expected_price` en la edición. En `save_catalog_products(jsonb)`, reconocer primero el reintento, bloquear la fila del producto y contrastar importes numéricos antes de escribir. Sin cambios de tablas, firma, roles ni políticas. Aplicar la migración incremental junto con el cliente actualizado. Probar rechazo, atomicidad y repetición con datos sintéticos.

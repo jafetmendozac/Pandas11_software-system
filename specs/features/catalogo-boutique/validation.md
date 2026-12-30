@@ -21,3 +21,7 @@
 ## Límites
 
 No se subió un archivo persistente al servicio Storage ni se validó la descarga de una foto real de extremo a extremo. La prueba de políticas en SQL usa metadatos transitorios. No se cargaron existencias, costos ni precios reales. El usuario puede clasificar el catálogo anterior desde Editar. La categoría de productos veterinarios no certifica la autorización de artículos específicos.
+
+## 2026-12-30 · rechazar ediciones con un precio desactualizado
+
+CB01 y CB03 (RN-46). Aplicada únicamente en Supabase local la migración 20261230113000. Pasaron 89 pruebas SQL de catálogo y compras y 17 de Productos en Chrome Headless. Se comprobó que un precio obsoleto o ausente impide cambios parciales y que el reintento confirmado se reconoce antes de validar el precio.

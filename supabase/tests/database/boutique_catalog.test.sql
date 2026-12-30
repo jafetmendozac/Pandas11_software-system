@@ -59,6 +59,17 @@ select is(public.search_sale_payments(current_setting('test.b.sale')::uuid)->'ro
 select set_config('request.jwt.claim.sub',current_setting('test.b.owner'),true);
 select is(public.cancel_sale(current_setting('test.b.sale')::uuid,2,'Prueba de devolución','RESTOCK')->>'status','CANCELLED','Anulación con reposición por propietario');
 select is((select quantity from public.inventory_balances where product_id=current_setting('test.b.p')::uuid),4,'Repone sin duplicar');
+select set_config('test.b.edit',jsonb_build_object('request_id',gen_random_uuid(),'id',current_setting('test.b.m'),
+ 'category_id',current_setting('test.b.cat'),'name','Arnés sintético','brand','Prueba','active',true,'expected_price','16.00',
+ 'items','[{"variant":"M","price":"19","sku":"SKU-BOUTIQUE-TEST"}]'::jsonb)::text,true);
+select lives_ok($$select public.set_product_sale_price(current_setting('test.b.m')::uuid,'16','18')$$,'Otro usuario cambia el precio');
+select throws_ok($$select public.save_catalog_products(current_setting('test.b.edit')::jsonb)$$,'40001',null,'Rechaza precio obsoleto');
+select throws_ok($$select public.save_catalog_products(current_setting('test.b.edit')::jsonb-'expected_price')$$,'22023',null,'Exige precio inicial al editar');
+select ok((select price=18 and sku is null from public.products where id=current_setting('test.b.m')::uuid),'Conserva precio y SKU sin cambios parciales');
+select set_config('test.b.edit',(current_setting('test.b.edit')::jsonb||'{"expected_price":"18.00"}')::text,true);
+select lives_ok($$select public.save_catalog_products(current_setting('test.b.edit')::jsonb)$$,'Admite precio actualizado');
+select lives_ok($$select public.save_catalog_products(current_setting('test.b.edit')::jsonb)$$,'Reconoce reintento antes de comprobar precio');
+select is((select price from public.products where id=current_setting('test.b.m')::uuid),19::numeric,'Aplica el precio explícito una vez');
 select lives_ok($$select public.save_product_category(current_setting('test.b.cat')::uuid,'Retirada '||gen_random_uuid(),'{}',false)$$,'Puede desactivar categoría');
 select throws_ok($$select public.save_catalog_products(current_setting('test.b.payload')::jsonb||jsonb_build_object('name','Otro','request_id',gen_random_uuid()))$$,'22023',null,'Categoría retirada no recibe nuevas altas');
 select set_config('request.jwt.claim.sub',current_setting('test.b.staff'),true);

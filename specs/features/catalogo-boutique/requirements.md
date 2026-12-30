@@ -7,3 +7,5 @@ El 29 de diciembre de 2026 se aprobaron las cuatro fases propuestas, foto opcion
 - CB03 (RN-23, RN-46, RN-48). Buscar por categoría y nombre o código al comprar. Conservar las líneas al filtrar. Mostrar costo inicial separado del historial de compras, promedio simple y sugerencia. Confirmar explícitamente el precio.
 - CB04 (RN-19, RN-21, RN-24–29, RN-49). Permitir venta de productos sin cliente ni cita, o con cliente y cita opcional. Mostrar existencias y subtotales antes de guardar, impedir seleccionar agotados y revalidar al confirmar. Listado, detalle y cobro conservan las ventas sin cliente. Mantener independientes la confirmación, el cobro y la anulación con decisión de reposición.
 - CB05 (RN-21–30). Solo propietario y administrador con permisos. Conservar las restricciones específicas de ajustes, anulaciones y caja, RLS y el comportamiento de reintentos. Sin cambios en la portada ni en producción.
+
+CB01 y CB03 (RN-46). Editar exige conservar el precio original y rechazar toda la operación si el precio vigente ya cambió, incluso al cambiar solo el código. Un envío confirmado conserva su respuesta al reintentar.
