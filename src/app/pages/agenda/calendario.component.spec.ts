@@ -636,6 +636,7 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   const f=await fixture(); const c=f.componentInstance;
   await c.openAppointment('a');
   const item=c.items()[0];
+  c.employees.update(rows=>[...rows,{id:'otro',employee_name:'Especialista',skill_level:'ALL_SERVICES'} as never]);
   item.stages=[{stage:'BATH', employee_id:'e', minutes:30}, {stage:'CUT', employee_id:'otro', minutes:30}];
   c.touch(); expect(c.newItemValid()).toBeTrue();
   c.setEmployee(item,1,null); expect(c.newItemValid()).toBeFalse();
@@ -761,6 +762,32 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   await c.saveInternal();
   expect(api.saveInternal).toHaveBeenCalledOnceWith(updated,'Solo personal');
   expect(c.hasUnsavedChanges).toBeFalse();
+ });
+ it('descarta al asistente sugerido al cotizar baño y corte completos desde Día', async () => {
+  const f=await fixture(); const c=f.componentInstance;
+  c.employees.update(rows=>[...rows,{id:'assist',employee_name:'Asistente',skill_level:'ASSISTANT'} as never]);
+  c.services.set([{id:c.bathCutServiceId,kind:'MAIN',name:'Baño y corte',requires_specialist:true} as never]);
+  c.pets.set([{id:'pet',client_id:'c',name:'Luna',pet_size:'TOY'} as never]);
+  spyOn(TestBed.inject(TarifasService),'quote').and.resolveTo({price:'50',max_price:'50',duration_minutes:60} as never);
+  c.openNew('2030-07-29T08:00:00','assist');
+  c.setClient('c'); c.setGroupPet(c.petGroups()[0],'pet');
+  expect(c.groupEmployeeId(c.petGroups()[0])).toBe('assist');
+  c.setGroupServices(c.petGroups()[0],[c.bathCutServiceId]);
+  await Promise.resolve(); f.detectChanges();
+  const group=c.petGroups()[0];
+  expect(c.groupEmployeeId(group)).toBe('');
+  expect(c.newItemValid()).toBeFalse();
+  expect([...(f.nativeElement as HTMLElement).querySelectorAll('button')]
+    .find(b=>b.textContent?.trim()==='Crear cita')?.disabled).toBeTrue();
+  c.setGroupEmployee(group,'assist');
+  expect(c.groupEmployeeId(group)).toBe('');
+  group.items[0].stages[0].employee_id='assist';
+  await c.checkAvailability(); await c.save();
+  expect(api.availability).not.toHaveBeenCalled(); expect(api.save).not.toHaveBeenCalled();
+  c.setGroupEmployee(group,'e');
+  expect(c.newItemValid()).toBeTrue();
+  await c.save();
+  expect(api.save.calls.first().args[0].items[0].stages[0].employee_id).toBe('e');
  });
  it('asigna el baño a un asistente y el corte a un especialista con minutos consecutivos', async () => {
   const f=await fixture(); const c=f.componentInstance;

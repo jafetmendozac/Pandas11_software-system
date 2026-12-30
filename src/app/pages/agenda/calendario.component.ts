@@ -241,6 +241,9 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
   if (!this.byStage(group) && !this.groupEmployeeId(group)) return 'Selecciona un trabajador para todos los servicios.';
   for (const item of group.items) {
    if (!item.stages.length || item.stages.some(stage => !stage.employee_id)) return 'Selecciona un trabajador para cada etapa.';
+   if (item.stages.some((stage, index) => !this.candidates(item, index).some(e => e.id === stage.employee_id))) {
+    return 'Selecciona un trabajador habilitado para cada servicio o etapa.';
+   }
    if (item.stages.length > 1) {
     const duration = item.planned_duration_minutes ?? item.duration_minutes;
     if (item.stages.some(stage => !Number.isSafeInteger(stage.minutes) || (stage.minutes ?? 0) <= 0)
@@ -281,6 +284,7 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
 setGroupEmployee(group:PetGroup,value:string|number|null):void{
   if(!this.canEdit)return;
   const employeeId=String(value??'');
+  if (employeeId && !this.groupEmployeeOptions(group).some(option => option.value === employeeId)) return;
   for(const item of group.items)for(const stage of item.stages)stage.employee_id=employeeId;
   this.touch();
 }
@@ -436,7 +440,11 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    const q=await this.pricing.quote(service.id,pet.pet_size);
    if(item.quoteRevision!==token||!this.items().includes(item))return;
    item.price=q.price;item.min_price=q.price;item.max_price=q.max_price;item.duration_minutes=q.duration_minutes;item.specialist=service.requires_specialist;item.pet_name=pet.name;item.service_name=service.name;
-   item.stages=[{stage:'SERVICE',employee_id:item.stages[0]?.employee_id??'',minutes:q.duration_minutes}];
+   const suggested = item.stages[0]?.employee_id;
+   item.stages=[{stage:'SERVICE',employee_id:'',minutes:q.duration_minutes}];
+   if (suggested && this.candidates(item, 0).some(employee => employee.id === suggested)) {
+    item.stages[0].employee_id = suggested;
+   }
   }catch(error){if(item.quoteRevision===token&&this.items().includes(item))this.formError.set(workError(error));}
   finally{if(item.quoteRevision===token&&this.items().includes(item)){this.resetNewPlannedEnd();item.quoting=false;this.reflowPet(item.pet_id);this.items.update(rows=>[...rows]);this.validateNewItem();}}
  }

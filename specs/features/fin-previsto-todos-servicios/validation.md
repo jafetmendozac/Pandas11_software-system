@@ -18,3 +18,7 @@ Ampliación de presentación del 2026-11-23: la prueba focalizada de agenda pas�
 Corrección FTS-05 del 2026-11-24: la prueba de agenda añade un servicio después de elegir trabajador, espera la cotización, comprueba que todas las etapas conservan la asignación y que el payload del fin previsto usa ese trabajador. Otra prueba deja una etapa sin trabajador y comprueba que no se consulta disponibilidad ni se envía la cita, con mensaje específico. Suite focalizada **36/36**; `npm run build` correcto con las advertencias previas ajenas a esta corrección. No se modificó Supabase ni se ejecutaron pruebas SQL, porque el rechazo ocurría antes de llamar al servidor.
 
 Corrección FTS-06 del 2026-11-24: una prueba sintética asigna Diego a la etapa y deja a María sin cobertura; se comprueba que solo se consulta a Diego y que María no aparece en el mensaje. Suite focalizada **39/39** y compilación correctas. No se modificó Supabase.
+
+## Trabajador sugerido desde la vista Día
+
+FTS-05, F4-05 y RN-07/RN-15. ChromeHeadless, 59/59 en CalendarioComponent. La cotización de baño y corte completos descarta al asistente sugerido. Se comprobó el bloqueo de disponibilidad y guardado hasta elegir un especialista. El relevo explícito conserva al asistente en baño y exige especialista en corte.
