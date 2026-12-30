@@ -132,6 +132,8 @@ export class ClientesTableComponent implements OnInit {
     async loadClients(query = this.query): Promise<void> {
         this.query = query;
         const revision = ++this.revision;
+        this.tableData = [];
+        this.total = 0;
         this.loading = true;
         this.errorMessage = '';
         try {
@@ -152,8 +154,6 @@ export class ClientesTableComponent implements OnInit {
         }
     }
     async toggleArchive(): Promise<void> {
-        this.tableData = [];
-        this.total = 0;
         this.archived = !this.archived;
         await this.loadClients({ ...this.query, page: 1 });
     }

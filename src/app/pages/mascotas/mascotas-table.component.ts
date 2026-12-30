@@ -187,6 +187,8 @@ export class MascotasTableComponent implements OnInit {
     async loadPets(query = this.query): Promise<void> {
         this.query = query;
         const revision = ++this.revision;
+        this.tableData = [];
+        this.total = 0;
         this.loading = true;
         this.errorMessage = '';
         try {
@@ -207,8 +209,6 @@ export class MascotasTableComponent implements OnInit {
         }
     }
     async toggleArchive(): Promise<void> {
-        this.tableData = [];
-        this.total = 0;
         this.archived = !this.archived;
         await this.loadPets({ ...this.query, page: 1 });
     }

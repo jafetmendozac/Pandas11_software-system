@@ -128,3 +128,13 @@ F1-09 y migración 20261106130000. ChromeHeadless, 10/10 entre ficha y servicio.
 ## Opciones de edición independientes del listado
 
 F1-03, F1-09 y CR-04. ChromeHeadless, 10/10 en las tablas de Mascotas y Clientes. Un error en clientes, razas o perfiles persiste aunque la búsqueda tenga éxito. El reintento solicita solo las opciones pendientes. Los formularios que las necesitan permanecen bloqueados sin exponer un campo de texto para el identificador.
+
+## Búsqueda y paginación después de un error
+
+F1-03 y F1-09. ChromeHeadless, 12/12 en las dos tablas. Al iniciar otra consulta se retiran filas y total. Si falla, el botón de reintento conserva el término, la página y el tamaño. La respuesta válida vuelve a habilitar las acciones. Se evita indicar que falta una ficha propia si la consulta falló.
+
+### Comprobación del conjunto de correcciones
+
+- Angular, 365/365 en ChromeHeadless. Compilación de producción sin advertencias.
+- PostgreSQL, 476/476 en 16 archivos pgTAP sobre una base temporal con datos sintéticos y sustitutos mínimos de Auth y Storage.
+- Se inspeccionaron los fragmentos de cobros anulados y reintento de búsqueda renderizados por Chrome a 390 px en claro y oscuro, sin desbordamiento horizontal. Sin recorrido autenticado contra datos reales.

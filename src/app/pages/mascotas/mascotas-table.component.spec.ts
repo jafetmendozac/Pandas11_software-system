@@ -106,6 +106,35 @@ describe('MascotasTableComponent: formulario', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/mascotas', 'pet-1'], { queryParams: { q: 'Luna', page: 2, size: 20, archived: undefined } });
   });
+  it('descarta filas y total al cambiar de filtro y conserva la consulta para reintentar', async () => {
+    const search = jasmine.createSpy().and.resolveTo({rows:[{id:'anterior'}], total:31});
+    TestBed.configureTestingModule({providers:[
+      provideRouter([]),
+      {provide: AuthorizationService, useValue:{has: () => true}},
+      {provide: ClientesService, useValue:{getAll:async () => []}},
+      {provide: PetBreedsService, useValue:{getAll:async () => []}},
+      {provide: MascotasService, useValue:{search}},
+    ]});
+    const fixture = TestBed.createComponent(MascotasTableComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const table: PersonalizedTable = fixture.debugElement.query(By.directive(PersonalizedTable)).componentInstance;
+    expect(table.currentItems.length).toBe(1);
+    search.and.rejectWith(new Error('Sin red'));
+    table.onSearch('Nuevo');
+    expect(fixture.componentInstance.tableData).toEqual([]);
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(table.currentItems).toEqual([]);
+    expect(table.serverTotal).toBe(0);
+    expect(table.allowEdit).toBeFalse();
+    expect(table.allowDelete).toBeFalse();
+    expect(table.searchTerm).toBe('Nuevo');
+    search.and.resolveTo({rows:[{id:'nuevo'}],total:1});
+    fixture.nativeElement.querySelector('[role="alert"] button').click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(table.currentItems[0]['id']).toBe('nuevo');
+    expect(table.allowEdit).toBeTrue();
+    expect(search.calls.mostRecent().args[0]).toEqual({search:'Nuevo',page:1,size:10});
+  });
   it('retira las filas archivadas antes de habilitar edición aunque falle la carga de activos', async () => {
     const search = jasmine.createSpy().and.resolveTo({rows:[{id:'archivado'}], total:1});
     TestBed.configureTestingModule({providers:[

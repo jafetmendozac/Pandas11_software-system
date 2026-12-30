@@ -11,9 +11,10 @@
   @if (errorMessage) {
     <p class="rounded-lg border border-error-200 bg-error-50 px-4 py-3 text-sm text-error-600 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400" role="alert">
       {{ errorMessage }}
+      <button type="button" class="ms-2 rounded-lg border border-current px-4 py-2" (click)="loadClients()">Reintentar búsqueda</button>
     </p>
   }
-  @if (selfService && !loading && total === 0 && !query.search) { <p class="text-gray-600 dark:text-gray-300">Aún no hay una ficha vinculada a tu cuenta. Solicita al personal que vincule tu registro.</p> }
+  @if (selfService && !loading && !errorMessage && total === 0 && !query.search) { <p class="text-gray-600 dark:text-gray-300">Aún no hay una ficha vinculada a tu cuenta. Solicita al personal que vincule tu registro.</p> }
   <app-component-card title="Listado de clientes">
     <app-personalized-table
       [title]="selfService ? 'Mis datos' : 'Clientes'"
@@ -23,11 +24,11 @@
 
       searchPlaceholder="Nombre, teléfono, WhatsApp o documento..."
       detailsLabel="Consultar ficha y mascotas"
-      [serverTotal]="total" [currentPage]="query.page" [itemsPerPage]="query.size" [searchTerm]="query.search" (queryChanged)="loadClients($event)"
+      [serverTotal]="total" [showPagination]="!loading && !errorMessage && total > 0" [currentPage]="query.page" [itemsPerPage]="query.size" [searchTerm]="query.search" (queryChanged)="loadClients($event)"
       [saveAction]="saveClient"
       [allowCreate]="profilesState === 'ready' && !selfService && !archived && authorization.has('clients.manage')"
-      [allowEdit]="profilesState === 'ready' && !selfService && !archived && authorization.has('clients.manage')"
-      [allowDelete]="!selfService && !archived && authorization.has('clients.manage')"
+      [allowEdit]="!loading && !errorMessage && profilesState === 'ready' && !selfService && !archived && authorization.has('clients.manage')"
+      [allowDelete]="!loading && !errorMessage && !selfService && !archived && authorization.has('clients.manage')"
       [tableData]="tableData"
       [columns]="columns"
       [columnFormatters]="profilesState === 'ready' ? {} : unavailableProfiles"
