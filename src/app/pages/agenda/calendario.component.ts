@@ -474,7 +474,8 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   this.formError.set('');
   try{
    const wasNew=!this.current();const group=this.petGroups()[0];const estimatedInterval=group?this.groupInterval(group):null;const estimatedEnd=estimatedInterval?.ends_local;
-   if(this.scheduleChanged)throw new Error('Guarda primero el horario de la cita con el botón «Guardar horario».');
+   const keepSchedule = this.scheduleChanged;
+   if(keepSchedule && !this.formChanged)throw new Error('Confirma los cambios con el botón «Guardar horario».');
    if(wasNew&&group&&!this.groupEmployeeId(group))throw new Error('Selecciona un trabajador para todos los servicios.');
    if(wasNew&&this.newPlannedEndEdited&&!this.newPlannedEndTime)throw new Error('Indica la hora prevista de término.');
    const chosenEnd=estimatedInterval&&this.newPlannedEndEdited?`${estimatedInterval.starts_local.slice(0,11)}${this.newPlannedEndTime}`:null;
@@ -482,13 +483,26 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    const items=customized&&group?this.plannedItemsForNewEnd(group):this.items();
    const payload=appointmentInput(this.clientId,this.notes,items);this.pending.set(true);
    const a=customized?await this.appointments.createWithPlannedEnd(payload,chosenEnd!):await this.appointments.save(payload,this.current());
-   if(wasNew){this.internalLoaded=this.authorization.has('appointment_internal.read');this.internalNotes='';}this.automaticStarts.clear();this.removedItems.clear();this.current.set(a);this.items.set(a.items.map(draftItem));this.formRevision++;this.checks.set({});await this.loadRange();this.notice.set(wasNew?'Cita creada correctamente.':'Cita actualizada correctamente.');this.isOpen.set(false);
+   if(wasNew){this.internalLoaded=this.authorization.has('appointment_internal.read');this.internalNotes='';}
+   this.automaticStarts.clear(); this.removedItems.clear();
+   this.current.set(a); this.items.set(a.items.map(draftItem));
+   this.savedFormRevision = ++this.formRevision;
+   this.checks.set({}); this.availabilitySummary.set(''); this.adjustError.set('');
+   this.validateNewItem();
+   await this.loadRange();
+   // HUC-04. El segundo guardado debe usar la versión devuelta por el primero.
+   if (keepSchedule && this.scheduleChanged) {
+    this.notice.set('Cambios de la cita guardados. Revisa las horas y pulsa «Guardar horario» para confirmarlas.');
+    return;
+   }
+   this.notice.set(wasNew?'Cita creada correctamente.':'Cita actualizada correctamente.');
+   this.isOpen.set(false);
   }catch(error){this.formError.set(workError(error));}finally{this.pending.set(false);}
  }
  itemTimeFromInstant(instant:string):string{return limaDateTime(instant).split(' ').at(-1)??'';}
  async saveSchedule():Promise<void>{
   const a=this.current();if(!a||!this.canEdit||this.pending())return;
-  if(this.formRevision!==this.savedFormRevision){this.adjustError.set('Guarda primero los otros cambios de la cita.');return;}
+  if(this.formChanged){this.adjustError.set('Guarda primero los otros cambios de la cita.');return;}
   this.adjustError.set('');this.formError.set('');this.pending.set(true);
   try{
    const date=limaDateTime(a.starts_at).slice(0,10);
@@ -502,13 +516,16 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   }
   catch(error){this.adjustError.set(workError(error));}finally{this.pending.set(false);}
  }
+ get formChanged(): boolean {
+  return !!this.current() && this.formRevision !== this.savedFormRevision;
+ }
  get scheduleChanged(): boolean {
   const a = this.current();
   return !!a && (this.scheduleStartTime !== this.itemTimeFromInstant(a.starts_at) ||
     this.plannedEndTime !== this.itemTimeFromInstant(a.ends_at));
  }
  get hasUnsavedChanges(): boolean {
-  return !!this.current() && (this.formRevision !== this.savedFormRevision || this.scheduleChanged);
+  return this.formChanged || this.scheduleChanged;
  }
  async transition(target:AppointmentStatus):Promise<void>{
   const a=this.current();if(!a||this.pending()||!this.authorization.has(target==='CANCELLED'?'appointments.cancel':'appointments.status'))return;

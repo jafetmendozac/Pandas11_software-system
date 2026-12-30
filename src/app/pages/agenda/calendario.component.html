@@ -121,7 +121,10 @@
               <app-time-picker id="planned-end-time" label="Hora prevista de término" [value]="plannedEndTime" [disabled]="pending()" [use24Hour]="true" [aboveModal]="true" (timeChange)="plannedEndTime=$event" />
             </div>
             <p class="mt-2 text-xs text-gray-600 dark:text-gray-400">Se comprobarán los turnos y otras reservas al guardar.</p>
-            <button type="button" [disabled]="pending() || !scheduleStartTime || !plannedEndTime" (click)="saveSchedule()" class="mt-3 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">Guardar horario</button>
+            @if(formChanged && scheduleChanged){
+              <p role="status" class="mt-2 text-sm text-brand-700 dark:text-brand-300">Primero pulsa «Guardar cambios de la cita». Las horas que elegiste se conservarán para confirmarlas después.</p>
+            }
+            <button type="button" [disabled]="pending() || formChanged || !scheduleStartTime || !plannedEndTime" (click)="saveSchedule()" class="mt-3 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white disabled:opacity-50">Guardar horario</button>
             @if(adjustError()){<p role="alert" class="mt-2 text-sm text-error-700 dark:text-error-400">{{ adjustError() }}</p>}
           </div>
         } @else {
@@ -221,7 +224,7 @@
           <div class="flex flex-wrap gap-3 w-full">
             <button type="button" [disabled]="pending()" (click)="close()" class="flex-1 rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">Cerrar</button>
             <button type="button" [disabled]="pending() || checking() || !items().length || items().some(i=>i.quoting) || !newItemValid()" (click)="checkAvailability()" class="flex-1 rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">{{ checking() ? 'Comprobando…' : 'Comprobar disponibilidad' }}</button>
-            <button type="submit" [disabled]="pending() || items().some(i=>i.quoting) || !newItemValid()" class="flex-1 rounded-lg bg-brand-500 px-4 py-2 text-white disabled:opacity-50">{{ pending() ? 'Guardando…' : (current() ? 'Editar cita' : 'Crear cita') }}</button>
+            <button type="submit" [disabled]="pending() || (scheduleChanged && !formChanged) || items().some(i=>i.quoting) || !newItemValid()" class="flex-1 rounded-lg bg-brand-500 px-4 py-2 text-white disabled:opacity-50">{{ pending() ? 'Guardando…' : (current() ? (scheduleChanged && formChanged ? 'Guardar cambios de la cita' : 'Editar cita') : 'Crear cita') }}</button>
           </div>
         }
       </form>

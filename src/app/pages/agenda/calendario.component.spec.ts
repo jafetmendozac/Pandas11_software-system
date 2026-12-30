@@ -640,4 +640,29 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   c.touch(); expect(c.newItemValid()).toBeTrue();
   c.setEmployee(item,1,null); expect(c.newItemValid()).toBeFalse();
  });
+ it('guarda primero los servicios y conserva el horario para confirmarlo con la nueva versión', async () => {
+  const f=await fixture(); const c=f.componentInstance;
+  const extra={...appointment.items[0], id:'extra', service_id:'extra', duration_minutes:15,
+    stages:[{...appointment.items[0].stages[0], id:'s2', item_id:'extra', starts_at:appointment.ends_at, ends_at:'2030-07-29T14:15:00Z'}]};
+  api.get.and.resolveTo({...appointment, ends_at:extra.stages[0].ends_at, items:[appointment.items[0],extra]});
+  await c.openAppointment('a');
+  c.setGroupServices(c.petGroups()[0],['service']);
+  c.plannedEndTime='09:30'; f.detectChanges();
+  const buttons=[...(f.nativeElement as HTMLElement).querySelectorAll('button')];
+  expect(buttons.find(b=>b.textContent?.trim()==='Guardar horario')?.disabled).toBeTrue();
+  expect(buttons.find(b=>b.textContent?.trim()==='Guardar cambios de la cita')?.disabled).toBeFalse();
+  const updated={...appointment, version:2};
+  api.save.and.resolveTo(updated);
+  await c.save();
+  expect(api.save.calls.first().args[0].items.length).toBe(1);
+  expect(c.current()).toBe(updated); expect(c.isOpen()).toBeTrue();
+  expect(c.plannedEndTime).toBe('09:30'); expect(c.notice()).toContain('Guardar horario');
+  api.save.and.rejectWith(new Error('Conflicto')); await c.saveSchedule();
+  expect(c.plannedEndTime).toBe('09:30'); expect(c.current()).toBe(updated);
+  api.save.and.resolveTo({...updated, version:3, ends_at:'2030-07-29T14:30:00Z'});
+  await c.saveSchedule();
+  expect(api.save.calls.mostRecent().args[1]).toBe(updated);
+  expect(api.save.calls.mostRecent().args[0].items[0].stages[0].ends_local).toBe('2030-07-29T09:30:00');
+  expect(c.hasUnsavedChanges).toBeFalse();
+ });
 });

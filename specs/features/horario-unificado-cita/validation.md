@@ -9,3 +9,7 @@ Fecha: 2026-11-24 (America/Lima).
 | HUC-02–04 | Suite de agenda y `npm run build`. | 40/40 pruebas y compilación correctas. |
 
 Las primeras ejecuciones de la suite tuvieron timeouts intermitentes en esperas `requestAnimationFrame` de pruebas antiguas de FullCalendar. Se sustituyeron por esperas de tarea y la suite completa pasó. Las pruebas SQL usan datos sintéticos y `ROLLBACK`. Migraciones aplicadas solo a Supabase local; sin despliegue remoto ni recorrido visual manual.
+
+## 2026-12-30 · conservar el horario al guardar otros cambios de la cita
+
+HUC-02 y HUC-04 (RN-13, RN-15). Al quitar un servicio y editar la hora se guarda primero la ficha. Queda abierta para confirmar el horario con la versión nueva. Se probó un conflicto intermedio y la recuperación del borrador. Pasaron las 48 pruebas de Agenda en Chrome Headless.
