@@ -38,9 +38,39 @@ export class PagosComponent implements OnInit, OnDestroy {
   query: PaymentQuery = { search: '', appointmentId: '', status: '', method: '', from: '', until: '', page: 1, size: 10 };
   candidateSearch = ''; candidatePage = 1; amount = ''; method: PaymentMethod = 'CASH'; operation = ''; reference = ''; reason = '';
   private requestId = ''; submitted: PaymentInput | null = null;
-  private submittedSummary: PaymentSummary | null = null;
+  private readonly userId = this.authorization.validatedUserId;
+  private readonly pendingKey = 'pandas11:cobro:' + this.userId;
+
+  private restorePending(): boolean {
+    if (!this.userId || this.userId !== this.authorization.validatedUserId) {
+      this.error.set('Vuelve a iniciar sesión antes de registrar un cobro.');
+      return false;
+    }
+    try {
+      const raw = sessionStorage.getItem(this.pendingKey);
+      const input: PaymentInput | null = raw === null ? null : JSON.parse(raw);
+      if (raw !== null && (!input?.request_id || !input.appointment_id || input.type !== 'BALANCE'
+        || !Object.hasOwn(PAYMENT_METHODS, input.method) || paymentAmount(input.amount) !== input.amount
+        || paymentReference(input.operation_code ?? '') !== input.operation_code
+        || paymentReference(input.external_ref ?? '') !== input.external_ref)) throw new Error();
+      this.submitted = input;
+      return true;
+    } catch {
+      this.error.set('No se pudo recuperar el cobro de esta pestaña. Comprueba el historial antes de continuar.');
+      return false;
+    }
+  }
+
+  private clearPending(): void {
+    // Una respuesta tardía de otra instancia no debe borrar un cobro posterior.
+    if (sessionStorage.getItem(this.pendingKey) === JSON.stringify(this.submitted)) {
+      sessionStorage.removeItem(this.pendingKey);
+    }
+    this.submitted = null;
+  }
   private revision = 0; private modalRevision = 0; private candidateRevision = 0;
   ngOnInit(): void {
+    if (this.authorization.has('payments.create')) this.restorePending();
     this.route.queryParamMap.pipe(takeUntilDestroyed(this.destroyRef)).subscribe(params => {
       this.query = { ...this.query, appointmentId: params.get('cita') || '', page: 1 };
       void this.load();
@@ -67,9 +97,14 @@ export class PagosComponent implements OnInit, OnDestroy {
   async openCreate(): Promise<void> {
     if (this.busy() || !this.authorization.has('payments.create')) return;
     this.modalRevision++; this.candidateRevision++;
+    if (!this.restorePending()) return;
     if (this.submitted) {
-      this.selected.set(null); this.modalSummary.set(this.submittedSummary);
-      this.detailLoading.set(false); this.formError.set(''); this.modal.set('create');
+      const input = this.submitted;
+      this.requestId = input.request_id;
+      this.amount = input.amount; this.method = input.method;
+      this.operation = input.operation_code ?? ''; this.reference = input.external_ref ?? '';
+      this.selected.set(null); this.modal.set('create');
+      await this.choose(input.appointment_id);
       return;
     }
     this.requestId = crypto.randomUUID();
@@ -106,13 +141,21 @@ export class PagosComponent implements OnInit, OnDestroy {
         amount: paymentAmount(this.amount), operation_code: paymentReference(this.operation), external_ref: paymentReference(this.reference), request_id: this.requestId };
       // Respuesta perdida: preservar la misma clave para el mismo contenido; no duplicar al reintentar.
       if (this.submitted && JSON.stringify(input) !== JSON.stringify(this.submitted)) throw new Error('Hay un envío sin confirmar. Reintenta con los mismos datos o consulta los pagos de la cita antes de cambiar el cobro.');
-      this.submitted = input; this.submittedSummary = summary; this.busy.set(true);
+      if (this.userId !== this.authorization.validatedUserId || !this.userId) throw new Error('Vuelve a iniciar sesión.');
+      try {
+        const saved = sessionStorage.getItem(this.pendingKey);
+        if (saved && saved !== JSON.stringify(input)) throw new Error();
+        sessionStorage.setItem(this.pendingKey, JSON.stringify(input));
+      } catch {
+        throw new Error('No se envió el cobro. Comprueba el almacenamiento de la pestaña y vuelve a abrir el formulario.');
+      }
+      this.submitted = input; this.busy.set(true);
       await this.payments.register(input);
-      this.submitted = null; this.submittedSummary = null; this.modal.set(null); this.modalRevision++; await this.load(this.query.page);
+      this.clearPending(); this.modal.set(null); this.modalRevision++; await this.load(this.query.page);
     } catch (error) {
       // Error PostgreSQL explícito: la transacción no se confirmó y se puede corregir el formulario.
       if (error instanceof PaymentRpcError && /^(22|23|40|42)[0-9A-Z]{3}$/.test(error.code)) {
-        this.submitted = null; this.submittedSummary = null;
+        this.clearPending();
       }
       this.formError.set(this.message(error));
     }

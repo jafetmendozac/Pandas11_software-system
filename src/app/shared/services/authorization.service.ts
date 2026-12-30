@@ -44,6 +44,10 @@ export class AuthorizationService {
 
   has(permission: string): boolean { return this.permissions().includes(permission); }
 
+  get validatedUserId(): string | null {
+    return this.isSessionValidated() ? this.userId : null;
+  }
+
   isSessionValidated(): boolean {
     return this.validatedRevision === this.revision && this.userId !== null;
   }

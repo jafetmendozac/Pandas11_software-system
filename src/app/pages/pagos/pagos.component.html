@@ -43,7 +43,7 @@
       @if(formError()){<p role="alert" class="text-error-600 dark:text-error-400">{{formError()}}</p>}
       @if(detailLoading()){<p role="status">Consultando saldo…</p>}
       @if(modal()==='create' && submitted){
-        <p role="status">Cobro de {{modalSummary()?.client_name}}. {{busy() ? 'Esperando confirmación…' : 'No se recibió la confirmación. Reintenta el mismo registro antes de iniciar otro cobro.'}}</p>
+        <p role="status">@if(modalSummary(); as s){Cobro de {{s.client_name}}. } {{busy() ? 'Esperando confirmación…' : 'No se recibió la confirmación. Reintenta el mismo registro antes de iniciar otro cobro.'}}</p>
       } @else if(modalSummary();as s){
         <section aria-label="Resumen de la cita" class="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-2"><h3 class="font-semibold">{{s.client_name}}</h3><span class="rounded-full bg-white px-3 py-1 text-xs font-medium dark:bg-gray-800">{{appointmentLabels[s.status]}}</span></div>
@@ -54,7 +54,10 @@
         </section>
       }
       @if(modal()==='create'){
-        @if(!modalSummary() && !detailLoading()){
+        @if(submitted && !modalSummary() && !detailLoading()){
+          <button type="button" [class]="buttonClass" (click)="openCreate()">Reintentar consulta del cobro</button>
+        }
+        @if(!submitted && !modalSummary() && !detailLoading()){
           <form (ngSubmit)="loadCandidates()" class="flex items-end gap-2"><label class="flex-1 text-sm">Buscar cita completada por cliente o identificador<input name="candidateSearch" [(ngModel)]="candidateSearch" [class]="inputClass" /></label><button type="submit" [disabled]="candidateLoading()" [class]="buttonClass">Buscar</button></form>
           @if(candidateLoading()){<p role="status">Buscando citas…</p>}
           @else{<ul class="space-y-2">@for(c of candidates();track c.id){<li><button type="button" (click)="choose(c.id)" class="w-full rounded-lg border border-gray-200 p-3 text-start text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800">{{c.client_name}} · {{date(c.starts_at)}} · S/ {{money(c.total)}}<span class="block break-all text-xs text-gray-500 dark:text-gray-400">{{c.id}}</span></button></li>}@empty{<li>No hay citas internas completadas. Finaliza la atención desde la agenda antes de cobrar.</li>}</ul>}

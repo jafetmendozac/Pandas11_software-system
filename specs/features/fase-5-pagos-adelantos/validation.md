@@ -97,3 +97,7 @@ F5-07 y F5-14 (RN-16). La vista conserva el envío sin respuesta y su cita al ce
 ## 2026-12-30 · retirar el saldo anterior tras verificar o rechazar
 
 F5-03 y F5-07 (RN-16). La decisión confirmada invalida el saldo y actualiza la lista antes de consultar el resumen. Se contrastó la versión devuelta por la decisión con una lista anterior, incluido el filtro de pendientes. Se probaron el fallo de red posterior, la recuperación sin una segunda verificación y los estados terminales. Pasaron las 11 pruebas de Pagos en Chrome Headless.
+
+### Revisión del 30 de diciembre de 2026
+
+F5-07, F5-14 y RN-16. Chrome Headless verificó que, tras destruir y recrear Pagos, solo el autor recupera la solicitud en la misma pestaña. El reintento conserva el contenido y la clave, consulta de nuevo la cita y limpia el pendiente al recibir confirmación. Se usa sessionStorage y no se reenvía al abrir la pantalla.

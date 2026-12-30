@@ -9,11 +9,12 @@ describe('Pagos: permisos, modales y recuperación de errores', () => {
   let service: jasmine.SpyObj<PaymentsService>; let granted: Set<string>;
   const summary: PaymentSummary = { appointment_id: 'a', client_name: 'Cliente fixture', status: 'COMPLETED', source: 'INTERNAL', total: '100.35', confirmed: '0', pending: '20.10', outstanding: '100.35', requires_resolution: false };
   const payment: Payment = { id: 'p', appointment_id: 'a', client_id: 'c', client_name: 'Cliente fixture', appointment_status: 'COMPLETED', appointment_starts_at: '2026-10-18T12:00:00Z', type: 'BALANCE', method: 'CASH', status: 'PENDING', amount: '20.10', operation_code: null, external_ref: '<script>fixture</script>', created_by: 'admin', verified_by: null, paid_at: null, created_at: '2026-10-18T12:00:00Z', version: 1, rejection_reason: null };
+  afterEach(() => sessionStorage.removeItem('pandas11:cobro:admin-test'));
   beforeEach(async () => {
     granted = new Set(['payments.read', 'payments.create']);
     service = jasmine.createSpyObj<PaymentsService>('PaymentsService', ['search', 'summary', 'candidates', 'register', 'verify', 'reject', 'get']);
     service.search.and.resolveTo({ rows: [payment], total: 1 }); service.summary.and.resolveTo(summary); service.candidates.and.resolveTo({ rows: [], total: 0 }); service.get.and.resolveTo(payment);
-    await TestBed.configureTestingModule({ imports: [PagosComponent], providers: [provideRouter([]), { provide: PaymentsService, useValue: service }, { provide: AuthorizationService, useValue: { has: (p: string) => granted.has(p) } }] }).compileComponents();
+    await TestBed.configureTestingModule({ imports: [PagosComponent], providers: [provideRouter([]), { provide: PaymentsService, useValue: service }, { provide: AuthorizationService, useValue: { validatedUserId: 'admin-test', has: (p: string) => granted.has(p) } }] }).compileComponents();
     fixture = TestBed.createComponent(PagosComponent); component = fixture.componentInstance; fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
   });
   it('ADMIN consulta evidencia como texto, sin acciones de verificación', async () => {
@@ -115,5 +116,26 @@ describe('Pagos: permisos, modales y recuperación de errores', () => {
     expect(component.total()).toBe(0);
     await component.reloadReview();
     expect(component.selected()?.status).toBe('FAILED');
+  });
+  it('recupera el mismo envío después de navegar y solo lo ofrece a su autor', async () => {
+    component.summary.set(summary); await component.openCreate();
+    component.amount = '20.10'; component.method = 'YAPE'; component.operation = 'OP-1';
+    service.register.and.rejectWith(new Error('Sin respuesta'));
+    await component.register();
+    const first = service.register.calls.first().args[0];
+    fixture.destroy();
+    const auth = TestBed.inject(AuthorizationService) as { validatedUserId: string };
+    auth.validatedUserId = 'otro-test';
+    const other = TestBed.createComponent(PagosComponent); other.detectChanges();
+    expect(other.componentInstance.submitted).toBeNull(); other.destroy();
+    auth.validatedUserId = 'admin-test';
+    fixture = TestBed.createComponent(PagosComponent); fixture.detectChanges();
+    component = fixture.componentInstance;
+    expect(component.submitted).toEqual(first);
+    await component.openCreate();
+    service.register.and.resolveTo(payment);
+    await component.register();
+    expect(service.register.calls.mostRecent().args[0]).toEqual(first);
+    expect(sessionStorage.getItem('pandas11:cobro:admin-test')).toBeNull();
   });
 });
