@@ -226,11 +226,14 @@
       </form>
       @if(current();as a){
         <section class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
-          @if(a.status==='CONFIRMED'){
-            @if(authorization.has('appointments.status')){<button type="button" [disabled]="pending()" (click)="transition('COMPLETED')" class="me-3 rounded-lg bg-brand-500 px-4 py-2 text-white">Marcar atendida</button>}
-            @if(authorization.has('appointments.cancel')){<div><span class="mb-1 block">Motivo para cancelar</span><app-input-field ariaLabel="Motivo para cancelar" [value]="cancelReason" [disabled]="pending()" (valueChange)="cancelReason=''+$event" /></div><button type="button" [disabled]="pending() || !cancelReason.trim()" (click)="transition('CANCELLED')" class="rounded-lg border border-error-300 px-4 py-2 text-error-600 dark:border-error-500 dark:text-error-400">Cancelar reserva</button>}
+          @if(hasUnsavedChanges){
+            <p role="status" class="mb-3 text-sm text-warning-800 dark:text-warning-400">Guarda los cambios de la cita antes de cambiar su estado.</p>
           }
-          @if(a.status==='IN_PROGRESS' && authorization.has('appointments.status')){<button type="button" [disabled]="pending()" (click)="transition('COMPLETED')" class="rounded-lg bg-brand-500 px-4 py-2 text-white">Marcar atendida</button>}
+          @if(a.status==='CONFIRMED'){
+            @if(authorization.has('appointments.status')){<button type="button" [disabled]="pending() || hasUnsavedChanges" (click)="transition('COMPLETED')" class="me-3 rounded-lg bg-brand-500 px-4 py-2 text-white">Marcar atendida</button>}
+            @if(authorization.has('appointments.cancel')){<div><span class="mb-1 block">Motivo para cancelar</span><app-input-field ariaLabel="Motivo para cancelar" [value]="cancelReason" [disabled]="pending()" (valueChange)="cancelReason=''+$event" /></div><button type="button" [disabled]="pending() || hasUnsavedChanges || !cancelReason.trim()" (click)="transition('CANCELLED')" class="rounded-lg border border-error-300 px-4 py-2 text-error-600 dark:border-error-500 dark:text-error-400">Cancelar reserva</button>}
+          }
+          @if(a.status==='IN_PROGRESS' && authorization.has('appointments.status')){<button type="button" [disabled]="pending() || hasUnsavedChanges" (click)="transition('COMPLETED')" class="rounded-lg bg-brand-500 px-4 py-2 text-white">Marcar atendida</button>}
         </section>
         @if(authorization.has('appointment_internal.read')){
           <section class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700"><h3 class="font-semibold">Observaciones internas (solo personal autorizado)</h3>

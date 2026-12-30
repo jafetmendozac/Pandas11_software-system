@@ -126,3 +126,7 @@ Validación: 30/30 pruebas focalizadas de agenda, modelos y selectores; 21/21 pr
 - F4-UI-05: con Chrome emulado a 390 px y entrada táctil, se cambió entre Año, Semana, Día y Mes con un toque por vista. A 1440 px y sin entrada táctil se comprobó la visibilidad del selector de escritorio.
 - F4-UI-06: con una cita sintética, se abrió su ficha con un toque breve. Un deslizamiento no abrió el alta y un toque breve en una celda vacía sí. La suite también cubrió un toque cancelado y la denegación del alta para un usuario de solo lectura.
 - 43 pruebas focalizadas aprobadas en Chrome Headless y compilación de producción correcta con las advertencias existentes. El recorrido usó respuestas simuladas de Supabase. Queda pendiente una prueba en un dispositivo físico tras publicar.
+
+## 2026-12-30 · proteger las ediciones antes de finalizar o cancelar
+
+F4-08 y F4-11 (RN-13, RN-15). Tanto los botones como la acción impiden cambiar de estado con modificaciones pendientes del formulario o el horario. Probados ambos casos y la transición sin borrador. Pasaron las 44 pruebas de Agenda en Chrome Headless.

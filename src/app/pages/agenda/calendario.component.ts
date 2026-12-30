@@ -471,7 +471,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   this.formError.set('');
   try{
    const wasNew=!this.current();const group=this.petGroups()[0];const estimatedInterval=group?this.groupInterval(group):null;const estimatedEnd=estimatedInterval?.ends_local;
-   if(!wasNew&&this.current()&&(this.scheduleStartTime!==this.itemTimeFromInstant(this.current()!.starts_at)||this.plannedEndTime!==this.itemTimeFromInstant(this.current()!.ends_at)))throw new Error('Guarda primero el horario de la cita con el botón «Guardar horario».');
+   if(this.scheduleChanged)throw new Error('Guarda primero el horario de la cita con el botón «Guardar horario».');
    if(wasNew&&group&&!this.groupEmployeeId(group))throw new Error('Selecciona un trabajador para todos los servicios.');
    if(wasNew&&this.newPlannedEndEdited&&!this.newPlannedEndTime)throw new Error('Indica la hora prevista de término.');
    const chosenEnd=estimatedInterval&&this.newPlannedEndEdited?`${estimatedInterval.starts_local.slice(0,11)}${this.newPlannedEndTime}`:null;
@@ -499,10 +499,19 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   }
   catch(error){this.adjustError.set(workError(error));}finally{this.pending.set(false);}
  }
+ get scheduleChanged(): boolean {
+  const a = this.current();
+  return !!a && (this.scheduleStartTime !== this.itemTimeFromInstant(a.starts_at) ||
+    this.plannedEndTime !== this.itemTimeFromInstant(a.ends_at));
+ }
+ get hasUnsavedChanges(): boolean {
+  return !!this.current() && (this.formRevision !== this.savedFormRevision || this.scheduleChanged);
+ }
  async transition(target:AppointmentStatus):Promise<void>{
   const a=this.current();if(!a||this.pending()||!this.authorization.has(target==='CANCELLED'?'appointments.cancel':'appointments.status'))return;
+  if(this.detailLoading() || this.hasUnsavedChanges) return;
   this.formError.set('');this.pending.set(true);
-  try{const saved=await this.appointments.transition(a,target,this.cancelReason);this.automaticStarts.clear();this.removedItems.clear();this.current.set(saved);this.items.set(saved.items.map(draftItem));this.notes=saved.client_notes??'';this.formRevision++;this.checks.set({});await this.loadRange();}
+  try{const saved=await this.appointments.transition(a,target,this.cancelReason);this.automaticStarts.clear();this.removedItems.clear();this.current.set(saved);this.items.set(saved.items.map(draftItem));this.notes=saved.client_notes??'';this.savedFormRevision=++this.formRevision;this.checks.set({});await this.loadRange();}
   catch(error){this.formError.set(workError(error));}finally{this.pending.set(false);}
  }
  async saveInternal():Promise<void>{

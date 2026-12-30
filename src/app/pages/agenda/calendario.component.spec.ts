@@ -593,4 +593,17 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(document.querySelector('.flatpickr-calendar.open')).toBeNull();
  });
 
+ it('protege las notas y el horario pendientes antes de finalizar o cancelar', async () => {
+  const f=await fixture(); const c=f.componentInstance;
+  await c.openAppointment('a');
+  c.notes='Nota sin guardar'; c.touch(); f.detectChanges();
+  const complete=[...(f.nativeElement as HTMLElement).querySelectorAll('button')].find(b=>b.textContent?.includes('Marcar atendida'));
+  expect(complete?.disabled).toBeTrue();
+  await c.transition('COMPLETED'); expect(c.notes).toBe('Nota sin guardar');
+  await c.openAppointment('a'); c.plannedEndTime='09:30'; c.cancelReason='Prueba';
+  await c.transition('CANCELLED'); expect(api.transition).not.toHaveBeenCalled();
+  c.plannedEndTime='09:00';
+  api.transition.and.resolveTo({...appointment,status:'COMPLETED'});
+  await c.transition('COMPLETED'); expect(api.transition).toHaveBeenCalledTimes(1);
+ });
 });
