@@ -1,21 +1,21 @@
-<div class="public-site pt-[81px] sm:pt-[89px]">
+<div class="public-site pt-[73px] sm:pt-[89px]">
   <a href="#contenido" class="skip-link fixed start-2 top-2 z-50 -translate-y-[160%] px-5 py-3 focus:translate-y-0">Saltar al contenido</a>
   <div class="top-strip px-5 py-2 text-center text-xs font-medium sm:text-sm">
     Un lugar para cuidar, consentir y encontrar su mejor look. <span class="hidden sm:inline">Trujillo, La Libertad.</span>
   </div>
 
   <header class="site-header fixed inset-x-0 top-0 z-40 shadow-theme-xs" (keydown.escape)="closeMenu(true)">
-    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-5 py-4 lg:px-8">
-      <a #siteHome routerLink="/" aria-label="Spa Boutique Pandas 11, inicio" class="flex shrink-0 items-center gap-3 rounded-lg">
-        <img src="/images/logo/Logo.png" alt="" width="56" height="56" class="h-12 w-12 object-contain sm:h-14 sm:w-14" />
-        <span><span class="block text-xl font-semibold tracking-tight sm:text-2xl">Pandas<span class="teal-text">11</span></span><span class="muted block text-xs tracking-widest uppercase">Spa · Boutique</span></span>
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-2 px-3 py-3.5 2xsm:px-4 sm:gap-4 sm:px-5 sm:py-4 lg:px-8">
+      <a #siteHome routerLink="/" aria-label="Spa Boutique Pandas 11, inicio" class="flex min-w-0 items-center gap-1.5 rounded-lg 2xsm:gap-2 sm:gap-3">
+        <img src="/images/logo/Logo.png" alt="" width="56" height="56" class="size-9 shrink-0 object-contain 2xsm:size-11 sm:size-14" />
+        <span><span class="block text-lg font-semibold tracking-tight 2xsm:text-xl sm:text-2xl">Pandas<span class="teal-text">11</span></span><span class="muted hidden text-xs tracking-widest uppercase 2xsm:block">Spa · Boutique</span></span>
       </a>
       <nav aria-label="Navegación principal" class="hidden items-center gap-7 text-sm font-medium lg:flex">
         @for (link of links; track link.href) { <a [href]="link.href" class="nav-link">{{ link.label }}</a> }
       </nav>
-      <div class="flex items-center gap-3">
-        <a routerLink="/signin" class="account-link rounded-full px-4 py-2.5 text-sm font-semibold sm:px-5">Iniciar sesión</a>
-        <button #menuToggle type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-controls="public-mobile-menu" [attr.aria-label]="menuOpen() ? 'Cerrar menú' : 'Abrir menú'" class="account-link flex h-10 w-10 items-center justify-center rounded-full lg:hidden">
+      <div class="flex shrink-0 items-center gap-1.5 2xsm:gap-2 sm:gap-3">
+        <a routerLink="/signin" class="account-link inline-flex min-h-11 items-center rounded-full px-2.5 py-2.5 text-sm font-semibold whitespace-nowrap 2xsm:px-3 sm:min-h-0 sm:px-5">Iniciar sesión</a>
+        <button #menuToggle type="button" (click)="menuOpen.set(!menuOpen())" [attr.aria-expanded]="menuOpen()" aria-controls="public-mobile-menu" [attr.aria-label]="menuOpen() ? 'Cerrar menú' : 'Abrir menú'" class="account-link flex size-11 shrink-0 items-center justify-center rounded-full lg:hidden">
           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-5 w-5"><path [attr.d]="menuOpen() ? 'm6 6 12 12M18 6 6 18' : 'M4 6h16M4 12h16M4 18h16'" /></svg>
         </button>
       </div>
@@ -29,7 +29,7 @@
 
   <main id="contenido" tabindex="-1" class="scroll-mt-24">
     <section class="hero relative overflow-hidden" aria-labelledby="hero-title">
-      <div class="mx-auto grid max-w-7xl items-center gap-10 px-5 pt-12 pb-14 sm:pt-16 lg:grid-cols-2 lg:gap-12 lg:px-8 lg:pt-20 lg:pb-20">
+      <div class="mx-auto grid max-w-7xl items-center gap-8 px-5 pt-8 pb-10 sm:gap-10 sm:pt-16 sm:pb-14 lg:grid-cols-2 lg:gap-12 lg:px-8 lg:pt-20 lg:pb-20">
         <div class="relative z-10 max-w-xl">
           <p class="eyebrow mb-5 flex items-center gap-2"><span class="status-dot" aria-hidden="true"></span> Spa canino & boutique en Trujillo</p>
           <h1 id="hero-title" class="hero-title font-semibold tracking-tight">Mucho cariño.<br />Un nuevo <span class="teal-text">look.</span></h1>
@@ -62,9 +62,9 @@
         <div><p class="eyebrow mb-3">Su cuidado, en buenas manos</p><h2 id="services-title" class="section-title">Un poco de spa.<br />Mucho de consentirlo.</h2></div>
         <p class="muted max-w-sm text-base leading-relaxed">Cada perro tiene su personalidad. Coordinamos contigo los detalles de su atención.</p>
       </div>
-      <div class="grid gap-5 md:grid-cols-3">
+      <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
         @for (service of services; track service.number) {
-          <article class="service-card rounded-3xl p-7" [class]="service.tone">
+          <article class="service-card min-w-0 rounded-3xl p-5 sm:p-7" [class]="service.tone">
             <div class="mb-8 flex items-center justify-between"><span class="icon-disc flex h-14 w-14 items-center justify-center rounded-2xl" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="h-7 w-7"><path [attr.d]="service.icon" /></svg></span><span class="muted text-sm font-medium">{{ service.number }}</span></div>
             <p class="muted mb-2 text-xs font-medium">{{ service.tag }}</p><h3 class="mb-3 text-2xl font-semibold tracking-tight">{{ service.title }}</h3>
             <p class="muted text-sm leading-relaxed">{{ service.description }}</p>
@@ -77,11 +77,11 @@
     </section>
 
     <section id="boutique" aria-labelledby="boutique-title" class="section-shell mx-auto max-w-7xl px-5 pb-16 lg:px-8 lg:pb-22">
-      <div class="boutique-panel grid gap-8 overflow-hidden rounded-3xl p-7 sm:p-10 lg:grid-cols-2 lg:items-center lg:gap-16 lg:p-12">
+      <div class="boutique-panel grid grid-cols-1 gap-6 rounded-3xl p-4 2xsm:p-6 sm:gap-8 sm:p-10 lg:grid-cols-2 lg:items-center lg:gap-16 lg:p-12">
         <div><p class="eyebrow mb-3">Un detalle para tu compañero</p><h2 id="boutique-title" class="section-title">El cuidado sigue<br />en casa.</h2><p class="muted mt-5 max-w-md leading-relaxed">Encuentra champús, fragancias y complementos en nuestra boutique. Te brindamos orientación profesional sobre su cuidado y estilo.</p><p class="muted mt-3 text-sm">Consulta la disponibilidad de los artículos en nuestro local.</p><a href="#visitanos" class="mt-6 inline-flex items-center gap-3 rounded-lg font-semibold">Conoce dónde estamos <span aria-hidden="true">↗</span></a></div>
-        <div class="grid gap-3">
+        <div class="grid grid-cols-1 gap-3">
           @for (product of ['Champús', 'Fragancias', 'Complementos']; track product; let index = $index) {
-            <a [href]="whatsapp" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Consultar ' + product + ' por WhatsApp, abre en otra pestaña'" class="product-row flex items-center gap-4 rounded-2xl px-5 py-5"><span class="product-number flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold">0{{ index + 1 }}</span><span class="text-lg font-medium">{{ product }}</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="ms-auto h-5 w-5"><path d="m7 17 10-10M7 7h10v10" /></svg></a>
+            <a [href]="whatsapp" target="_blank" rel="noopener noreferrer" [attr.aria-label]="'Consultar ' + product + ' por WhatsApp, abre en otra pestaña'" class="product-row flex min-w-0 items-center gap-2 rounded-2xl px-3 py-4 2xsm:gap-3 sm:gap-4 sm:px-5 sm:py-5"><span class="product-number flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold">0{{ index + 1 }}</span><span class="min-w-0 font-medium wrap-anywhere 2xsm:text-lg">{{ product }}</span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" class="ms-auto h-5 w-5"><path d="m7 17 10-10M7 7h10v10" /></svg></a>
           }
         </div>
       </div>

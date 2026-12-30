@@ -73,6 +73,7 @@
 .pickup-panel .icon-disc { color: var(--p-purple); background: var(--p-paper); }
 .contact-divider { border-block-start: 1px solid var(--p-line); }
 @media (width < 640px) {
+  .hero-title { font-size: clamp(2rem, 11.5vw, 3rem); }
   .scene-label { font-size: .75rem; padding: 10px 12px; }
   .spark-one { font-size: 1.8rem; }
 }

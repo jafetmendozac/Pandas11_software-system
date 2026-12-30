@@ -90,3 +90,7 @@ IP-03, IP-07, IP-08 e IP-13 a IP-15, PS-06 y RN-31. La bienvenida y el diálogo 
 La compilación de producción terminó con cero advertencias y mantuvo el límite de 4 kB por hoja de componente. Pasaron las 291 pruebas en ChromeHeadless y las comprobaciones de TypeScript para la aplicación y las pruebas.
 
 En Chrome local coincidieron las cinco capturas anteriores y posteriores al ajuste. Se compararon la bienvenida y la portada de escritorio a 1360 px, y la portada en modo oscuro, la vista RTL y el panfleto simulado a 390 px. Se verificaron la recuperación del foco al omitir la bienvenida, el cierre del panfleto con Escape y la omisión de la bienvenida con movimiento reducido. No se publicaron imágenes ni se modificaron datos de Supabase.
+
+## Portada adaptable
+
+IP-03, IP-07 e IP-12. Se midió el encabezado en Chrome con datos simulados a 320, 360, 390, 430, 568, 667, 768, 820, 1024 y 1280 px. El botón de menú mide 44 px y a 320 px termina en el píxel 308. La franja empieza justo al terminar el encabezado. Se comprobó que el panel de Boutique no recorta el contenido.
