@@ -13,3 +13,7 @@ Las primeras ejecuciones de la suite tuvieron timeouts intermitentes en esperas 
 ## 2026-12-30 · conservar el horario al guardar otros cambios de la cita
 
 HUC-02 y HUC-04 (RN-13, RN-15). Al quitar un servicio y editar la hora se guarda primero la ficha. Queda abierta para confirmar el horario con la versión nueva. Se probó un conflicto intermedio y la recuperación del borrador. Pasaron las 48 pruebas de Agenda en Chrome Headless.
+
+### Revisión del 30 de diciembre de 2026
+
+HUC-02, AHS-02 y FTS-03, RN-03 y RN-15. En Chrome Headless se compararon las etapas comprobadas y enviadas de 08:10 a 09:30. Cambiar las horas invalida consultas en vuelo y se quita la aprobación al rechazarse el guardado.

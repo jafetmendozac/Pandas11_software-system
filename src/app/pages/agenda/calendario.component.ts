@@ -432,6 +432,8 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
  async checkAvailability():Promise<void>{
   if(!this.canEdit||this.pending()||this.checking()||this.items().some(item=>item.quoting))return;
   const revision=this.formRevision;
+  const scheduleRevision=this.scheduleRevision;
+  const active=()=>revision===this.formRevision && scheduleRevision===this.scheduleRevision;
   this.checking.set(true);
   this.formError.set('');
   this.availabilitySummary.set('');
@@ -439,7 +441,9 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   try{
    if(!this.current()&&this.petGroups().some(group=>group.items.some(item=>!!item.service_id)&&!this.groupEmployeeId(group)))
     throw new Error('Selecciona un trabajador para todos los servicios antes de comprobar disponibilidad.');
-   const checkedItems=!this.current()&&this.newPlannedEndEdited?this.plannedItemsForNewEnd(this.petGroups()[0]):this.items();
+   const current = this.current();
+   const checkedItems = current && this.scheduleChanged ? this.plannedSchedule(current)
+     : !current && this.newPlannedEndEdited ? this.plannedItemsForNewEnd(this.petGroups()[0]) : this.items();
    await Promise.all(checkedItems.flatMap(item=>item.stages.flatMap((stage,index)=>{
     const interval=this.interval(item,index);
     if(!interval)throw new Error('Completa fechas y minutos para consultar disponibilidad.');
@@ -448,7 +452,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
     if(!employee||!this.candidates(item,index).some(candidate=>candidate.id===employee.id))throw new Error('El trabajador elegido no está habilitado para una de las etapas.');
     return [this.appointments.availability({...interval,employee_id:employee.id},stage.stage==='CUT'||(stage.stage==='SERVICE'&&item.specialist),this.current()?.id??null,index>0||checkedItems.some(other=>other.key!==item.key&&other.pet_id===item.pet_id&&other.start<item.start)).then(availability=>{result[this.checkKey(item,index,employee.id)]=availability;})];
    })));
-   if(revision===this.formRevision){
+   if(active()){
     this.checks.set(result);
     const conflictLines:string[]=[];
     for(const item of this.items()){
@@ -466,9 +470,9 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
     this.availabilitySummary.set(unique.length?'No disponible — '+unique.join('. ')+'.':'Disponibilidad comprobada: el trabajador seleccionado está habilitado para este horario.');
    }
   }catch(error){
-   if(revision===this.formRevision)this.formError.set(workError(error));
+   if(active())this.formError.set(workError(error));
   }finally{
-   if(revision===this.formRevision)this.checking.set(false);
+   if(active())this.checking.set(false);
   }
  }
  async save():Promise<void>{
@@ -489,7 +493,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    this.automaticStarts.clear(); this.removedItems.clear();
    this.current.set(a); this.items.set(a.items.map(draftItem));
    this.savedFormRevision = ++this.formRevision;
-   this.checks.set({}); this.availabilitySummary.set(''); this.adjustError.set('');
+   this.resetAvailability(); this.adjustError.set('');
    this.validateNewItem();
    await this.loadRange();
    // HUC-04. El segundo guardado debe usar la versión devuelta por el primero.
@@ -502,17 +506,34 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   }catch(error){this.formError.set(workError(error));}finally{this.pending.set(false);}
  }
  itemTimeFromInstant(instant:string):string{return limaDateTime(instant).split(' ').at(-1)??'';}
+ private scheduleRevision = 0;
+ private resetAvailability(): void {
+  this.scheduleRevision++;
+  this.availabilitySummary.set('');
+  this.checks.set({});
+  this.checking.set(false);
+ }
+ editSchedule(field: 'scheduleStartTime' | 'plannedEndTime', value: string): void {
+  this[field] = value;
+  this.adjustError.set('');
+  this.resetAvailability();
+ }
+ private plannedSchedule(a: Appointment): DraftItem[] {
+  const date = limaDateTime(a.starts_at).slice(0,10);
+  const time = /^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/;
+  if (!time.test(this.scheduleStartTime) || !time.test(this.plannedEndTime)) throw new Error('Indica horas válidas de inicio y término.');
+  const ordered = [...this.items()].sort((x,y) => x.start.localeCompare(y.start));
+  if (!ordered.length) throw new Error('La cita no tiene servicios para programar.');
+  const start = `${date}T${this.scheduleStartTime}`;
+  return planDraftItems([{...ordered[0], start}, ...ordered.slice(1)], `${date}T${this.plannedEndTime}`, null);
+ }
  async saveSchedule():Promise<void>{
   const a=this.current();if(!a||!this.canEdit||this.pending())return;
   if(this.formChanged){this.adjustError.set('Guarda primero los otros cambios de la cita.');return;}
   this.adjustError.set('');this.formError.set('');this.pending.set(true);
   try{
-   const date=limaDateTime(a.starts_at).slice(0,10);
-   if(!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.scheduleStartTime)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.plannedEndTime))throw new Error('Indica horas válidas de inicio y término.');
-   const ordered=[...this.items()].sort((x,y)=>x.start.localeCompare(y.start));
-   if(!ordered.length)throw new Error('La cita no tiene servicios para programar.');
-   const start=`${date}T${this.scheduleStartTime}`;
-   const adjusted=planDraftItems([{...ordered[0],start},...ordered.slice(1)],`${date}T${this.plannedEndTime}`,null);
+   this.resetAvailability();
+   const adjusted = this.plannedSchedule(a);
    const saved=await this.appointments.save(appointmentInput(this.clientId,this.notes,adjusted),a);
    this.current.set(saved);this.items.set(saved.items.map(draftItem));this.scheduleStartTime=this.itemTimeFromInstant(saved.starts_at);this.plannedEndTime=this.itemTimeFromInstant(saved.ends_at);this.validateNewItem();this.notice.set('Horario actualizado.');this.formRevision++;this.savedFormRevision=this.formRevision;await this.loadRange();
   }

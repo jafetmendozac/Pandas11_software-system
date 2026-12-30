@@ -675,4 +675,23 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   item.start='2027-02-30T08:00'; c.validateNewItem();
   expect(c.newItemValid()).toBeFalse(); expect(c.newItemError()).toContain('fecha válida');
  });
+ it('comprueba el horario editado y retira la aprobación si el servidor lo rechaza', async () => {
+  const c=(await fixture()).componentInstance; await c.openAppointment('a');
+  await c.checkAvailability();
+  c.editSchedule('scheduleStartTime','08:10'); c.editSchedule('plannedEndTime','09:30');
+  expect(c.availabilitySummary()).toBe(''); expect(c.formChanged).toBeFalse();
+  await c.checkAvailability();
+  const interval=api.availability.calls.mostRecent().args[0];
+  expect(interval.starts_local).toBe('2030-07-29T08:10');
+  expect(interval.ends_local).toBe('2030-07-29T09:30:00');
+  api.save.and.rejectWith(new Error('Sin disponibilidad')); await c.saveSchedule();
+  expect(api.save.calls.first().args[0].items[0].stages[0]).toEqual(interval);
+  expect(c.availabilitySummary()).toBe(''); expect(c.adjustError()).toBe('Sin disponibilidad');
+ });
+ it('ignora disponibilidad en vuelo al editar solo la hora', async () => {
+  const c=(await fixture()).componentInstance; await c.openAppointment('a');
+  const pending=c.checkAvailability();
+  c.editSchedule('plannedEndTime','09:30'); await pending;
+  expect(c.availabilitySummary()).toBe(''); expect(c.checks()).toEqual({});
+ });
 });
