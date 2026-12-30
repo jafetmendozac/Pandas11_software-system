@@ -34,6 +34,7 @@ export class PetDetailComponent implements OnInit {
   readonly returnQueryParams = {
     q: this.route.snapshot.queryParamMap.get('q') ?? undefined,
     page: this.route.snapshot.queryParamMap.get('page') ?? undefined,
+    size: this.route.snapshot.queryParamMap.get('size') ?? undefined,
     archived: this.route.snapshot.queryParamMap.get('archived') ?? undefined,
   };
 

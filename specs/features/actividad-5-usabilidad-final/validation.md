@@ -26,3 +26,7 @@ Fecha: 2026-10-31 (America/Lima). Estado: **implementado y validado localmente; 
 - La cuenta sintética con CLIENT y OWNER inicia con CLIENT seleccionado; desde el menú móvil pudo cambiarse a Propietario y consultar las rutas autorizadas. La selección inicial procede del servicio de autorización actual y puede generar confusión. Requiere decisión específica sobre preferencia de rol, fuera del plan aprobado.
 - En el calendario móvil, la etiqueta «Cliente o mascota» del filtro se estrecha demasiado en la rejilla. Es un hallazgo de la revisión integral y requiere un ajuste de agenda con plan propio.
 - Las rutas de plantilla siguen presentes por decisión aprobada; ya no aparecen en el menú operativo. No se hizo despliegue remoto, commit ni push.
+
+## Retorno a listados paginados
+
+UI-03/04 y F1-03. ChromeHeadless, 29/29 en listados, fichas y tabla compartida. La URL de retorno lleva el tamaño por página además de la búsqueda, página y archivo. En Clientes y Mascotas la segunda página de 20 vuelve a empezar en 21 y la siguiente consulta conserva 20. También se comprobó el retorno a través de la ficha de mascota asociada al cliente. Se admiten 10, 15 y 20, con 10 para rutas anteriores o valores inválidos.

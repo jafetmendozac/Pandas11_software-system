@@ -4,7 +4,7 @@
   @if(errorMessage){<p role="alert" class="text-error-600 dark:text-error-400">{{ errorMessage }}</p>}
   @if(loading){<p role="status" class="text-gray-600 dark:text-gray-300">Cargando…</p>}
   <app-component-card title="Mascotas del negocio">
-    <app-personalized-table [tableData]="tableData" [columns]="columns" [serverTotal]="total" [currentPage]="query.page" [searchTerm]="query.search"
+    <app-personalized-table [tableData]="tableData" [columns]="columns" [serverTotal]="total" [currentPage]="query.page" [itemsPerPage]="query.size" [searchTerm]="query.search"
       (queryChanged)="loadPets($event)" [saveAction]="savePet"
       [allowCreate]="!archived && authorization.has('pets.manage')"
       [allowEdit]="!archived && authorization.has('pets.manage')"

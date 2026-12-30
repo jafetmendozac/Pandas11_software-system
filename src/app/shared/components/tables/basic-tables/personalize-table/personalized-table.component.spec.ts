@@ -1,6 +1,9 @@
-import { PersonalizedTable } from './personalized-table.component';
+import { PersonalizedTable, tablePageSize } from './personalized-table.component';
 import { TestBed } from '@angular/core/testing';
 describe('PersonalizedTable: persistencia confirmada',()=>{
+  it('solo restaura tamaños de página disponibles en la tabla', () => {
+    expect([null, '15', '20', '0', '-1', '5000', 'texto'].map(tablePageSize)).toEqual([10,15,20,10,10,10,10]);
+  });
   let table:PersonalizedTable;
   beforeEach(()=>{table=new PersonalizedTable();table.columns=[{key:'name',label:'Nombre'}];table.tableData=[{id:'1',name:'Antes'}];});
   it('espera confirmación, respeta permisos y evita dos eliminaciones', async () => {

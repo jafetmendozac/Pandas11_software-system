@@ -9,7 +9,7 @@ import { PetDetailComponent } from './pet-detail.component';
 const route = (id: string | null, fromClient: string | null = null) => ({
   snapshot: {
     paramMap: { get: (key: string) => key === 'id' ? id : null },
-    queryParamMap: { get: (key: string) => key === 'q' ? 'Luna' : key === 'page' ? '2' : key === 'archived' ? '1' : key === 'fromClient' ? fromClient : null },
+    queryParamMap: { get: (key: string) => key === 'q' ? 'Luna' : key === 'page' ? '2' : key === 'size' ? '20' : key === 'archived' ? '1' : key === 'fromClient' ? fromClient : null },
   },
 });
 
@@ -40,7 +40,7 @@ describe('PetDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('Alergias');
     expect(fixture.nativeElement.querySelectorAll('dt').length).toBe(6);
     expect(fixture.nativeElement.textContent).toContain('Antecedentes');
-    expect(fixture.componentInstance.returnQueryParams).toEqual({ q: 'Luna', page: '2', archived: '1' });
+    expect(fixture.componentInstance.returnQueryParams).toEqual({ q: 'Luna', page: '2', size: '20', archived: '1' });
   });
 
   it('no revela datos cuando la mascota no está disponible', async () => {

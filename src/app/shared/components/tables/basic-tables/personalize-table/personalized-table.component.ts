@@ -28,6 +28,13 @@ export interface TableColumn {
   formOnly?: boolean;
 }
 
+const DEFAULT_PAGE_SIZES = [10, 15, 20];
+
+export function tablePageSize(value: string | null): number {
+  const size = Number(value);
+  return DEFAULT_PAGE_SIZES.includes(size) ? size : DEFAULT_PAGE_SIZES[0];
+}
+
 type PaginationItem = number | 'ellipsis';
 
 @Component({
@@ -61,7 +68,7 @@ export class PersonalizedTable {
   @Input() allowCreate = true;
   @Input() allowEdit = true;
   @Input() allowDelete = true;
-  @Input() itemsPerPageOptions: number[] = [10, 15, 20];
+  @Input() itemsPerPageOptions: number[] = [...DEFAULT_PAGE_SIZES];
   @Input() columns: TableColumn[] = [];
   @Input() tableData: TableRow[] = [];
   @Input() searchKey = '';
@@ -82,7 +89,7 @@ export class PersonalizedTable {
   @Output() rowDetails = new EventEmitter<TableRow>();
 
   @Input() currentPage = 1;
-  itemsPerPage = 10;
+  @Input() itemsPerPage = DEFAULT_PAGE_SIZES[0];
   @Input() searchTerm = '';
   isFormOpen = false;
   editingIndex: number | null = null;

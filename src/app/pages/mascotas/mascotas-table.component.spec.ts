@@ -49,10 +49,10 @@ describe('MascotasTableComponent: formulario', () => {
     const router = TestBed.inject(Router);
     const navigate = spyOn(router, 'navigate').and.resolveTo(true);
     const fixture = TestBed.createComponent(MascotasTableComponent);
-    fixture.componentInstance.query = { search: 'Luna', page: 2, size: 10 };
+    fixture.componentInstance.query = { search: 'Luna', page: 2, size: 20 };
     fixture.componentInstance.selectPet({ id: 'pet-1' });
 
-    expect(navigate).toHaveBeenCalledWith(['/mascotas', 'pet-1'], { queryParams: { q: 'Luna', page: 2, archived: undefined } });
+    expect(navigate).toHaveBeenCalledWith(['/mascotas', 'pet-1'], { queryParams: { q: 'Luna', page: 2, size: 20, archived: undefined } });
   });
   it('retira las filas archivadas antes de habilitar edición aunque falle la carga de activos', async () => {
     const search = jasmine.createSpy().and.resolveTo({rows:[{id:'archivado'}], total:1});
@@ -74,8 +74,8 @@ describe('MascotasTableComponent: formulario', () => {
     expect(component.total).toBe(0);
     expect(component.errorMessage).toContain('Sin conexión');
   });
-  it('restaura búsqueda y página de la ruta y las conserva al avanzar', async () => {
-    const search = jasmine.createSpy().and.resolveTo({rows:[], total:31});
+  it('restaura búsqueda, página y tamaño de la ruta y los conserva al avanzar', async () => {
+    const search = jasmine.createSpy().and.resolveTo({rows:[], total:51});
     TestBed.configureTestingModule({providers:[
       provideRouter([]),
       {provide: AuthorizationService, useValue: {has: () => true}},
@@ -84,13 +84,16 @@ describe('MascotasTableComponent: formulario', () => {
       {provide: MascotasService, useValue: {search}},
     ]});
     spyOn(TestBed.inject(ActivatedRoute).snapshot.queryParamMap,'get').and.callFake(
-      key => key === 'q' ? 'Prueba' : key === 'page' ? '2' : key === 'archived' ? '1' : null);
+      key => key === 'q' ? 'Prueba' : key === 'page' ? '2' : key === 'size' ? '20' : key === 'archived' ? '1' : null);
     const fixture = TestBed.createComponent(MascotasTableComponent);
     fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
     const table: PersonalizedTable = fixture.debugElement.query(By.directive(PersonalizedTable)).componentInstance;
     expect(table.searchTerm).toBe('Prueba');
     expect(table.currentPage).toBe(2);
+    expect(table.itemsPerPage).toBe(20);
+    expect(table.firstItemIndex).toBe(21);
+    expect(search).toHaveBeenCalledWith({search:'Prueba',page:2,size:20},true);
     table.goToPage(3);
-    expect(search).toHaveBeenCalledWith({search:'Prueba',page:3,size:10},true);
+    expect(search).toHaveBeenCalledWith({search:'Prueba',page:3,size:20},true);
   });
 });

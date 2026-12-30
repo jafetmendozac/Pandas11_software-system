@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/co
 import { ActivatedRoute, Router } from '@angular/router';
 import { PageBreadcrumbComponent } from '../../shared/components/common/page-breadcrumb/page-breadcrumb.component';
 import { ComponentCardComponent } from '../../shared/components/common/component-card/component-card.component';
-import { PersonalizedTable, TableColumn, TableRow } from '../../shared/components/tables/basic-tables/personalize-table/personalized-table.component';
+import { PersonalizedTable, TableColumn, TableRow, tablePageSize } from '../../shared/components/tables/basic-tables/personalize-table/personalized-table.component';
 import { Client, ClientesService, PageQuery } from '../../shared/services/clientes.service';
 import { ProfilesService, profileLabel } from '../../shared/services/profiles.service';
 import { MascotasService } from '../../shared/services/mascotas.service';
@@ -101,7 +101,11 @@ export class ClientesTableComponent implements OnInit {
     async ngOnInit(): Promise<void> {
         const page = Number(this.route.snapshot.queryParamMap.get('page'));
         this.archived = this.route.snapshot.queryParamMap.get('archived') === '1';
-        this.query = { search: this.route.snapshot.queryParamMap.get('q') ?? '', page: Number.isInteger(page) && page > 0 ? page : 1, size: 10 };
+        this.query = {
+            search: this.route.snapshot.queryParamMap.get('q') ?? '',
+            page: Number.isInteger(page) && page > 0 ? page : 1,
+            size: tablePageSize(this.route.snapshot.queryParamMap.get('size')),
+        };
         if (this.authorization.has('profiles.read')) {
             try {
                 const profiles = await this.profiles.getAll();
@@ -154,6 +158,6 @@ export class ClientesTableComponent implements OnInit {
     };
     openPets(row: TableRow): void {
         const client = row as Client;
-        void this.router.navigate(['/clientes', client.id], { queryParams: { q: this.query.search || undefined, page: this.query.page, archived: this.archived ? '1' : undefined } });
+        void this.router.navigate(['/clientes', client.id], { queryParams: { q: this.query.search || undefined, page: this.query.page, size: this.query.size, archived: this.archived ? '1' : undefined } });
     }
 }

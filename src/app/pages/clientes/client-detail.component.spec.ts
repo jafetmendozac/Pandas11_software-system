@@ -13,7 +13,7 @@ import { ClientDetailComponent } from './client-detail.component';
 const route = (id: string | null) => ({
   snapshot: {
     paramMap: { get: (key: string) => key === 'id' ? id : null },
-    queryParamMap: { get: (key: string) => key === 'q' ? 'Lucía' : key === 'page' ? '2' : key === 'archived' ? '1' : null },
+    queryParamMap: { get: (key: string) => key === 'q' ? 'Lucía' : key === 'page' ? '2' : key === 'size' ? '20' : key === 'archived' ? '1' : null },
   },
 });
 
@@ -43,12 +43,12 @@ describe('ClientDetailComponent', () => {
     expect(pets.search).toHaveBeenCalledWith({ search: '', page: 1, size: 10 }, true, 'client-1');
     expect(fixture.nativeElement.textContent).toContain('Datos de contacto y preferencias del cliente');
     expect(fixture.nativeElement.textContent).toContain('Mascotas');
-    expect(fixture.componentInstance.returnQueryParams).toEqual({ q: 'Lucía', page: '2', archived: '1' });
+    expect(fixture.componentInstance.returnQueryParams).toEqual({ q: 'Lucía', page: '2', size: '20', archived: '1' });
 
     const router = TestBed.inject(Router);
     const navigate = spyOn(router, 'navigate').and.resolveTo(true);
     fixture.componentInstance.openPet({ id: 'pet-1' });
-    expect(navigate).toHaveBeenCalledWith(['/mascotas', 'pet-1'], { queryParams: { fromClient: 'client-1', q: 'Lucía', page: '2', archived: '1' } });
+    expect(navigate).toHaveBeenCalledWith(['/mascotas', 'pet-1'], { queryParams: { fromClient: 'client-1', q: 'Lucía', page: '2', size: '20', archived: '1' } });
   });
 
   it('muestra un error sin detalles si el cliente no está disponible', async () => {

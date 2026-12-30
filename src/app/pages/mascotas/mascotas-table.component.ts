@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ComponentCardComponent } from '../../shared/components/common/component-card/component-card.component';
 import { PageBreadcrumbComponent } from '../../shared/components/common/page-breadcrumb/page-breadcrumb.component';
-import { PersonalizedTable, TableColumn, TableRow } from '../../shared/components/tables/basic-tables/personalize-table/personalized-table.component';
+import { PersonalizedTable, TableColumn, TableRow, tablePageSize } from '../../shared/components/tables/basic-tables/personalize-table/personalized-table.component';
 import { ClientesService, PageQuery } from '../../shared/services/clientes.service';
 import { MascotasService, Pet } from '../../shared/services/mascotas.service';
 import { PetBreed, PetBreedsService } from '../../shared/services/pet-breeds.service';
@@ -152,7 +152,7 @@ export class MascotasTableComponent implements OnInit {
         this.query = {
             search: this.route.snapshot.queryParamMap.get('q') ?? '',
             page: Number.isInteger(page) && page > 0 ? page : 1,
-            size: 10,
+            size: tablePageSize(this.route.snapshot.queryParamMap.get('size')),
         };
         if (this.authorization.has('pets.manage')) {
             try {
@@ -202,7 +202,7 @@ export class MascotasTableComponent implements OnInit {
     }
     selectPet(row: TableRow): void {
         const pet = row as Pet;
-        void this.router.navigate(['/mascotas', pet.id], { queryParams: { q: this.query.search || undefined, page: this.query.page, archived: this.archived ? '1' : undefined } });
+        void this.router.navigate(['/mascotas', pet.id], { queryParams: { q: this.query.search || undefined, page: this.query.page, size: this.query.size, archived: this.archived ? '1' : undefined } });
     }
     readonly savePet = async (row: TableRow, mode: 'create' | 'update' | 'delete'): Promise<void> => {
         if (this.archived || !this.authorization.has('pets.manage'))
