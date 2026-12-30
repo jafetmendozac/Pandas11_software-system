@@ -1,0 +1,9 @@
+<section class="w-screen fixed inset-0 z-[60] grid place-items-center overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
+  <img src="/images/inicio/apertura/portada.webp" alt="Pandas11 Spa Boutique, de todo para tus mascotas" class="w-cover absolute inset-0 h-full w-full object-contain" />
+  <div class="w-curtain w-curtain-left" aria-hidden="true"><span></span></div>
+  <div class="w-curtain w-curtain-right" aria-hidden="true"><span></span></div>
+  <img src="/images/inicio/apertura/logo.webp" alt="" class="w-logo absolute" />
+  <img src="/images/inicio/apertura/pandita.png" alt="" class="w-panda absolute" />
+  <h2 id="welcome-title" class="sr-only">Bienvenida a Spa Boutique Pandas 11</h2>
+  <button cdkFocusInitial type="button" (click)="skipped.emit()" class="w-skip absolute end-4 top-4 rounded-full px-4 py-2 text-sm font-semibold sm:end-6 sm:top-6">Omitir bienvenida</button>
+</section>

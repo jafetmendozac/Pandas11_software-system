@@ -1,6 +1,7 @@
 import { Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { A11yModule } from '@angular/cdk/a11y';
+import { HomeFlyerDialogComponent } from './home-flyer-dialog.component';
+import { HomeWelcomeComponent } from './home-welcome.component';
 import { ThemeService } from '../../shared/services/theme.service';
 import { HomeFlyersService } from '../../shared/services/home-flyers.service';
 import { HOME_FLYER_DAYS, HomeFlyer, weekdayInLima } from '../../shared/services/home-flyers.models';
@@ -8,7 +9,7 @@ import { HOME_FLYER_DAYS, HomeFlyer, weekdayInLima } from '../../shared/services
 @Component({
   selector: 'app-inicio',
   standalone: true,
-  imports: [RouterLink, A11yModule],
+  imports: [RouterLink, HomeFlyerDialogComponent, HomeWelcomeComponent],
   templateUrl: './inicio.component.html',
   styleUrl: './inicio.component.css',
 })

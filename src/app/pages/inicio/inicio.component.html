@@ -39,17 +39,17 @@
             <a href="#servicios" class="button button-secondary inline-flex min-h-12 items-center justify-center gap-5 rounded-full px-6 py-3.5 text-sm font-semibold">Conocer servicios <span aria-hidden="true">↓</span></a>
           </div>
           <div class="mt-8 flex items-center gap-3 text-sm">
-            <span class="icon-disc flex h-14 w-14 items-center justify-center rounded-2xl small" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-5 w-5"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
+            <span class="icon-disc flex size-[42px] shrink-0 items-center justify-center rounded-full" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" class="h-5 w-5"><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></svg></span>
             <p><span class="block font-semibold">Lunes a sábado · 7 a. m. a 6 p. m.</span><span class="muted">Coordina con nosotros la hora de tu cita.</span></p>
           </div>
         </div>
-        <div class="brand-scene relative mx-auto flex w-full max-w-lg items-center justify-center" aria-label="Identidad de Spa Boutique Pandas 11">
+        <div class="relative isolate mx-auto flex min-h-[340px] w-full max-w-[380px] items-center justify-center sm:min-h-[440px] sm:max-w-lg" aria-label="Identidad de Spa Boutique Pandas 11">
           <span class="scene-orbit absolute -z-10 aspect-square w-[95%] rounded-full border border-dashed" aria-hidden="true"></span>
           <span class="scene-spark absolute text-4xl spark-one" aria-hidden="true">✦</span><span class="scene-spark absolute text-4xl spark-two" aria-hidden="true">✦</span>
-          <span class="scene-dot absolute h-3 w-3 rounded-full dot-one" aria-hidden="true"></span><span class="scene-dot absolute h-3 w-3 rounded-full dot-two" aria-hidden="true"></span>
+          <span class="scene-dot absolute end-0 top-1/2 size-3 rounded-full" aria-hidden="true"></span><span class="scene-dot absolute start-[15px] bottom-[20%] size-2 rounded-full" aria-hidden="true"></span>
           <div class="brand-portrait w-[79%] rounded-full bg-white p-2"><img src="/images/logo/Logo.png" alt="Pandas11 Spa Boutique: panda con las patas levantadas, rodeado por un aro turquesa" width="1280" height="1257" fetchpriority="high" class="h-full w-full object-contain" /></div>
-          <div class="scene-label absolute flex items-center gap-2.5 rounded-2xl border px-4 py-3.5 text-sm label-top"><span class="pink-heart" aria-hidden="true">♥</span> Bienestar & estilo</div>
-          <div class="scene-label absolute flex items-center gap-2.5 rounded-2xl border px-4 py-3.5 text-sm label-bottom"><span class="paw-mark" aria-hidden="true">✦</span><span>De todo para tus <strong>engreídos</strong></span></div>
+          <div class="scene-label absolute end-0 top-2 flex rotate-5 items-center gap-2.5 rounded-2xl border px-4 py-3.5 text-sm sm:top-[30px]"><span class="pink-heart" aria-hidden="true">♥</span> Bienestar & estilo</div>
+          <div class="scene-label absolute start-0 bottom-1 flex -rotate-3 items-center gap-2.5 rounded-2xl border px-4 py-3.5 text-sm sm:bottom-[18px]"><span class="paw-mark" aria-hidden="true">✦</span><span>De todo para tus <strong>engreídos</strong></span></div>
         </div>
       </div>
       <div class="hero-ribbon flex flex-wrap items-center justify-center gap-x-6 gap-y-2 px-5 py-4 text-sm font-medium sm:gap-x-10">
@@ -105,14 +105,7 @@
   </main>
 
   @if (flyerExpanded() && activeFlyer(); as flyer) {
-    <div class="flyer-dialog fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6" (keydown.escape)="closeFlyer()" (click)="closeFlyer()">
-      <section role="dialog" aria-modal="true" aria-label="Panfleto" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (click)="$event.stopPropagation()" class="flyer-dialog-panel relative max-h-full max-w-5xl">
-        <button cdkFocusInitial type="button" (click)="closeFlyer()" aria-label="Cerrar panfleto" class="flyer-dialog-close absolute end-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500">
-          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" class="h-5 w-5"><path d="M6 6l12 12M18 6 6 18" /></svg>
-        </button>
-        <img [src]="flyer.url" [alt]="flyer.row.alt_text || ''" class="flyer-dialog-image block max-h-[calc(100vh-2rem)] max-w-[calc(100vw-1.5rem)] rounded-2xl object-contain shadow-2xl sm:max-h-[calc(100vh-3rem)] sm:max-w-[calc(100vw-3rem)]" />
-      </section>
-    </div>
+    <app-home-flyer-dialog [imageUrl]="flyer.url" [alt]="flyer.row.alt_text || ''" (dismissed)="closeFlyer()" />
   }
 
   <a [href]="whatsapp" target="_blank" rel="noopener noreferrer" aria-label="Escríbenos por WhatsApp, abre en otra pestaña" title="WhatsApp"
@@ -129,13 +122,5 @@
 </div>
 
 @if (welcomeVisible()) {
-  <section class="w-screen fixed inset-0 z-[60] grid place-items-center overflow-hidden" role="dialog" aria-modal="true" aria-labelledby="welcome-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true">
-    <img src="/images/inicio/apertura/portada.webp" alt="Pandas11 Spa Boutique, de todo para tus mascotas" class="w-cover absolute inset-0 h-full w-full object-contain" />
-    <div class="w-curtain w-curtain-left" aria-hidden="true"><span></span></div>
-    <div class="w-curtain w-curtain-right" aria-hidden="true"><span></span></div>
-    <img src="/images/inicio/apertura/logo.webp" alt="" class="w-logo absolute" />
-    <img src="/images/inicio/apertura/pandita.png" alt="" class="w-panda absolute" />
-    <h2 id="welcome-title" class="sr-only">Bienvenida a Spa Boutique Pandas 11</h2>
-    <button cdkFocusInitial type="button" (click)="skipWelcome()" class="w-skip absolute end-4 top-4 rounded-full px-4 py-2 text-sm font-semibold sm:end-6 sm:top-6">Omitir bienvenida</button>
-  </section>
+  <app-home-welcome (skipped)="skipWelcome()" />
 }

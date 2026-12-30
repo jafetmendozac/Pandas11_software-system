@@ -82,3 +82,11 @@ Implementada en `InicioComponent` con los cuatro recursos autorizados en `public
 - Prueba focalizada de inicio: bloqueada antes de ejecutar casos porque la compilación global encuentra un error preexistente en `src/app/shared/components/form/multi-select/multi-select.component.spec.ts`; llama `removeOption` con un argumento y el método actual requiere dos.
 
 No se realizó recorrido visual en navegador porque la compilación Angular no completó. Las comprobaciones bloqueadas no modificaron archivos ajenos.
+
+## Estilos de portada, bienvenida y panfleto — 2026-12-30
+
+IP-03, IP-07, IP-08 e IP-13 a IP-15, PS-06 y RN-31. La bienvenida y el diálogo del panfleto tienen componentes y estilos propios. La portada conserva los temporizadores y la consulta del día. Se consolidaron estilos repetidos y se usaron utilidades de Tailwind para la posición y el tamaño de los adornos.
+
+La compilación de producción terminó con cero advertencias y mantuvo el límite de 4 kB por hoja de componente. Pasaron las 291 pruebas en ChromeHeadless y las comprobaciones de TypeScript para la aplicación y las pruebas.
+
+En Chrome local coincidieron las cinco capturas anteriores y posteriores al ajuste. Se compararon la bienvenida y la portada de escritorio a 1360 px, y la portada en modo oscuro, la vista RTL y el panfleto simulado a 390 px. Se verificaron la recuperación del foco al omitir la bienvenida, el cierre del panfleto con Escape y la omisión de la bienvenida con movimiento reducido. No se publicaron imágenes ni se modificaron datos de Supabase.
