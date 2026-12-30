@@ -187,4 +187,22 @@ describe('Lista por contactar', () => {
     component.closePanel(); expect(component.selected).toBeNull();
     expect(record).toHaveBeenCalledTimes(1);
   });
+  it('bloquea WhatsApp desde la solicitud de revocación hasta volver a consultar el consentimiento', async () => {
+    permissions.push('contacts.consent');
+    const allowed = {...row, whatsapp_allowed: true};
+    list.and.resolveTo({rows:[allowed], total:1, today:'2026-10-29'});
+    const fixture = TestBed.createComponent(ContactosComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const component = fixture.componentInstance;
+    component.choose(allowed);
+    consent.and.rejectWith(new Error('Conexión interrumpida'));
+    const result = component.saveConsent(false);
+    expect(component.whatsappUrl(component.selected!)).toBeNull();
+    await result; fixture.detectChanges();
+    expect(component.rows()[0].whatsapp_allowed).toBeFalse();
+    expect(fixture.nativeElement.querySelector('a[href^="https://wa.me/"]')).toBeNull();
+    expect(component.error()).toContain('revocación');
+    await component.load();
+    expect(component.selected?.whatsapp_allowed).toBeTrue();
+  });
 });

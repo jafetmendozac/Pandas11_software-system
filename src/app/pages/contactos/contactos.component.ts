@@ -177,18 +177,22 @@ export class ContactosComponent implements OnDestroy {
     const row = this.selected;
     if (!row || this.busy() || this.pendingRequest || !this.auth.hasInSelectedRole('contacts.consent')) return;
     this.busy.set(true); this.error.set(''); this.success.set('');
+    if (!granted) {
+      // Ocultar el enlace en todas las citas antes de enviar la revocación.
+      this.revision++; this.loading.set(false);
+      this.rows.update(rows => rows.map(item => item.client_id === row.client_id
+        ? { ...item, whatsapp_allowed: false } : item));
+      this.selected = { ...row, whatsapp_allowed: false };
+      this.channel = 'PHONE';
+    }
     try {
       await this.service.consent(row.client_id, granted, this.source);
       this.success.set(granted ? 'Consentimiento de WhatsApp registrado.' : 'Consentimiento de WhatsApp revocado.');
-      if (!granted) {
-        // El consentimiento corresponde al cliente, incluso si tiene varias citas.
-        this.rows.update(rows => rows.map(item => item.client_id === row.client_id
-          ? { ...item, whatsapp_allowed: false } : item));
-        this.selected = { ...row, whatsapp_allowed: false };
-        this.channel = 'PHONE';
-      }
       await this.load(this.page);
-    } catch (e) { this.error.set(this.message(e)); }
+    } catch (e) {
+      this.error.set(granted ? this.message(e) :
+        'No se pudo confirmar la revocación. Actualiza la lista y comprueba el consentimiento antes de usar WhatsApp.');
+    }
     finally { this.busy.set(false); }
   }
 }

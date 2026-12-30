@@ -67,3 +67,7 @@ RC-04 (RN-38). Se retira el permiso de todas las citas visibles del cliente ante
 ## 2026-12-30 · liberar el formulario ante rechazos definitivos
 
 RC-05 y RC-06 (RN-39). Ante un rechazo del servidor se permite cerrar o corregir. Un resultado desconocido mantiene el UUID de reintento. Pasaron las 9 pruebas de Contactos en Chrome Headless, incluido contacto ya cerrado y fallo simultáneo de recarga.
+
+### Revisión del 30 de diciembre de 2026
+
+RC-04 y RN-38. Chrome Headless verificó que al revocar se retira WhatsApp de las citas del cliente incluso al perder la respuesta. Solo la consulta posterior puede volver a habilitarlo. No se enviaron mensajes.
