@@ -1,3 +1,5 @@
+import { By } from '@angular/platform-browser';
+import { PersonalizedTable } from '../../shared/components/tables/basic-tables/personalize-table/personalized-table.component';
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, provideRouter, Router } from '@angular/router';
 import { RecordDetailsComponent } from '../../shared/components/records/record-details/record-details.component';
@@ -79,5 +81,22 @@ describe('ClientDetailComponent', () => {
     expect(component.petsRows[0].name).toBe('Max');
     expect(component.petsTotal).toBe(1);
     expect(component.petsLoading).toBeFalse();
+  });
+  it('vuelve a la primera página de mascotas al crear desde la segunda', async () => {
+    const search = jasmine.createSpy().and.resolveTo({rows:[{name:'Coco'}],total:13});
+    TestBed.overrideProvider(ActivatedRoute, {useValue:{snapshot:{
+      paramMap:route('c').snapshot.paramMap,queryParamMap:{get:()=>null},
+    }}});
+    TestBed.overrideProvider(ClientesService, {useValue:{get:async()=>({id:'c'})}});
+    TestBed.overrideProvider(MascotasService, {useValue:{search, create:async()=>{}}});
+    TestBed.overrideProvider(PetBreedsService, {useValue:{getAll:async()=>[]}});
+    const fixture = TestBed.createComponent(ClientDetailComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const table: PersonalizedTable = fixture.debugElement.query(By.directive(PersonalizedTable)).componentInstance;
+    table.goToPage(2); fixture.detectChanges(); await fixture.whenStable();
+    expect(table.currentPage).toBe(2);
+    await fixture.componentInstance.savePet({name:'Sol'}, 'create'); fixture.detectChanges();
+    expect(search.calls.mostRecent().args[0].page).toBe(1);
+    expect(table.currentPage).toBe(1);
   });
 });

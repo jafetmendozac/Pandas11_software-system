@@ -38,7 +38,7 @@ export class ClientDetailComponent implements OnInit {
     archived: this.route.snapshot.queryParamMap.get('archived') ?? undefined,
   };
   private petsRevision = 0;
-  private petQuery: PageQuery = { search: '', page: 1, size: 10 };
+  protected petQuery: PageQuery = { search: '', page: 1, size: 10 };
   petColumns: TableColumn[] = [
     { key: 'photo_signed_url', label: 'Foto', editable: false, display: 'image', hideHeader: true },
     { key: 'name', label: 'Nombre', placeholder: 'Ej. Max' },

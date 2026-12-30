@@ -81,7 +81,7 @@ export class PersonalizedTable {
   @Output() rowDeleted = new EventEmitter<TableRow>();
   @Output() rowDetails = new EventEmitter<TableRow>();
 
-  currentPage = 1;
+  @Input() currentPage = 1;
   itemsPerPage = 10;
   searchTerm = '';
   isFormOpen = false;

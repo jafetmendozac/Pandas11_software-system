@@ -98,3 +98,7 @@ F1-08 y UI-05. Se verificó en Chrome Headless que ambos listados descartan las 
 ### Revisión del 30 de diciembre de 2026
 
 F1-03 y UI-04. En Chrome Headless la búsqueda de Luna finalizó después de buscar Max. Se mantuvieron la fila y el total de Max.
+
+### Revisión del 30 de diciembre de 2026
+
+F1-03 y UI-04. Al crear una mascota desde la página 2 se comprobó en Chrome Headless que la consulta de la ficha y la tabla regresan juntas a la página 1.
