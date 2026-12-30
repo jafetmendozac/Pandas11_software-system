@@ -80,6 +80,9 @@ describe('Inicio público y separación del panel', () => {
     button.click(); harness.detectChanges();
     expect(button.getAttribute('aria-expanded')).toBe('true');
     const menu = harness.routeNativeElement!.querySelector('#public-mobile-menu')!;
+    const contact = harness.routeNativeElement!.querySelector<HTMLElement>('.whatsapp-float')!;
+    if (window.innerWidth < 1024) expect(getComputedStyle(contact).visibility).toBe('hidden');
+    expect(menu.querySelector('a[href="#visitanos"]')).not.toBeNull();
     menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     harness.detectChanges();
     expect(button.getAttribute('aria-expanded')).toBe('false');

@@ -1,4 +1,4 @@
-import { Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
+import { afterNextRender, Component, ElementRef, NgZone, OnDestroy, OnInit, ViewChild, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { HomeFlyerDialogComponent } from './home-flyer-dialog.component';
 import { HomeWelcomeComponent } from './home-welcome.component';
@@ -15,7 +15,40 @@ import { HOME_FLYER_DAYS, HomeFlyer, weekdayInLima } from '../../shared/services
 })
 export class InicioComponent implements OnInit, OnDestroy {
   // Restaura el tema local existente sin construir servicios de sesión o datos.
-  constructor(_theme: ThemeService) {}
+  constructor(_theme: ThemeService) {
+    afterNextRender(() => this.zone.runOutsideAngular(() => {
+      this.observeContactLinks();
+      window.addEventListener('resize', this.resizeListener);
+    }));
+  }
+
+  @ViewChild('floatingContact') private floatingContact!: ElementRef<HTMLAnchorElement>;
+  readonly contactOverlap = signal(false);
+  private linkObserver?: IntersectionObserver;
+  private readonly resizeListener = () => this.observeContactLinks();
+
+  private observeContactLinks(): void {
+    const contact = this.floatingContact.nativeElement;
+    // Observar solo la zona del botón, sin recalcular las posiciones en cada desplazamiento.
+    this.linkObserver?.disconnect();
+    this.linkObserver = undefined;
+    if (window.innerWidth >= 1024) {
+      this.contactOverlap.set(false);
+      return;
+    }
+    const {top, right, bottom, left} = contact.getBoundingClientRect();
+    const overlap = new Set<Element>();
+    const observer = new IntersectionObserver(entries => {
+      if (this.linkObserver !== observer) return;
+      for (const entry of entries) {
+        if (entry.isIntersecting) overlap.add(entry.target);
+        else overlap.delete(entry.target);
+      }
+      this.contactOverlap.set(overlap.size > 0);
+    }, {rootMargin: `${-top}px ${right - window.innerWidth}px ${bottom - window.innerHeight}px ${-left}px`});
+    this.linkObserver = observer;
+    contact.parentElement?.querySelectorAll('main a, footer a').forEach(link => observer.observe(link));
+  }
 
   @ViewChild('menuToggle') private menuToggle?: ElementRef<HTMLButtonElement>;
   @ViewChild('siteHome') private siteHome?: ElementRef<HTMLAnchorElement>;
@@ -92,6 +125,8 @@ export class InicioComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.linkObserver?.disconnect();
+    window.removeEventListener('resize', this.resizeListener);
     this.flyerRevision++;
     if (this.dayTimer) clearInterval(this.dayTimer);
     if (this.welcomeTimer) clearTimeout(this.welcomeTimer);
