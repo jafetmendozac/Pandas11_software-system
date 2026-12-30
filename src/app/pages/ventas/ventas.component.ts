@@ -85,6 +85,7 @@ export class VentasComponent implements OnDestroy {
  paymentAmount=''; paymentMethod:PaymentMethod='CASH'; operationCode=''; externalRef='';
  rejectionReasons: Record<string, string> = {};
  private readonly paymentRequest = new TabRequest<SalePaymentInput>('cobro-venta');
+ readonly paymentRecoveryError = signal('');
  pendingPayment: SalePaymentInput | null = null;
  private opener:HTMLElement|null=null;
  private readonly saleDateFormatter=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
@@ -92,6 +93,7 @@ export class VentasComponent implements OnDestroy {
  async load(page=1){const rev=++this.revision;this.page=page;this.loading.set(true);this.error.set('');try{const r=await this.api.search(this.search,page);if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;}}catch(e){if(rev===this.revision)this.error.set(this.message(e));}finally{if(rev===this.revision)this.loading.set(false);}}
  private selectSale(sale: Sale | null): void {
    this.resetPayments();
+   this.paymentRecoveryError.set('');
    this.appointmentRevision++;
    this.appointmentSummary.set(null);
    this.appointmentError.set('');
@@ -125,16 +127,21 @@ export class VentasComponent implements OnDestroy {
    }
  }
  private async showSale(sale: Sale): Promise<void> {
-   const pending = sale.status === 'CONFIRMED' && this.hasProducts(sale) && this.auth.has('sale_payments.create')
-     ? this.paymentRequest.read(sale.id)?.input : null;
-   if (pending && pending.sale_id !== sale.id) throw new Error('El cobro pendiente no corresponde a esta venta.');
    this.selectSale(sale);
-   if (pending) {
-     this.pendingPayment = pending;
-     this.paymentAmount = pending.amount;
-     this.paymentMethod = pending.method;
-     this.operationCode = pending.operation_code ?? '';
-     this.externalRef = pending.external_ref ?? '';
+   if (sale.status === 'CONFIRMED' && this.hasProducts(sale) && this.auth.has('sale_payments.create')) {
+     try {
+       const pending = this.paymentRequest.read(sale.id)?.input;
+       if (pending) {
+         if (pending.sale_id !== sale.id) throw new Error('El cobro pendiente no corresponde a esta venta.');
+         this.pendingPayment = pending;
+         this.paymentAmount = pending.amount;
+         this.paymentMethod = pending.method;
+         this.operationCode = pending.operation_code ?? '';
+         this.externalRef = pending.external_ref ?? '';
+       }
+     } catch (e) {
+       this.paymentRecoveryError.set(this.message(e));
+     }
    }
    await Promise.all([
      this.loadAppointmentSummary(),
@@ -190,7 +197,7 @@ export class VentasComponent implements OnDestroy {
  }
  async registerPayment(): Promise<void> {
    const s = this.selected();
-   if (!s || s.status !== 'CONFIRMED' || !this.hasProducts(s) || this.busy() || this.paymentState() !== 'idle' || !this.auth.has('sale_payments.create')) return;
+   if (!s || this.paymentRecoveryError() || s.status !== 'CONFIRMED' || !this.hasProducts(s) || this.busy() || this.paymentState() !== 'idle' || !this.auth.has('sale_payments.create')) return;
    if (this.pendingPayment && this.pendingPayment.sale_id !== s.id) return;
    if (!this.pendingPayment && (!/^\d+(\.\d{1,2})?$/.test(this.paymentAmount) || Number(this.paymentAmount) <= 0 ||
        this.operationCode.length > 120 || this.externalRef.length > 120)) {
@@ -221,7 +228,7 @@ export class VentasComponent implements OnDestroy {
  }
  async decidePayment(p: SalePayment, verify: boolean): Promise<void> {
    const s = this.selected();
-   if (!s || this.paymentState() !== 'idle' || p.sale_id !== s.id || this.pendingPayment || this.busy() || !this.auth.has('sale_payments.verify')) return;
+   if (!s || this.paymentRecoveryError() || this.paymentState() !== 'idle' || p.sale_id !== s.id || this.pendingPayment || this.busy() || !this.auth.has('sale_payments.verify')) return;
    if (s.status === 'DRAFT' || (verify && s.status !== 'CONFIRMED') || p.status !== 'PENDING') return;
    const reason = this.rejectionReasons[p.id]?.trim();
    if (!verify && !reason) {
@@ -385,7 +392,7 @@ export class VentasComponent implements OnDestroy {
    return (!this.needsDisposition(s) && !paid) || s.can_cancel_products;
  }
  canConfirm(s:Sale){return s.status==='DRAFT' && s.items.length>0;}
- async action(cancel=false){const s=this.selected();if(!s||this.busy()||this.pendingPayment||this.conflict||!this.auth.has('sales.manage'))return;
+ async action(cancel=false){const s=this.selected();if(!s||this.busy()||this.paymentRecoveryError()||this.pendingPayment||this.conflict||!this.auth.has('sales.manage'))return;
  if(cancel && this.needsDisposition(s) && !this.disposition){this.error.set('Selecciona si la mercadería vuelve al inventario.');return;}
  if(cancel&&!this.reason.trim()){this.error.set('Escribe el motivo de anulación.');return;}
  this.busy.set(true);

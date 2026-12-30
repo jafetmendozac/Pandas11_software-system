@@ -37,22 +37,30 @@ export class CajaComponent {
   constructor(){void this.load();}
   message(e:unknown){return (e as {message?:string})?.message||'No se pudo completar la operación.';}
   validMoney(value:string,positive=false){return /^\d+(\.\d{1,2})?$/.test(value)&&Number.isFinite(Number(value))&&(!positive||Number(value)>0);}
+  readonly recoveryError = signal('');
   private restoreMove(id: string): void {
     if (!this.auth.has('cash.move') || this.pendingMoves.has(id)) return;
-    const input = this.request.read(id)?.input;
-    if (!input) return;
-    if (input.session_id !== id) throw new Error('No se pudo identificar la caja del movimiento pendiente.');
-    this.pendingMoves.set(id, input);
+    try {
+      const input = this.request.read(id)?.input;
+      if (!input) return;
+      if (input.session_id !== id) throw new Error('No se pudo identificar la caja del movimiento pendiente.');
+      this.pendingMoves.set(id, input);
+    } catch (e) {
+      if (id === this.session()?.id) this.recoveryError.set(this.message(e));
+    }
   }
   private selectSession(session: CashSession | null): void {
-    if (session?.status !== 'OPEN' || session.id !== this.session()?.id) {
+    const changed = session?.id !== this.session()?.id;
+    this.session.set(session);
+    this.recoveryError.set('');
+    if (session) this.restoreMove(session.id);
+    if (session?.status !== 'OPEN' || changed || this.pendingMove) {
       this.counted = '';
       const pending = session && this.pendingMoves.get(session.id);
       this.source = pending?.source ?? 'MANUAL_IN';
       this.amount = pending?.amount ?? '';
       this.reason = pending?.reason ?? '';
     }
-    this.session.set(session);
   }
   async load(id: string | null = null): Promise<void> {
     const revision = ++this.overviewRevision;
@@ -63,7 +71,6 @@ export class CajaComponent {
       if (revision !== this.overviewRevision) return;
       const selected = id ? await this.api.cashOverview(id) : latest;
       if (revision !== this.overviewRevision) return;
-      if (selected) this.restoreMove(selected.id);
       this.hasOpen.set(latest?.status === 'OPEN');
       if (selected?.version !== this.session()?.version || selected?.expected_cash !== this.session()?.expected_cash) this.counted = '';
       this.selectSession(selected);
@@ -82,7 +89,7 @@ export class CajaComponent {
     try {
       const r = await this.api.cashSessions(page);
       if (revision !== this.historyRevision) return;
-      for (const row of r.rows) this.restoreMove(row.id);
+      for (const row of r.rows) if (row.id !== this.session()?.id) this.restoreMove(row.id);
       this.sessions.set(r.rows); this.sessionPage = page; this.sessionTotal = r.total;
     } catch (e) {
       if (revision === this.historyRevision) this.error.set(this.message(e));
@@ -113,7 +120,7 @@ export class CajaComponent {
     catch(e){if((e as {code?:string}).code?.match(/^(22|23|40|42)/))this.pendingOpen=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
   async record(): Promise<void> {
     const s = this.session();
-    if (!s || this.overviewState() !== 'ready' || this.busy() || !this.auth.has('cash.move')) return;
+    if (!s || this.recoveryError() || this.overviewState() !== 'ready' || this.busy() || !this.auth.has('cash.move')) return;
     let input = this.pendingMoves.get(s.id);
     if (!input) {
       if (s.status !== 'OPEN') return;
@@ -144,7 +151,7 @@ export class CajaComponent {
   }
   async close(): Promise<void> {
     const s = this.session();
-    if (this.overviewState() !== 'ready' || s?.status !== 'OPEN' || this.pendingMove || this.busy() || !this.auth.has('cash.close')) return;
+    if (this.recoveryError() || this.overviewState() !== 'ready' || s?.status !== 'OPEN' || this.pendingMove || this.busy() || !this.auth.has('cash.close')) return;
     if (!this.validMoney(this.counted)) { this.error.set('Indica el efectivo contado en PEN.'); return; }
     this.busy.set(true); this.error.set('');
     try {

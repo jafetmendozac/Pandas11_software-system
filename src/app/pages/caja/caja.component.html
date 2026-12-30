@@ -14,15 +14,19 @@
 @if(s.status==='CLOSED'){<p>Contado: S/ {{money(s.counted_cash || '0')}} · Diferencia: S/ {{money(s.difference || '0')}}</p>}
 <div class="flex flex-wrap gap-3"><span>Efectivo: S/ {{money(s.totals.CASH || '0')}}</span><span>Yape: S/ {{money(s.totals.YAPE || '0')}}</span><span>Plin: S/ {{money(s.totals.PLIN || '0')}}</span><span>Tarjeta: S/ {{money(s.totals.CARD || '0')}}</span><span>Transferencia: S/ {{money(s.totals.TRANSFER || '0')}}</span></div>
 </div>
+@if (recoveryError()) {
+  <p role="alert" class="text-sm text-warning-800 dark:text-warning-400">{{recoveryError()}} La caja está en modo de consulta.</p>
+  <button type="button" [class]="button" [disabled]="busy()" (click)="load(s.id)">Reintentar recuperación</button>
+}
 @if(pendingMove && !busy()){
   <p role="status">Hay un movimiento sin confirmar en esta caja. Reintenta el mismo envío para comprobar el resultado.</p>
 }
-@if((s.status==='OPEN' || pendingMove) && auth.has('cash.move')){<form (ngSubmit)="record()" class="grid gap-3 rounded-lg border border-gray-200 p-4 dark:border-gray-700 sm:grid-cols-2">
+@if(!recoveryError() && (s.status==='OPEN' || pendingMove) && auth.has('cash.move')){<form (ngSubmit)="record()" class="grid gap-3 rounded-lg border border-gray-200 p-4 dark:border-gray-700 sm:grid-cols-2">
 <label>Movimiento manual<app-custom-select ariaLabel="Movimiento de caja" name="source" [(ngModel)]="source" [disabled]="busy() || !!pendingMove" [options]="[{value:'MANUAL_IN',label:'Ingreso de efectivo'},{value:'MANUAL_OUT',label:'Retiro de efectivo'}]" /></label>
 <label>Importe PEN<input name="amount" [(ngModel)]="amount" [class]="field" inputmode="decimal" [disabled]="busy() || !!pendingMove"></label>
 <label class="sm:col-span-2">Motivo<textarea name="reason" [(ngModel)]="reason" [class]="field" maxlength="500" [disabled]="busy() || !!pendingMove"></textarea></label>
 <button [class]="button" [disabled]="busy()">{{pendingMove?'Reintentar mismo movimiento':'Registrar movimiento'}}</button></form>}
-@if(s.status==='OPEN' && auth.has('cash.close')){<form (ngSubmit)="close()" class="flex flex-wrap items-end gap-3"><label>Efectivo contado<input name="counted" [(ngModel)]="counted" [class]="field" inputmode="decimal"></label><button [class]="button" [disabled]="busy() || !!pendingMove">Cerrar caja</button></form>}
+@if(!recoveryError() && s.status==='OPEN' && auth.has('cash.close')){<form (ngSubmit)="close()" class="flex flex-wrap items-end gap-3"><label>Efectivo contado<input name="counted" [(ngModel)]="counted" [class]="field" inputmode="decimal"></label><button [class]="button" [disabled]="busy() || !!pendingMove">Cerrar caja</button></form>}
 <h3 class="font-semibold">Movimientos</h3>
 @if(movementState()==='loading'){
   <p role="status">Consultando movimientos…</p>

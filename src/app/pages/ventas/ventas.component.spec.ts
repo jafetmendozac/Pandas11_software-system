@@ -134,6 +134,25 @@ describe('Registro de ventas', () => {
   expect(component.canConfirm({...sale,items:[{kind:'PRODUCT'}] as Sale['items']})).toBeTrue();
   expect(component.canConfirm(sale)).toBeTrue();
  });
+ it('mantiene la venta confirmada y su historial si la pestaña no permite leer cobros pendientes', async () => {
+   const confirmed = {...sale, status:'CONFIRMED', items:[{kind:'PRODUCT'}]} as Sale;
+   const storage = spyOn(Storage.prototype, 'getItem').and.throwError('Bloqueado');
+   component.selected.set(sale);
+   api.confirm.and.resolveTo(confirmed);
+   api.get.and.resolveTo(confirmed);
+   await component.action();
+   expect(component.selected()?.status).toBe('CONFIRMED');
+   expect(component.paymentRecoveryError()).toContain('almacenamiento');
+   expect(commercial.salePayments).toHaveBeenCalled();
+   component.paymentAmount = '8';
+   await component.registerPayment();
+   expect(commercial.registerSalePayment).not.toHaveBeenCalled();
+   component.close();
+   expect(component.selected()).toBeNull();
+   storage.and.callThrough();
+   await component.detail(confirmed);
+   expect(component.paymentRecoveryError()).toBe('');
+ });
  it('bloquea escrituras tras conflicto hasta recargar',async()=>{
   component.selected.set(sale);api.confirm.and.rejectWith({code:'40001',message:'Recarga'});
   await component.action();await component.action();expect(api.confirm).toHaveBeenCalledTimes(1);

@@ -108,3 +108,7 @@ COM-05/07 y RN-29. La migración 20261230180000 incrementa la versión por movim
 ## Cobros tras anular
 
 COM02, COM07 y RN-27. ChromeHeadless, 32/32 en VentasComponent. La venta anulada muestra su historial y permite al propietario rechazar con motivo sin registrar ni verificar cobros. pgTAP, 476/476 en 16 archivos con datos sintéticos, migraciones en una base temporal y sustitutos locales de Auth y Storage. La anulación conserva PENDING y el rechazo cambia a FAILED.
+
+## Almacenamiento de pestaña no disponible
+
+COM02 y COM07. ChromeHeadless, 65/65 entre Ventas, Caja y Productos. Un error local no revierte visualmente una confirmación ni impide consultar movimientos o historial. Las escrituras sensibles quedan protegidas hasta recuperar el estado y un registro ilegible de otra caja no bloquea la actual.

@@ -15,6 +15,24 @@ describe('Caja',()=>{
     component=TestBed.runInInjectionContext(()=>new CajaComponent());
   });
   afterEach(() => sessionStorage.removeItem('pandas11:movimiento:caja-test:session'));
+  it('conserva resumen e historial con almacenamiento bloqueado y protege el cierre hasta recuperar', async () => {
+    const storage = spyOn(Storage.prototype, 'getItem').and.throwError('Bloqueado');
+    api.cashOverview.and.resolveTo(open);
+    api.cashSessions.and.resolveTo({rows:[open, {...open,id:'otra'}],total:2});
+    api.cashMovements.and.resolveTo({rows:[{session_id:open.id} as CashMovement],total:1});
+    await component.load();
+    expect(component.overviewState()).toBe('ready');
+    expect(component.recoveryError()).toContain('almacenamiento');
+    expect(component.rows().length).toBe(1);
+    expect(component.sessions().length).toBe(2);
+    component.counted = '10';
+    await component.close();
+    expect(api.closeCash).not.toHaveBeenCalled();
+    storage.and.callFake(key => key.endsWith(':otra') ? 'dañado' : null);
+    await component.load();
+    expect(component.recoveryError()).toBe('');
+    expect(component.sessions().length).toBe(2);
+  });
   it('recupera el retiro sin respuesta solo para la misma caja y usuario al recargar', async () => {
     api.cashOverview.and.resolveTo(open);
     await component.load();

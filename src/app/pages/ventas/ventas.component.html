@@ -276,7 +276,7 @@
 							@if (paymentSummary(); as ps) {
 								<div class="grid gap-2 text-sm sm:grid-cols-2"><p class="sm:col-span-2">Subtotal de productos: <strong>S/ {{money(ps.product_total)}}</strong></p><p>Confirmado: <strong>S/ {{money(ps.product_paid)}}</strong></p><p>Pendiente de verificar: <strong>S/ {{money(ps.product_pending)}}</strong></p></div>
 							} @else { <p class="text-sm">Subtotal de productos: <strong>S/ {{money(s.product_total)}}</strong> · confirmado: <strong>S/ {{money(s.confirmed_product_payments)}}</strong></p> }
-							@if (s.status === 'CONFIRMED' && auth.has('sale_payments.create')) {
+							@if (!paymentRecoveryError() && s.status === 'CONFIRMED' && auth.has('sale_payments.create')) {
 								<div class="grid gap-3 border-t border-brand-200 pt-3 sm:grid-cols-2 dark:border-brand-500/30">
 									<label class="block text-sm font-medium">Importe (PEN)<input [(ngModel)]="paymentAmount" [class]="field + ' mt-1'" inputmode="decimal" [disabled]="busy() || !!pendingPayment" /></label>
 									<label class="block text-sm font-medium">Método<app-custom-select ariaLabel="Método de pago" [(ngModel)]="paymentMethod" [disabled]="busy() || !!pendingPayment" [options]="paymentOptions" /></label>
@@ -299,7 +299,7 @@
 										@if (p.external_ref) { <p>Referencia: {{p.external_ref}}</p> }
 									</div>
 									@if (p.rejection_reason) { <p>Motivo del rechazo: {{p.rejection_reason}}</p> }
-									@if (p.status === 'PENDING' && auth.has('sale_payments.verify')) {
+									@if (!paymentRecoveryError() && p.status === 'PENDING' && auth.has('sale_payments.verify')) {
 										<div class="flex flex-wrap gap-2">@if (s.status === 'CONFIRMED') { <button type="button"  class="rounded-lg bg-success-600 px-3 py-2 font-medium text-white hover:bg-success-700 disabled:opacity-50" (click)="decidePayment(p, true)" [disabled]="busy() || !!pendingPayment">Verificar</button> }<label class="min-w-48 flex-1">Motivo de rechazo<input aria-label="Motivo de rechazo" [(ngModel)]="rejectionReasons[p.id]" [class]="field + ' mt-1'" maxlength="500" [disabled]="busy() || !!pendingPayment" /></label><button type="button" class="rounded-lg border border-error-600 px-3 py-2 font-medium text-error-700 hover:bg-error-50 dark:text-error-400 dark:hover:bg-error-500/10" (click)="decidePayment(p, false)" [disabled]="busy() || !!pendingPayment">Rechazar</button></div>
 									}
 								</article>
@@ -313,10 +313,13 @@
 				@if (s.requires_resolution) { <p role="status" class="rounded-lg bg-warning-50 p-3 text-sm text-warning-800 dark:bg-warning-500/10 dark:text-warning-400">Cobro conservado: requiere resolución. No se realizó una devolución automática.</p> }
 				@if (s.cancel_reason) { <p class="text-sm">Motivo de anulación: {{s.cancel_reason}}</p> }
 				@if (error()) { <p role="alert" class="rounded-lg bg-error-50 p-3 text-error-700 dark:bg-error-500/10 dark:text-error-400">{{error()}}</p> }
-				@if (conflict) { <button type="button" class="rounded-lg border border-warning-600 px-4 py-2 font-medium text-warning-800 dark:text-warning-400" (click)="reloadDetail()" [disabled]="busy() || !!pendingPayment">Recargar venta</button> }
+				@if (paymentRecoveryError()) {
+					<p role="alert" class="text-sm text-warning-800 dark:text-warning-400">{{paymentRecoveryError()}} Solo puedes consultar la venta hasta recuperar los envíos pendientes.</p>
+				}
+				@if (conflict || paymentRecoveryError()) { <button type="button" class="rounded-lg border border-warning-600 px-4 py-2 font-medium text-warning-800 dark:text-warning-400" (click)="reloadDetail()" [disabled]="busy() || !!pendingPayment">Recargar venta</button> }
 
 				@if (s.status === 'DRAFT') { <p class="rounded-lg bg-gray-50 p-3 text-sm dark:bg-gray-800">Confirmar registra la venta y descuenta stock. La confirmación comercial no confirma dinero; el cobro se registra y verifica por separado.</p> }
-				@if (auth.has('sales.manage') && s.status !== 'CANCELLED') {
+				@if (!paymentRecoveryError() && auth.has('sales.manage') && s.status !== 'CANCELLED') {
 					<section aria-label="Acciones de venta" class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700">
 						<h3 class="font-semibold">Acciones</h3>
 						@if (canConfirm(s)) { <button type="button" class="min-h-11 w-full rounded-lg bg-success-600 px-4 py-2 font-semibold text-white hover:bg-success-700 focus-visible:outline-2 focus-visible:outline-success-700 disabled:opacity-50" (click)="action()" [disabled]="busy() || conflict || !!pendingPayment">{{hasProducts(s) ? 'Confirmar venta y descontar stock' : 'Confirmar venta de servicios'}}</button> }

@@ -51,8 +51,12 @@ export class TabRequest<T extends { request_id: string }, Context = never> {
 
   clear(input: T, scope = ''): void {
     // Una respuesta tardía no debe eliminar otra solicitud.
-    if (this.read(scope)?.input.request_id === input.request_id) {
-      sessionStorage.removeItem(this.key(scope));
+    try {
+      if (this.read(scope)?.input.request_id === input.request_id) {
+        sessionStorage.removeItem(this.key(scope));
+      }
+    } catch {
+      // La respuesta ya es definitiva. Si queda una copia, su UUID permite conciliarla sin duplicar.
     }
   }
 }
