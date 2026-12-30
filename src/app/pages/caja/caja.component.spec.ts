@@ -11,8 +11,42 @@ describe('Caja',()=>{
   beforeEach(()=>{
     api=jasmine.createSpyObj('CommercialService',['cashOverview','cashSessions','cashMovements','openCash','recordCash','closeCash']);
     api.cashOverview.and.resolveTo(null);api.cashSessions.and.resolveTo({rows:[],total:0});api.cashMovements.and.resolveTo({rows:[],total:0});
-    TestBed.configureTestingModule({providers:[{provide:CommercialService,useValue:api},{provide:AuthorizationService,useValue:{has:()=>true}}]});
+    TestBed.configureTestingModule({providers:[{provide:CommercialService,useValue:api},{provide:AuthorizationService,useValue:{has:()=>true,validatedUserId:'caja-test'}}]});
     component=TestBed.runInInjectionContext(()=>new CajaComponent());
+  });
+  afterEach(() => sessionStorage.removeItem('pandas11:movimiento:caja-test:session'));
+  it('recupera el retiro sin respuesta solo para la misma caja y usuario al recargar', async () => {
+    api.cashOverview.and.resolveTo(open);
+    await component.load();
+    component.amount = '8'; component.source = 'MANUAL_OUT'; component.reason = 'Cambio';
+    api.recordCash.and.rejectWith(new Error('Sin respuesta'));
+    await component.record();
+    const input = api.recordCash.calls.first().args[0];
+    const reopen = () => TestBed.runInInjectionContext(() => new CajaComponent());
+    const auth = TestBed.inject(AuthorizationService);
+    Object.assign(auth, {validatedUserId:'otro'});
+    const other = reopen();
+    await other.load();
+    expect(other.pendingMove).toBeNull();
+    Object.assign(auth, {validatedUserId:'caja-test'});
+    api.cashOverview.and.resolveTo({...open, id:'otra'});
+    api.cashSessions.and.resolveTo({rows:[open], total:1});
+    const restored = reopen();
+    await restored.load();
+    expect(restored.pendingMove).toBeNull();
+    expect(restored.hasPendingMove(open.id)).toBeTrue();
+    api.cashOverview.and.resolveTo(open);
+    await restored.load(open.id);
+    expect(restored.source).toBe('MANUAL_OUT');
+    expect(restored.amount).toBe('8');
+    expect(restored.reason).toBe('Cambio');
+    expect(api.recordCash).toHaveBeenCalledTimes(1);
+    api.recordCash.and.resolveTo({} as CashMovement);
+    await restored.record();
+    expect(api.recordCash.calls.mostRecent().args[0]).toEqual(input);
+    const next = reopen();
+    await next.load();
+    expect(next.pendingMove).toBeNull();
   });
   it('rechaza importes fraccionarios antes de abrir',async()=>{
     component.opening='1.234';await component.open();expect(api.openCash).not.toHaveBeenCalled();

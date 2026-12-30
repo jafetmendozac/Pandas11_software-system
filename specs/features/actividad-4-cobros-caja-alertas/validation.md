@@ -88,3 +88,7 @@ COM-05 y COM-07 (RN-29). La sesión y sus movimientos descartan respuestas antig
 ### Revisión del 30 de diciembre de 2026
 
 COM-05, COM-07 y RN-29. Prueba en Chrome Headless con un ingreso de S/ 8 y fallo del resumen. Se bloqueó el cierre incluso con un importe anterior. La actualización mostró S/ 18 y requirió volver a contar.
+
+## Movimientos manuales al recargar
+
+COM-05/07 y RN-29. ChromeHeadless, 10/10 en CajaComponent. Tras un fallo de red, el historial identifica la caja con el movimiento pendiente. Solo el mismo usuario en esa pestaña recupera sus datos y UUID. El reintento es explícito y se mantiene bloqueado el cierre hasta resolverlo.
