@@ -112,3 +112,13 @@ COM02, COM07 y RN-27. ChromeHeadless, 32/32 en VentasComponent. La venta anulada
 ## Almacenamiento de pestaña no disponible
 
 COM02 y COM07. ChromeHeadless, 65/65 entre Ventas, Caja y Productos. Un error local no revierte visualmente una confirmación ni impide consultar movimientos o historial. Las escrituras sensibles quedan protegidas hasta recuperar el estado y un registro ilegible de otra caja no bloquea la actual.
+
+## Paginación de Caja en móvil
+
+COM-07 y RN-27 a RN-30. A 320 px los dos grupos de navegación ocupan los 254 px disponibles, con botones de 44 px de alto. El indicador tiene su propia fila. Se verificaron los dos grupos al cambiar de ancho y en oscuro y RTL. Pasaron las 13 pruebas de Caja, incluida la independencia entre la página de movimientos y la de sesiones.
+
+### Validación conjunta de las nueve correcciones adaptables
+
+- ChromeHeadless, 372 pruebas correctas. Compilación de producción sin advertencias.
+- Chrome local con servicios y datos simulados. Se probaron anchos de 320, 360, 390, 430, 568, 667, 768, 820, 1024 y 1280 px. Revisión puntual de teclado, orientación horizontal, tema oscuro y RTL.
+- Pendiente validar teclado virtual y Safari en dispositivos físicos. Sin cambios de esquema, permisos ni despliegue.

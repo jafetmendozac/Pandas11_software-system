@@ -1,3 +1,4 @@
+import { provideRouter } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
 import { CajaComponent } from './caja.component';
 import { CommercialService } from '../../shared/services/commercial.service';
@@ -11,7 +12,7 @@ describe('Caja',()=>{
   beforeEach(()=>{
     api=jasmine.createSpyObj('CommercialService',['cashOverview','cashSessions','cashMovements','openCash','recordCash','closeCash']);
     api.cashOverview.and.resolveTo(null);api.cashSessions.and.resolveTo({rows:[],total:0});api.cashMovements.and.resolveTo({rows:[],total:0});
-    TestBed.configureTestingModule({providers:[{provide:CommercialService,useValue:api},{provide:AuthorizationService,useValue:{has:()=>true,validatedUserId:'caja-test'}}]});
+    TestBed.configureTestingModule({providers:[provideRouter([]),{provide:CommercialService,useValue:api},{provide:AuthorizationService,useValue:{has:()=>true,validatedUserId:'caja-test'}}]});
     component=TestBed.runInInjectionContext(()=>new CajaComponent());
   });
   afterEach(() => sessionStorage.removeItem('pandas11:movimiento:caja-test:session'));
@@ -149,6 +150,26 @@ describe('Caja',()=>{
     expect(component.pendingMove).toBeNull();
     await component.record(); expect(api.recordCash).toHaveBeenCalledTimes(2);
   });
+  it('permite avanzar los movimientos sin alterar la página del historial de sesiones', async () => {
+    api.cashOverview.and.resolveTo({...open, opened_at:'2026-12-30T14:00:00Z', opening_cash:'10', totals:{}});
+    api.cashMovements.and.resolveTo({rows:[], total:11});
+    api.cashSessions.and.resolveTo({rows:[], total:21});
+    const fixture = TestBed.createComponent(CajaComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const moves = root.querySelector('nav[aria-label="Paginación de movimientos"]')!;
+    const history = root.querySelector('nav[aria-label="Paginación de sesiones"]')!;
+    moves.querySelectorAll('button')[1].click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(api.cashMovements).toHaveBeenCalledWith(open.id, 2);
+    expect(fixture.componentInstance.page).toBe(2);
+    expect(fixture.componentInstance.sessionPage).toBe(1);
+    history.querySelectorAll('button')[1].click();
+    await fixture.whenStable(); fixture.detectChanges();
+    expect(api.cashSessions).toHaveBeenCalledWith(2);
+    expect(fixture.componentInstance.sessionPage).toBe(2);
+  });
+
   it('no mezcla páginas tardías ni muestra filas de otra caja tras un error', async () => {
     const row = {id:'m',session_id:open.id} as CashMovement;
     const other: CashSession = {...open,id:'otra',status:'CLOSED'};
