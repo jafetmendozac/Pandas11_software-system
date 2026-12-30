@@ -38,24 +38,27 @@ export class ReportesComponent {
   constructor() {
     effect(() => {
       if (this.canView()) untracked(() => { void this.load(); });
-      else {
-        this.revision++;
-        this.report.set(null);
-        this.loading.set(false);
-        this.error.set('');
-      }
+      else this.invalidateReport();
     });
     this.destroyRef.onDestroy(() => { this.revision++; });
   }
 
-  setFrom(value: string): void {
+  private invalidateReport(): void {
     this.revision++;
     this.report.set(null);
+    this.loading.set(false);
+    this.error.set('');
+    this.rangeError.set('');
+  }
+
+  setFrom(value: string): void {
+    if (this.fromMonth() === value) return;
+    this.invalidateReport();
     this.fromMonth.set(value);
   }
   setTo(value: string): void {
-    this.revision++;
-    this.report.set(null);
+    if (this.toMonth() === value) return;
+    this.invalidateReport();
     this.toMonth.set(value);
   }
 
@@ -65,9 +68,7 @@ export class ReportesComponent {
     const to = this.toMonth();
     const count = monthsInRange(from, to);
     if (!count || count > 12 || to > this.currentMonth) {
-      this.revision++;
-      this.report.set(null);
-      this.loading.set(false);
+      this.invalidateReport();
       this.rangeError.set('Selecciona entre 1 y 12 meses, hasta el mes actual.');
       return;
     }

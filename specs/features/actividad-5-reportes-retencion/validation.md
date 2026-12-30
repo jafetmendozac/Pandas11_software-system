@@ -28,3 +28,7 @@ Fecha: 2026-10-31 (America/Lima). Estado: **implementado y validado en entorno l
 - `git diff --check`: correcto.
 
 Las primeras ejecuciones de Angular en el sandbox terminaron con código 134 antes de compilar; las ejecuciones locales autorizadas terminaron correctamente. Se usaron datos sintéticos con `ROLLBACK` en SQL. La revisión visual manual, la aceptación del negocio y cualquier adopción remota siguen pendientes.
+
+## Desbloquear la consulta al cambiar el intervalo durante una carga — 2026-12-29
+
+RR-05. Pasaron las 4 pruebas de Reportes en ChromeHeadless. Se cambiaron Desde y Hasta durante consultas en curso. Consultar se habilitó al editar y la respuesta previa no sustituyó los resultados ni interrumpió la carga del nuevo intervalo.

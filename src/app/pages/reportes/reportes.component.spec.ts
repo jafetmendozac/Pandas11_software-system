@@ -39,6 +39,40 @@ describe('Reportes sin actividad', () => {
     expect((fixture.nativeElement as HTMLElement).querySelectorAll('button').length).toBeGreaterThan(2);
   });
 
+  for (const field of ['Desde', 'Hasta']) {
+    it(`habilita Consultar al cambiar ${field} durante una carga e ignora la respuesta antigua`, async () => {
+      const fixture = TestBed.createComponent(ReportesComponent);
+      const component = fixture.componentInstance;
+      fixture.detectChanges();
+      await fixture.whenStable();
+      const button = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      let finishOld!: (report: MonthlyReports) => void;
+      let finishNew!: (report: MonthlyReports) => void;
+      get.and.returnValues(
+        new Promise<MonthlyReports>(resolve => finishOld = resolve),
+        new Promise<MonthlyReports>(resolve => finishNew = resolve),
+      );
+      const first = component.load();
+      fixture.detectChanges();
+      expect(button.disabled).toBeTrue();
+      if (field === 'Desde') component.setFrom(component.toMonth());
+      else component.setTo(component.fromMonth());
+      fixture.detectChanges();
+      expect(button.disabled).toBeFalse();
+      expect(component.report()).toBeNull();
+      const second = component.load();
+      finishOld(data);
+      await first;
+      expect(component.loading()).toBeTrue();
+      expect(component.report()).toBeNull();
+      const current = {...data, from:component.fromMonth(), to:component.toMonth()};
+      finishNew(current);
+      await second;
+      expect(component.loading()).toBeFalse();
+      expect(component.report()).toEqual(current);
+    });
+  }
+
   it('retira los reportes al cambiar a un rol sin permiso', async () => {
     const fixture = TestBed.createComponent(ReportesComponent);
     fixture.componentInstance.fromMonth.set(fixture.componentInstance.currentMonth);
