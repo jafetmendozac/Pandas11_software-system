@@ -93,3 +93,7 @@ Para repetir manualmente: usar la configuración local, entrar como OWNER/ADMIN,
 ## 2026-12-30 · retomar el mismo cobro al reabrir el formulario
 
 F5-07 y F5-14 (RN-16). La vista conserva el envío sin respuesta y su cita al cerrar y volver a abrir. Se probó cambiar el filtro, reintentar con el contenido y UUID originales y habilitar otro cobro solo al resolver el anterior. Pasaron las 9 pruebas de Pagos en Chrome Headless.
+
+## 2026-12-30 · retirar el saldo anterior tras verificar o rechazar
+
+F5-03 y F5-07 (RN-16). La decisión confirmada invalida el saldo y actualiza la lista antes de consultar el resumen. Se contrastó la versión devuelta por la decisión con una lista anterior, incluido el filtro de pendientes. Se probaron el fallo de red posterior, la recuperación sin una segunda verificación y los estados terminales. Pasaron las 11 pruebas de Pagos en Chrome Headless.

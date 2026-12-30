@@ -86,4 +86,34 @@ describe('Pagos: permisos, modales y recuperación de errores', () => {
     expect(component.submitted).toBeNull();
     expect(component.amount).toBe('');
   });
+  it('retira el saldo anterior y actualiza el listado aunque falle la consulta posterior a verificar', async () => {
+    granted.add('payments.verify');
+    await component.openReview(payment);
+    const paid: Payment = { ...payment, status: 'PAID', version: 2 };
+    service.verify.and.resolveTo(paid);
+    service.search.and.resolveTo({rows:[payment], total:1}); // Página anterior a la verificación.
+    service.summary.and.rejectWith(new Error('Sin red'));
+    await component.decide(true);
+    expect(component.selected()?.status).toBe('PAID');
+    expect(component.rows()[0].status).toBe('PAID');
+    expect(component.modalSummary()).toBeNull();
+    expect(component.formError()).toContain('se guardó');
+    await component.decide(true);
+    expect(service.verify).toHaveBeenCalledTimes(1);
+    service.get.and.resolveTo(paid);
+    service.summary.and.resolveTo({...summary, confirmed:'20.10', pending:'0', outstanding:'80.25'});
+    await component.reloadReview();
+    expect(component.modalSummary()?.outstanding).toBe('80.25');
+  });
+  it('retira un pago rechazado del filtro pendiente si el listado aún devuelve la versión anterior', async () => {
+    granted.add('payments.verify'); component.query.status = 'PENDING';
+    await component.openReview(payment);
+    component.reason = 'Referencia incorrecta';
+    service.reject.and.resolveTo({...payment, status:'FAILED', version:2});
+    await component.decide(false);
+    expect(component.rows()).toEqual([]);
+    expect(component.total()).toBe(0);
+    await component.reloadReview();
+    expect(component.selected()?.status).toBe('FAILED');
+  });
 });

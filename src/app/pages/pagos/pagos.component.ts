@@ -53,7 +53,14 @@ export class PagosComponent implements OnInit, OnDestroy {
     try {
       const [result, summary] = await Promise.all([this.payments.search(q), q.appointmentId ? this.payments.summary(q.appointmentId) : Promise.resolve(null)]);
       if (revision !== this.revision) return;
-      this.rows.set(result.rows); this.total.set(result.total); this.summary.set(summary);
+      // La respuesta de la decisión puede ser más reciente que la página consultada.
+      const selected = this.selected();
+      const rows = result.rows.map(row =>
+        selected && row.id === selected.id && selected.version > row.version ? selected : row
+      ).filter(row => !q.status || row.status === q.status);
+      this.rows.set(rows);
+      this.total.set(result.total - (result.rows.length - rows.length));
+      this.summary.set(summary);
     } catch (error) { if (revision === this.revision) { this.rows.set([]); this.total.set(0); this.error.set(this.message(error)); } }
     finally { if (revision === this.revision) this.loading.set(false); }
   }
@@ -112,11 +119,23 @@ export class PagosComponent implements OnInit, OnDestroy {
     finally { this.busy.set(false); }
   }
   async decide(verify: boolean): Promise<void> {
-    const p = this.selected(); if (!p || this.busy() || this.detailLoading() || !this.authorization.has('payments.verify')) return;
+    const p = this.selected(); if (!p || p.status !== 'PENDING' || this.busy() || this.detailLoading() || !this.authorization.has('payments.verify')) return;
     this.formError.set('');
     if (!verify && (!this.reason.trim() || this.reason.trim().length > 500)) { this.formError.set('Indica un motivo de rechazo de hasta 500 caracteres.'); return; }
     this.busy.set(true);
-    try { const updated = await (verify ? this.payments.verify(p) : this.payments.reject(p, this.reason.trim())); this.selected.set(updated); this.modalSummary.set(await this.payments.summary(p.appointment_id)); await this.load(this.query.page); }
+    try {
+      const updated = await (verify ? this.payments.verify(p) : this.payments.reject(p, this.reason.trim()));
+      this.selected.set(updated);
+      this.modalSummary.set(null);
+      this.rows.update(rows => rows.map(row => row.id === updated.id ? updated : row));
+      await this.load(this.query.page);
+      try {
+        const summary = this.summary();
+        this.modalSummary.set(summary?.appointment_id === p.appointment_id ? summary : await this.payments.summary(p.appointment_id));
+      } catch {
+        this.formError.set('La decisión se guardó. No se pudo consultar el saldo. Pulsa «Actualizar estado».');
+      }
+    }
     catch (error) { this.formError.set(`${this.message(error)} Recarga la ficha antes de volver a decidir.`); }
     finally {
       this.busy.set(false);
@@ -129,7 +148,10 @@ export class PagosComponent implements OnInit, OnDestroy {
     const revision = ++this.modalRevision; this.detailLoading.set(true); this.formError.set('');
     try {
       const [fresh, summary] = await Promise.all([this.payments.get(p.id), this.payments.summary(p.appointment_id)]);
-      if (revision === this.modalRevision) { this.selected.set(fresh); this.modalSummary.set(summary); }
+      if (revision === this.modalRevision) {
+        if (fresh.version < p.version) throw new Error('La consulta devolvió una versión anterior. Vuelve a actualizar el estado.');
+        this.selected.set(fresh); this.modalSummary.set(summary);
+      }
     } catch (error) { if (revision === this.modalRevision) this.formError.set(this.message(error)); }
     finally { if (revision === this.modalRevision) this.detailLoading.set(false); }
   }
