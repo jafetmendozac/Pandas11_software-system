@@ -1,3 +1,4 @@
+import { TabRequest, rejectedRequest } from '../../../services/tab-request';
 import { QuantityComponent } from '../../form/input/quantity.component';
 import { CalendarFieldComponent } from '../../form/calendar-field.component';
 import { CustomSelectComponent } from '../../form/custom-select/custom-select.component';
@@ -20,15 +21,19 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
    return [{ value: '', label: 'Todas las categorías' },
      ...this.categories().map(c => ({ value: c.id, label: c.name }))];
  }
+  private readonly restoredLabels = new Map<string, string>();
   productOptions(id: string) {
+    const label = this.restoredLabels.get(id);
+    const fallback = label && !this.optionsFor(id).some(p => p.id === id) ? [{value: id, label}] : [];
     return [{ value: '', label: 'Selecciona un producto' },
-      ...this.optionsFor(id).map(p => ({ value: p.id, label: p.name + (p.sku ? ' · ' + p.sku : '') }))];
+      ...fallback, ...this.optionsFor(id).map(p => ({ value: p.id, label: p.name + (p.sku ? ' · ' + p.sku : '') }))];
   }
 
   @Input() product: Product | null = null;
   @Output() closed = new EventEmitter<void>();
   @Output() changed = new EventEmitter<string>();
   readonly auth = inject(AuthorizationService);
+  private readonly request = new TabRequest<PurchaseInput>('compra');
   private readonly api = inject(PurchasesService);
   private readonly sales = inject(SalesService);
   readonly products = signal<Product[]>([]);
@@ -60,6 +65,24 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
   async ngOnInit(): Promise<void> {
     this.opener = document.activeElement as HTMLElement;
     if (this.product) { await this.loadCosts(); return; }
+    if (this.auth.has('inventory.receive')) {
+      try {
+        const saved = this.request.read();
+        if (saved) {
+          const {input, labels} = saved;
+          this.lines = input.items.map((item, key) => {
+            this.restoredLabels.set(item.product_id, labels?.[key] || 'Producto de la compra pendiente');
+            return {...item, key};
+          });
+          this.nextKey = this.lines.length;
+          this.purchasedOn = input.purchased_on;
+          this.pending = input;
+        }
+      } catch (e) {
+        this.error.set(this.message(e));
+        return;
+      }
+    }
     await this.findProducts();
   }
   async findProducts(page = 1): Promise<void> {
@@ -102,26 +125,34 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
   subtotal(line: PurchaseLine): string { return this.decimal(this.lineCents(line)); }
   total(): string { return this.decimal(this.lines.reduce((sum, line) => sum + this.lineCents(line), 0n)); }
   private message(e: unknown): string { return (e as {message?: string})?.message || 'No se pudo completar la operación.'; }
-  private isDefinite(e: unknown): boolean { return /^(22|23|40|42)/.test((e as {code?: string}).code || ''); }
   async savePurchase(): Promise<void> {
     if (this.busy() || !this.auth.has('inventory.receive')) return;
-    if (!this.pending) {
+    let input = this.pending;
+    if (!input) {
       if (!this.purchasedOn || this.purchasedOn > this.today || !this.lines.length ||
         new Set(this.lines.map(line => line.product_id)).size !== this.lines.length ||
         this.lines.some(line => !line.product_id || !Number.isInteger(line.quantity) ||
           line.quantity! < 1 || line.quantity! > 1000000 || !/^\d{1,12}(\.\d{1,2})?$/.test(line.unit_cost) || Number(line.unit_cost) <= 0)) {
         this.error.set('Revisa la fecha, los productos sin repetir, las cantidades enteras y los costos positivos con hasta dos decimales.'); return;
       }
-      this.pending = {request_id: crypto.randomUUID(), purchased_on: this.purchasedOn,
+      input = {request_id: crypto.randomUUID(), purchased_on: this.purchasedOn,
         items: this.lines.map(line => ({product_id: line.product_id, quantity: line.quantity!, unit_cost: line.unit_cost}))};
     }
     this.busy.set(true); this.error.set('');
     try {
-      await this.api.record(this.pending);
+      const labels = this.lines.map(line =>
+        this.productOptions(line.product_id).find(p => p.value === line.product_id)?.label ?? '');
+      this.request.save(input, '', labels);
+      this.pending = input;
+      await this.api.record(input);
+      this.request.clear(input);
       this.pending = null;
       this.changed.emit('Compra registrada e inventario actualizado.'); this.closed.emit();
     } catch (e) {
-      if (this.isDefinite(e)) this.pending = null;
+      if (rejectedRequest(e)) {
+        this.request.clear(input);
+        this.pending = null;
+      }
       this.error.set(this.message(e));
     } finally { this.busy.set(false); }
   }
@@ -159,7 +190,7 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
       this.pendingPrice = null; this.changed.emit('Precio de venta guardado.'); await this.loadCosts(this.page);
       this.notice.set('Precio de venta guardado.');
     } catch (e) {
-      if (this.isDefinite(e)) this.pendingPrice = null;
+      if (rejectedRequest(e)) this.pendingPrice = null;
       this.error.set(this.message(e));
     } finally { this.busy.set(false); }
   }

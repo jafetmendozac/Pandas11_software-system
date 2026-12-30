@@ -36,3 +36,9 @@ El promedio se usa para sugerir precio comercial. Los costos históricos ausente
 ## 2026-12-30 · conservar el precio escrito al paginar el historial
 
 CMP-03 y CMP-04 (RN-46). La navegación conserva el borrador del mismo artículo y advierte si cambió el precio de referencia. Pasaron las 10 pruebas de Compras en Chrome Headless. En la aplicación local se mantuvo S/ 32.50 al ir a la página 2, sin enviar un cambio de precio.
+
+## Reintentos de compras al recargar
+
+CMP-05 y RN-23/RN-26. La pestaña conserva por usuario el UUID, fecha, productos, cantidades y costos antes de enviar. Al volver se recupera la operación sin reenviarla automáticamente. Un rechazo definitivo permite corregirla. Si falla el almacenamiento se bloquea el envío.
+
+ChromeHeadless, 12/12 en PurchaseDialogComponent. Se comprobó la recuperación fuera de la primera página del catálogo, la limpieza tras confirmar y el bloqueo si cambia la sesión o falla la escritura.

@@ -12,10 +12,40 @@ describe('Compras y precio de venta', () => {
     api = jasmine.createSpyObj('PurchasesService', ['record', 'costs', 'setPrice']);
     TestBed.configureTestingModule({providers: [
       {provide: PurchasesService, useValue: api}, {provide: SalesService, useValue: {}},
-      {provide: AuthorizationService, useValue: {has: () => true}},
+      {provide: AuthorizationService, useValue: {has: () => true, validatedUserId: 'compras-test'}},
     ]});
     component = TestBed.runInInjectionContext(() => new PurchaseDialogComponent());
     component.lines = [{key: 0, product_id: 'p', quantity: 2, unit_cost: '10'}];
+  });
+  afterEach(() => sessionStorage.removeItem('pandas11:compra:compras-test:'));
+  it('recupera la misma compra tras recargar, incluso fuera de la página de productos', async () => {
+    component.products.set([{id:'p', name:'Champú'} as Product]);
+    api.record.and.rejectWith(new Error('Sin respuesta'));
+    await component.savePurchase();
+    const input = api.record.calls.first().args[0];
+    Object.assign(TestBed.inject(SalesService), {products: async () => ({rows:[], categories:[], total:0})});
+    const reopen = () => TestBed.runInInjectionContext(() => new PurchaseDialogComponent());
+    const restored = reopen();
+    await restored.ngOnInit();
+    expect(restored.pending).toEqual(input);
+    expect(restored.total()).toBe('20.00');
+    expect(restored.productOptions('p')).toContain({value:'p', label:'Champú'});
+    expect(api.record).toHaveBeenCalledTimes(1);
+    api.record.and.resolveTo('ok');
+    await restored.savePurchase();
+    expect(api.record.calls.mostRecent().args[0]).toEqual(input);
+    const next = reopen();
+    await next.ngOnInit();
+    expect(next.pending).toBeNull();
+  });
+  it('no envía una compra si no puede conservar la solicitud o cambió la sesión', async () => {
+    spyOn(Storage.prototype, 'setItem').and.throwError('Sin espacio');
+    await component.savePurchase();
+    expect(component.error()).toContain('almacenamiento');
+    Object.assign(TestBed.inject(AuthorizationService), {validatedUserId:'otro'});
+    await component.savePurchase();
+    expect(component.error()).toContain('sesión');
+    expect(api.record).not.toHaveBeenCalled();
   });
   it('muestra costos y permite cerrar con Escape', async () => {
     api.costs.and.resolveTo({product_id: 'p', name: 'Champú', price: '25', purchase_count: 3,
