@@ -87,6 +87,27 @@ describe('MascotasTableComponent: formulario', () => {
     expect(pets.search).toHaveBeenCalledWith({ search: '', page: 1, size: 10 }, false);
   });
 
+  it('mantiene la mascota, el dueño y la acción de editar en la misma tarjeta', async () => {
+    const row = {id:'pet',name:'Luna',client_id:'c',client_name:'Ana Prueba',breed_name:'Pastor alemán',client_notes:'Solo por la tarde'};
+    TestBed.configureTestingModule({providers:[
+      provideRouter([]),
+      {provide: AuthorizationService, useValue:{has: () => true}},
+      {provide: ClientesService, useValue:{getAll:async () => []}},
+      {provide: PetBreedsService, useValue:{getAll:async () => []}},
+      {provide: MascotasService, useValue:{search:async () => ({rows:[row],total:1})}},
+    ]});
+    const fixture = TestBed.createComponent(MascotasTableComponent);
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const table: PersonalizedTable = fixture.debugElement.query(By.directive(PersonalizedTable)).componentInstance;
+    const card = fixture.nativeElement.querySelector('article') as HTMLElement;
+    expect(card.querySelector('h3')?.textContent?.trim()).toBe(row.name);
+    expect(card.textContent).toContain(row.client_name);
+    expect(card.textContent).toContain(row.client_notes);
+    const edit = [...card.querySelectorAll('button')].find(button => button.textContent.trim() === 'Editar')!;
+    edit.click();
+    expect(table.formData['id']).toBe(row.id);
+  });
+
   it('abre una ficha navegable y conserva el contexto del listado', async () => {
     const pets = { search: jasmine.createSpy().and.resolveTo({ rows: [], total: 0 }) };
     TestBed.configureTestingModule({

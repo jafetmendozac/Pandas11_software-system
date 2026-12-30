@@ -142,3 +142,7 @@ F1-03 y F1-09. ChromeHeadless, 12/12 en las dos tablas. Al iniciar otra consulta
 ## Clientes en tablet
 
 UI-02 y F1-09. PersonalizedTable permite activar tarjetas hasta 1024 px sin cambiar el umbral de otras tablas. A 768 px el listado de Clientes muestra la ficha y acciones completas dentro de los 668 px disponibles. Se comprobó en Chrome la edición en oscuro y RTL y la vuelta a la tabla en 1280 px. El caso Angular de solo lectura confirma que únicamente se ofrece consultar la ficha.
+
+## Mascotas en tablet
+
+UI-02 y F1-09. Se comprobó en Chrome la tarjeta hasta 1024 px y la tabla de escritorio a 1280 px. A 768 px se accede a Editar sin desplazamiento lateral, también con tema oscuro y RTL. Se aprobaron 29 pruebas de Clientes, Mascotas y tabla compartida, incluida la edición desde la tarjeta con el identificador de mascota correcto.

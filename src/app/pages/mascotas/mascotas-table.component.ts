@@ -114,7 +114,7 @@ export class MascotasTableComponent implements OnInit {
             ],
         },
         {
-            key: 'client_notes',
+            key: 'client_notes', wideInCard: true,
             label: 'Notas del cliente',
             placeholder: 'Ej. No usar secadora',
             helpText: 'Indicaciones que deja el dueño.',

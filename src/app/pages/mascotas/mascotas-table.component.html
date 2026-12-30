@@ -16,7 +16,7 @@
   }
   @if(loading){<p role="status" class="text-gray-600 dark:text-gray-300">Cargando…</p>}
   <app-component-card title="Mascotas del negocio">
-    <app-personalized-table [tableData]="tableData" [columnFormatters]="names" [columns]="columns" [serverTotal]="total" [showPagination]="!loading && !errorMessage && total > 0" [currentPage]="query.page" [itemsPerPage]="query.size" [searchTerm]="query.search"
+    <app-personalized-table [cardsOnTablet]="true" [tableData]="tableData" [columnFormatters]="names" [columns]="columns" [serverTotal]="total" [showPagination]="!loading && !errorMessage && total > 0" [currentPage]="query.page" [itemsPerPage]="query.size" [searchTerm]="query.search"
       (queryChanged)="loadPets($event)" [saveAction]="savePet"
       [allowCreate]="clientsState === 'ready' && breedsState === 'ready' && !archived && authorization.has('pets.manage')"
       [allowEdit]="!loading && !errorMessage && breedsState === 'ready' && !archived && authorization.has('pets.manage')"
