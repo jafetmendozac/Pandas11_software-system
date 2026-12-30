@@ -134,3 +134,7 @@ F4-08 y F4-11 (RN-13, RN-15). Tanto los botones como la acción impiden cambiar 
 ## 2026-12-30 · liberar la carga de ficha al abrir una cita nueva
 
 F4-11 (RN-13). El cierre y el alta reinician la carga y descartan respuestas antiguas. Una ficha resuelta tarde conserva el formulario nuevo y sus notas. Pasaron las 45 pruebas de Agenda en Chrome Headless.
+
+## 2026-12-30 · validar la cita al abrir y editar sus notas
+
+F4-02 y F4-11 (RN-13, RN-15). Se valida al cargar y modificar los campos. Probadas la edición exclusiva de notas, la disponibilidad, la limpieza al iniciar otra cita y las asignaciones válidas por etapa. Pasaron las 47 pruebas de Agenda en Chrome Headless.

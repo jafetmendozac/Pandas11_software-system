@@ -198,11 +198,12 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
   try{
    const a=await this.appointments.get(id);if(revision!==this.detailRevision)return;
    this.current.set(a);this.scheduleStartTime=this.itemTimeFromInstant(a.starts_at);this.plannedEndTime=this.itemTimeFromInstant(a.ends_at);this.clientId=a.client_id;this.notes=a.client_notes??'';this.cancelReason='';this.items.set(a.items.map(draftItem));this.checks.set({});this.savedFormRevision=this.formRevision;
+   this.validateNewItem();
    if(this.authorization.has('appointment_internal.read')){const note=await this.appointments.internal(id);if(revision===this.detailRevision){this.internalNotes=note?.notes??'';this.internalLoaded=true;}}
   }catch(error){if(revision===this.detailRevision){this.detailFailed.set(true);this.formError.set(workError(error));}}finally{if(revision===this.detailRevision)this.detailLoading.set(false);}
  }
  close():void{if(this.pending())return;this.detailRevision++;this.detailLoading.set(false);this.formRevision++;this.isOpen.set(false);this.checking.set(false);}
- touch():void{this.formRevision++;this.formError.set('');this.checks.set({});this.availabilitySummary.set('');this.checking.set(false);this.items.update(rows=>[...rows]);}
+ touch():void{this.formRevision++;this.formError.set('');this.checks.set({});this.availabilitySummary.set('');this.checking.set(false);this.items.update(rows=>[...rows]);this.validateNewItem();}
  changeClient():void{this.resetNewPlannedEnd();this.automaticStarts.clear();this.removedItems.clear();this.items.set([]);this.touch();}
  filteredPets():Pet[]{return this.pets().filter(p=>p.client_id===this.clientId);}
  clientOptions():CustomSelectOption[]{return this.clients().map(c=>({value:c.id,label:`${c.first_name} ${c.last_name??''} · ${c.whatsapp||c.phone||'Sin WhatsApp'}`.trim()}));}
@@ -245,7 +246,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   if(!this.canEdit)return;
   const employeeId=String(value??'');
   for(const item of group.items)for(const stage of item.stages)stage.employee_id=employeeId;
-  this.touch();this.validateNewItem();
+  this.touch();
 }
   groupDuration(group:PetGroup):number{return group.items.reduce((total,item)=>total+(item.planned_duration_minutes??item.duration_minutes??0),0);}
   groupTotalPrice(group:PetGroup):string{
@@ -287,8 +288,10 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   const limaDay=((day+6)%7)+1;
   if(limaDay<1||limaDay>6){this.newItemError.set('El local solo abre de lunes a sábado.');return;}
   if(!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(time)){this.newItemError.set('Indica una hora de inicio válida.');return;}
-  const emp=this.groupEmployeeId(group);
-  if(!emp){this.newItemError.set('Selecciona un trabajador.');return;}
+  const assigned = this.current()
+    ? group.items.every(item => item.stages.length && item.stages.every(stage => !!stage.employee_id))
+    : !!this.groupEmployeeId(group);
+  if(!assigned){this.newItemError.set('Selecciona un trabajador.');return;}
   if(group.items.some(item=>item.service_id&&!item.id&&(item.quoting||item.duration_minutes<=0)))return;
   if(group.items.some(item=>item.service_id&&!item.id&&item.duration_minutes>0&&!item.quoting&&(!/^\d+(?:\.\d{1,2})?$/.test(item.price)||
     (item.service_id===this.nailCutServiceId&&Number(item.price)!==Number(item.min_price))||
@@ -352,7 +355,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   for(const item of live)if(!next.includes(item))this.automaticStarts.delete(item.key);
   const first=all.findIndex(item=>live.includes(item));
   this.items.set([...all.slice(0,first).filter(item=>!live.includes(item)),...next,...all.slice(first).filter(item=>!live.includes(item))]);
-  this.reflowPet(group.pet_id);this.touch();this.validateNewItem();
+  this.reflowPet(group.pet_id);this.touch();
   for(const item of added)void this.quote(item);
  }
  setEmployee(item:DraftItem,index:number,value:string|number|null):void{item.stages[index].employee_id=String(value??'');this.touch();}
@@ -364,7 +367,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   return this.dateFormatter.format(new Date(`${date}T12:00:00Z`));
  }
  itemTime(item:DraftItem):string{return item.start.split('T')[1]??'';}
- setItemTime(item:DraftItem,time:string):void{const date=this.itemDate(item);if(!date){this.formError.set('Selecciona un día en el calendario.');return;}this.resetNewPlannedEnd();item.start=`${date}T${time}`;this.reflowPet(item.pet_id);this.touch();this.validateNewItem();}
+ setItemTime(item:DraftItem,time:string):void{const date=this.itemDate(item);if(!date){this.formError.set('Selecciona un día en el calendario.');return;}this.resetNewPlannedEnd();item.start=`${date}T${time}`;this.reflowPet(item.pet_id);this.touch();}
  private newItem(petId:string,start:string):DraftItem{return {key:crypto.randomUUID(),pet_id:petId,service_id:'',pet_name:this.pets().find(p=>p.id===petId)?.name??'',service_name:'',price:'0',max_price:'0',duration_minutes:0,specialist:false,notes:'',weight_kg_at_visit:null,start,stages:[{stage:'SERVICE',employee_id:this.suggestedEmployeeId,minutes:null}],quoting:false,quoteRevision:0};}
  addItem():void{
   if(!this.canEdit||!this.clientId||this.petGroups().length>0)return;
@@ -393,7 +396,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
  }
  setItemPrice(item:DraftItem,value:string|number):void{
   if(!this.canEdit||item.id||item.service_id===this.nailCutServiceId)return;
-  item.price=String(value);this.formError.set('');this.touch();this.items.update(rows=>[...rows]);this.validateNewItem();
+  item.price=String(value);this.touch();
  }
  split(item:DraftItem,enabled:boolean):void{
   if(!this.canEdit)return;
@@ -495,7 +498,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    const start=`${date}T${this.scheduleStartTime}`;
    const adjusted=planDraftItems([{...ordered[0],start},...ordered.slice(1)],`${date}T${this.plannedEndTime}`,null);
    const saved=await this.appointments.save(appointmentInput(this.clientId,this.notes,adjusted),a);
-   this.current.set(saved);this.items.set(saved.items.map(draftItem));this.scheduleStartTime=this.itemTimeFromInstant(saved.starts_at);this.plannedEndTime=this.itemTimeFromInstant(saved.ends_at);this.notice.set('Horario actualizado.');this.formRevision++;this.savedFormRevision=this.formRevision;await this.loadRange();
+   this.current.set(saved);this.items.set(saved.items.map(draftItem));this.scheduleStartTime=this.itemTimeFromInstant(saved.starts_at);this.plannedEndTime=this.itemTimeFromInstant(saved.ends_at);this.validateNewItem();this.notice.set('Horario actualizado.');this.formRevision++;this.savedFormRevision=this.formRevision;await this.loadRange();
   }
   catch(error){this.adjustError.set(workError(error));}finally{this.pending.set(false);}
  }

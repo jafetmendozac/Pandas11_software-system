@@ -619,4 +619,25 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(c.current()).toBeNull(); expect(c.notes).toBe('Nueva');
   expect(f.nativeElement.textContent).not.toContain('Cargando ficha');
  });
+ it('permite editar solo la nota y comprobar disponibilidad en una ficha recién abierta', async () => {
+  const f=await fixture(); const c=f.componentInstance;
+  await c.openAppointment('a'); f.detectChanges();
+  expect(c.newItemValid()).toBeTrue();
+  c.notes='Nota actualizada'; c.touch(); f.detectChanges();
+  const buttons=[...(f.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('form button')];
+  for(const label of ['Editar cita','Comprobar disponibilidad']){
+   expect(buttons.find(button=>button.textContent?.trim()===label)?.disabled).toBeFalse();
+  }
+  await c.save();
+  expect(api.save.calls.mostRecent().args[0].client_notes).toBe('Nota actualizada');
+  c.openNew(); expect(c.newItemValid()).toBeFalse();
+ });
+ it('valida las asignaciones por etapa en una cita ya creada con relevo', async () => {
+  const f=await fixture(); const c=f.componentInstance;
+  await c.openAppointment('a');
+  const item=c.items()[0];
+  item.stages=[{stage:'BATH', employee_id:'e', minutes:30}, {stage:'CUT', employee_id:'otro', minutes:30}];
+  c.touch(); expect(c.newItemValid()).toBeTrue();
+  c.setEmployee(item,1,null); expect(c.newItemValid()).toBeFalse();
+ });
 });

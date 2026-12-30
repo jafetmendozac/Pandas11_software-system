@@ -212,6 +212,7 @@
           }
           @if(items().length){}
         </fieldset>
+        @if(current() && canEdit && newItemError()){<p role="alert" class="text-sm text-error-700 dark:text-error-400">{{ newItemError() }}</p>}
         @if(formError()){<p role="alert" class="rounded-lg border border-error-200 bg-error-50 p-3 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400">{{ formError() }}</p>}
         @if(availabilitySummary()){
           <p role="status" [class]="availabilitySummary().startsWith('No disponible') ? 'rounded-lg border border-error-200 bg-error-50 p-3 text-sm text-error-700 dark:border-error-500/30 dark:bg-error-500/10 dark:text-error-400' : 'rounded-lg border border-success-200 bg-success-50 p-3 text-sm text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-400'">{{ availabilitySummary() }}</p>
