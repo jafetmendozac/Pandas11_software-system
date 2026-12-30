@@ -194,7 +194,7 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
   this.notice.set('');this.newPlannedEndEdited=false;this.newPlannedEndTime='';this.detailRevision++;this.detailLoading.set(false);this.automaticStarts.clear();this.removedItems.clear();this.detailFailed.set(false);this.current.set(null);this.clientId='';this.notes='';this.internalNotes='';this.internalLoaded=false;this.cancelReason='';this.items.set([]);this.suggestedStart=start||this.nextStart();this.suggestedEmployeeId=employeeId;this.touch();this.isOpen.set(true);
  }
  async openAppointment(id:string):Promise<void>{
-  if(this.pending())return;this.notice.set('');this.adjustError.set('');const revision=++this.detailRevision;this.automaticStarts.clear();this.removedItems.clear();this.formRevision++;this.checking.set(false);this.checks.set({});this.detailFailed.set(false);this.clientId='';this.notes='';this.internalNotes='';this.detailLoading.set(true);this.formError.set('');this.isOpen.set(true);this.current.set(null);this.items.set([]);this.internalLoaded=false;
+  if(this.pending())return;this.notice.set('');this.adjustError.set('');const revision=++this.detailRevision;this.automaticStarts.clear();this.removedItems.clear();this.formRevision++;this.resetAvailability();this.detailFailed.set(false);this.clientId='';this.notes='';this.internalNotes='';this.detailLoading.set(true);this.formError.set('');this.isOpen.set(true);this.current.set(null);this.items.set([]);this.internalLoaded=false;
   try{
    const a=await this.appointments.get(id);if(revision!==this.detailRevision)return;
    this.current.set(a);this.scheduleStartTime=this.itemTimeFromInstant(a.starts_at);this.plannedEndTime=this.itemTimeFromInstant(a.ends_at);this.clientId=a.client_id;this.notes=a.client_notes??'';this.cancelReason='';this.items.set(a.items.map(draftItem));this.checks.set({});this.savedFormRevision=this.formRevision;
@@ -202,7 +202,7 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
    if(this.authorization.has('appointment_internal.read')){const note=await this.appointments.internal(id);if(revision===this.detailRevision){this.internalNotes=note?.notes??'';this.internalLoaded=true;}}
   }catch(error){if(revision===this.detailRevision){this.detailFailed.set(true);this.formError.set(workError(error));}}finally{if(revision===this.detailRevision)this.detailLoading.set(false);}
  }
- close():void{if(this.pending())return;this.detailRevision++;this.detailLoading.set(false);this.formRevision++;this.isOpen.set(false);this.checking.set(false);}
+ close():void{if(this.pending())return;this.detailRevision++;this.detailLoading.set(false);this.formRevision++;this.isOpen.set(false);this.resetAvailability();}
  touch():void{this.formRevision++;this.formError.set('');this.checks.set({});this.availabilitySummary.set('');this.checking.set(false);this.items.update(rows=>[...rows]);this.validateNewItem();}
  changeClient():void{this.resetNewPlannedEnd();this.automaticStarts.clear();this.removedItems.clear();this.items.set([]);this.touch();}
  filteredPets():Pet[]{return this.pets().filter(p=>p.client_id===this.clientId);}
@@ -554,7 +554,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
   const a=this.current();if(!a||this.pending()||!this.authorization.has(target==='CANCELLED'?'appointments.cancel':'appointments.status'))return;
   if(this.detailLoading() || this.hasUnsavedChanges) return;
   this.formError.set('');this.pending.set(true);
-  try{const saved=await this.appointments.transition(a,target,this.cancelReason);this.automaticStarts.clear();this.removedItems.clear();this.current.set(saved);this.items.set(saved.items.map(draftItem));this.notes=saved.client_notes??'';this.savedFormRevision=++this.formRevision;this.checks.set({});await this.loadRange();}
+  try{const saved=await this.appointments.transition(a,target,this.cancelReason);this.automaticStarts.clear();this.removedItems.clear();this.current.set(saved);this.items.set(saved.items.map(draftItem));this.notes=saved.client_notes??'';this.savedFormRevision=++this.formRevision;this.resetAvailability();await this.loadRange();}
   catch(error){this.formError.set(workError(error));}finally{this.pending.set(false);}
  }
  async saveInternal():Promise<void>{

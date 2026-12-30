@@ -694,4 +694,14 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   c.editSchedule('plannedEndTime','09:30'); await pending;
   expect(c.availabilitySummary()).toBe(''); expect(c.checks()).toEqual({});
  });
+ it('no arrastra la aprobación de disponibilidad al consultar otra cita', async () => {
+  const c=(await fixture()).componentInstance;
+  await c.openAppointment('a'); await c.checkAvailability();
+  expect(c.availabilitySummary()).toContain('Disponibilidad comprobada');
+  c.close(); api.get.and.resolveTo({...appointment,id:'b',client_id:'otro'});
+  await c.openAppointment('b');
+  expect(c.availabilitySummary()).toBe('');
+  expect(c.checks()).toEqual({});
+  expect(api.availability).toHaveBeenCalledTimes(1);
+ });
 });

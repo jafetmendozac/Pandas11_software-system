@@ -142,3 +142,7 @@ F4-02 y F4-11 (RN-13, RN-15). Se valida al cargar y modificar los campos. Probad
 ## 2026-12-30 · validar la fecha de Lima sin depender del huso del navegador
 
 F4-07 (RN-01). La validación toma el día de la semana de la fecha civil con Temporal. Se probaron lunes, domingo y una fecha inexistente. Pasaron las 49 pruebas de Agenda en Chrome Headless con la configuración local y con TZ=Europe/Madrid.
+
+### Revisión del 30 de diciembre de 2026
+
+F4-11 y RN-03. Chrome Headless comprobó que cerrar una cita y abrir otra elimina el visto bueno y no dispara consultas de disponibilidad para la segunda.
