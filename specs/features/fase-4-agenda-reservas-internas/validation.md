@@ -146,3 +146,7 @@ F4-07 (RN-01). La validación toma el día de la semana de la fecha civil con Te
 ### Revisión del 30 de diciembre de 2026
 
 F4-11 y RN-03. Chrome Headless comprobó que cerrar una cita y abrir otra elimina el visto bueno y no dispara consultas de disponibilidad para la segunda.
+
+### Revisión del 30 de diciembre de 2026
+
+F4-10 y F4-11. Chrome Headless verificó la edición simultánea de una nota comunicable y una interna. La ficha permanece abierta, la nota privada queda fuera de la petición general y su guardado utiliza la nueva versión.

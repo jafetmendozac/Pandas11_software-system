@@ -241,6 +241,9 @@
         </section>
         @if(authorization.has('appointment_internal.read')){
           <section class="space-y-3 border-t border-gray-200 pt-4 dark:border-gray-700"><h3 class="font-semibold">Observaciones internas (solo personal autorizado)</h3>
+            @if(internalChanged){
+              <p role="status" class="text-sm text-warning-800 dark:text-warning-400">Observación interna sin guardar. Guárdala por separado antes de cerrar.</p>
+            }
             <app-text-area ariaLabel="Observaciones internas" placeholder="Añade una observación interna" [value]="internalNotes" [readOnly]="!authorization.has('appointment_internal.manage') || pending() || !internalLoaded" (valueChange)="internalNotes=$event" />
             @if(authorization.has('appointment_internal.manage')){<button type="button" [disabled]="pending() || !internalLoaded" (click)="saveInternal()" class="rounded-lg border border-gray-300 px-4 py-2 dark:border-gray-700">Guardar observación interna</button>}
           </section>

@@ -704,4 +704,20 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   expect(c.checks()).toEqual({});
   expect(api.availability).toHaveBeenCalledTimes(1);
  });
+ it('mantiene abierta la nota interna al guardar otros cambios y usa la nueva versión', async () => {
+  const f=await fixture(); const c=f.componentInstance;
+  await c.openAppointment('a');
+  c.notes='Pública'; c.touch(); c.internalNotes='Solo personal';
+  const updated={...appointment,client_notes:'Pública',version:2};
+  api.save.and.resolveTo(updated); await c.save(); f.detectChanges();
+  expect(c.isOpen()).toBeTrue(); expect(c.internalChanged).toBeTrue();
+  expect(f.nativeElement.textContent).toContain('Observación interna sin guardar');
+  expect(JSON.stringify(api.save.calls.first().args[0])).not.toContain('Solo personal');
+  expect(api.saveInternal).not.toHaveBeenCalled();
+  await c.transition('COMPLETED'); expect(api.transition).not.toHaveBeenCalled();
+  api.saveInternal.and.resolveTo({...updated,version:3});
+  await c.saveInternal();
+  expect(api.saveInternal).toHaveBeenCalledOnceWith(updated,'Solo personal');
+  expect(c.hasUnsavedChanges).toBeFalse();
+ });
 });

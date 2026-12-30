@@ -57,6 +57,10 @@ readonly money=decimalLabel;readonly label=limaDateTime;readonly statuses=STATUS
 readonly newItemError=signal('');readonly newItemValid=signal(false);
 readonly availabilitySummary=signal('');
 plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=false;clientId='';notes='';internalNotes='';internalLoaded=false;cancelReason='';employeeFilter='';statusFilter:AppointmentStatus|''='';search='';
+ private savedInternalNotes = '';
+ get internalChanged(): boolean {
+  return this.internalLoaded && this.internalNotes !== this.savedInternalNotes;
+ }
  private revision=0;private formRevision=0;private savedFormRevision=0;private detailRevision=0;private rangeFrom='';private rangeUntil='';private suggestedStart='';private suggestedEmployeeId='';
  private readonly dateFormatter=new Intl.DateTimeFormat('es-PE',{dateStyle:'full',timeZone:'UTC'});
  private readonly automaticStarts=new Set<string>();
@@ -199,7 +203,7 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
    const a=await this.appointments.get(id);if(revision!==this.detailRevision)return;
    this.current.set(a);this.scheduleStartTime=this.itemTimeFromInstant(a.starts_at);this.plannedEndTime=this.itemTimeFromInstant(a.ends_at);this.clientId=a.client_id;this.notes=a.client_notes??'';this.cancelReason='';this.items.set(a.items.map(draftItem));this.checks.set({});this.savedFormRevision=this.formRevision;
    this.validateNewItem();
-   if(this.authorization.has('appointment_internal.read')){const note=await this.appointments.internal(id);if(revision===this.detailRevision){this.internalNotes=note?.notes??'';this.internalLoaded=true;}}
+   if(this.authorization.has('appointment_internal.read')){const note=await this.appointments.internal(id);if(revision===this.detailRevision){this.internalNotes=note?.notes??'';this.savedInternalNotes=this.internalNotes;this.internalLoaded=true;}}
   }catch(error){if(revision===this.detailRevision){this.detailFailed.set(true);this.formError.set(workError(error));}}finally{if(revision===this.detailRevision)this.detailLoading.set(false);}
  }
  close():void{if(this.pending())return;this.detailRevision++;this.detailLoading.set(false);this.formRevision++;this.isOpen.set(false);this.resetAvailability();}
@@ -489,7 +493,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    const items=customized&&group?this.plannedItemsForNewEnd(group):this.items();
    const payload=appointmentInput(this.clientId,this.notes,items);this.pending.set(true);
    const a=customized?await this.appointments.createWithPlannedEnd(payload,chosenEnd!):await this.appointments.save(payload,this.current());
-   if(wasNew){this.internalLoaded=this.authorization.has('appointment_internal.read');this.internalNotes='';}
+   if(wasNew){this.internalLoaded=this.authorization.has('appointment_internal.read');this.internalNotes='';this.savedInternalNotes='';}
    this.automaticStarts.clear(); this.removedItems.clear();
    this.current.set(a); this.items.set(a.items.map(draftItem));
    this.savedFormRevision = ++this.formRevision;
@@ -499,6 +503,10 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
    // HUC-04. El segundo guardado debe usar la versión devuelta por el primero.
    if (keepSchedule && this.scheduleChanged) {
     this.notice.set('Cambios de la cita guardados. Revisa las horas y pulsa «Guardar horario» para confirmarlas.');
+    return;
+   }
+   if (this.internalChanged) {
+    this.notice.set('Cita actualizada. Pulsa «Guardar observación interna» para conservar también la nota privada.');
     return;
    }
    this.notice.set(wasNew?'Cita creada correctamente.':'Cita actualizada correctamente.');
@@ -548,7 +556,7 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
     this.plannedEndTime !== this.itemTimeFromInstant(a.ends_at));
  }
  get hasUnsavedChanges(): boolean {
-  return this.formChanged || this.scheduleChanged;
+  return this.formChanged || this.scheduleChanged || this.internalChanged;
  }
  async transition(target:AppointmentStatus):Promise<void>{
   const a=this.current();if(!a||this.pending()||!this.authorization.has(target==='CANCELLED'?'appointments.cancel':'appointments.status'))return;
@@ -560,7 +568,13 @@ setGroupEmployee(group:PetGroup,value:string|number|null):void{
  async saveInternal():Promise<void>{
   const a=this.current();if(!a||this.pending()||!this.internalLoaded||!this.authorization.has('appointment_internal.manage'))return;
   this.formError.set('');this.pending.set(true);
-  try{this.current.set(await this.appointments.saveInternal(a,this.internalNotes));await this.loadRange();}
+  try {
+   const notes = this.internalNotes;
+   this.current.set(await this.appointments.saveInternal(a, notes));
+   this.savedInternalNotes = notes;
+   this.notice.set('Observación interna guardada.');
+   await this.loadRange();
+  }
   catch(error){this.formError.set(workError(error));}finally{this.pending.set(false);}
  }
 }
