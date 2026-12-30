@@ -39,14 +39,20 @@ import { PersonalizedTable, TableColumn, TableRow } from '../../tables/basic-tab
       @if (authorization.has('internal.read')) {
         <h4 class="font-medium">Notas internas · solo personal autorizado</h4>
         <p class="text-sm">Incluye aquí detalles de alergias y antecedentes internos. Esta nota no es visible para el cliente.</p>
-        <label class="block">Observaciones internas
-          <textarea [(ngModel)]="notes" [readOnly]="archived || saving || !authorization.has('internal.manage')"
-            class="mt-2 min-h-28 w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-800 dark:text-white"></textarea>
-        </label>
-        @if (!archived && authorization.has('internal.manage')) {
-          <button type="button" (click)="saveNotes()" [disabled]="saving" class="rounded-lg bg-brand-500 px-4 py-2 text-white disabled:opacity-50">Guardar nota interna</button>
+        @if (noteError) {
+          <p role="alert">{{ noteError }}</p>
+          <button type="button" class="rounded-lg border border-gray-300 px-4 py-2 disabled:opacity-50 dark:border-gray-700"
+            (click)="refreshNotes()" [disabled]="refreshingNotes">Actualizar nota interna</button>
+        } @else if (notesLoaded) {
+          <label class="block">Observaciones internas
+            <textarea [(ngModel)]="notes" [readOnly]="archived || saving || !authorization.has('internal.manage')"
+              class="mt-2 min-h-28 w-full rounded-lg border border-gray-300 p-3 dark:border-gray-700 dark:bg-gray-800 dark:text-white"></textarea>
+          </label>
+          @if (!archived && authorization.has('internal.manage')) {
+            <button type="button" (click)="saveNotes()" [disabled]="saving" class="rounded-lg bg-brand-500 px-4 py-2 text-white disabled:opacity-50">Guardar nota interna</button>
+          }
+          @if (notice) { <p role="status">{{ notice }}</p> }
         }
-        @if (notice) { <p role="status">{{ notice }}</p> }
       }
     }
   </section>`,
@@ -73,6 +79,9 @@ export class RecordDetailsComponent implements OnChanges {
     notice = '';
     notes = '';
     private noteExists = false;
+    notesLoaded = false;
+    refreshingNotes = false;
+    noteError = '';
     dewormings: Deworming[] = [];
     historyError = '';
     refreshingHistory = false;
@@ -89,6 +98,9 @@ export class RecordDetailsComponent implements OnChanges {
         this.notice = '';
         this.notes = '';
         this.noteExists = false;
+        this.notesLoaded = false;
+        this.refreshingNotes = false;
+        this.noteError = '';
         this.dewormings = [];
         this.historyError = '';
         this.refreshingHistory = false;
@@ -96,37 +108,42 @@ export class RecordDetailsComponent implements OnChanges {
             this.loading = false;
             return;
         }
+        await Promise.all([this.refreshDewormings(), this.refreshNotes()]);
+        if (revision === this.revision) {
+            this.loading = false;
+            this.cdr.markForCheck();
+        }
+    }
+    async refreshNotes(): Promise<void> {
+        const id = this.pet?.id ?? this.client?.id;
+        if (!id || this.refreshingNotes || this.notesLoaded || !this.authorization.has('internal.read')) return;
+        const revision = this.revision;
+        this.refreshingNotes = true;
         try {
-            const [dewormings, note] = await Promise.all([
-                this.pet ? this.service.dewormings(id) : Promise.resolve([]),
-                this.authorization.has('internal.read') ? this.service.note(this.pet ? 'pet' : 'client', id) : Promise.resolve(null),
-            ]);
-            if (revision !== this.revision)
-                return;
-            this.dewormings = dewormings;
+            const note = await this.service.note(this.pet ? 'pet' : 'client', id);
+            if (revision !== this.revision) return;
             this.noteExists = !!note;
             this.notes = note?.notes ?? '';
-        }
-        catch (error) {
+            this.notesLoaded = true;
+            this.noteError = '';
+        } catch {
             if (revision === this.revision)
-                this.error = error instanceof Error ? error.message : 'No se pudieron cargar antecedentes.';
-        }
-        finally {
-            if (revision === this.revision)
-                this.loading = false;
+                this.noteError = 'No se pudo consultar la nota interna. Actualízala antes de editar.';
+        } finally {
+            if (revision === this.revision) this.refreshingNotes = false;
             this.cdr.markForCheck();
         }
     }
     readonly saveDeworming = async (row: TableRow, mode: 'create' | 'update' | 'delete'): Promise<void> => {
-        if (this.historyError || this.refreshingHistory) throw new Error('Actualiza el historial antes de registrar otra desparasitación.');
+        if (this.loading || this.historyError || this.refreshingHistory) throw new Error('Actualiza el historial antes de registrar otra desparasitación.');
         if (!this.pet || this.archived || !this.authorization.has('dewormings.manage') || mode === 'delete')
             throw new Error('Operación no permitida.');
         const id = this.pet.id, revision = this.revision;
         await this.service.saveDeworming(id, row, mode === 'update');
         // La escritura ya se confirmó. Cerrar el formulario incluso si la lectura falla.
-        if (revision === this.revision) await this.refreshDewormings();
+        if (revision === this.revision) await this.refreshDewormings(true);
     };
-    async refreshDewormings(): Promise<void> {
+    async refreshDewormings(afterSave = false): Promise<void> {
         if (!this.pet || this.refreshingHistory) return;
         const revision = this.revision;
         this.refreshingHistory = true;
@@ -138,7 +155,9 @@ export class RecordDetailsComponent implements OnChanges {
             }
         } catch {
             if (revision === this.revision)
-                this.historyError = 'Desparasitación guardada. Actualiza el historial para consultar los registros.';
+                this.historyError = afterSave
+                    ? 'Desparasitación guardada. Actualiza el historial para consultar los registros.'
+                    : 'No se pudo consultar el historial de desparasitaciones. Actualízalo antes de registrar.';
         } finally {
             if (revision === this.revision) this.refreshingHistory = false;
             this.cdr.markForCheck();
@@ -146,7 +165,8 @@ export class RecordDetailsComponent implements OnChanges {
     }
     async saveNotes(): Promise<void> {
         const id = this.pet?.id ?? this.client?.id;
-        if (!id || this.saving || this.archived || !this.authorization.has('internal.manage'))
+        if (!id || !this.notesLoaded || this.saving || this.archived ||
+            !this.authorization.has('internal.read') || !this.authorization.has('internal.manage'))
             return;
         const revision = this.revision;
         const kind = this.pet ? 'pet' : 'client';

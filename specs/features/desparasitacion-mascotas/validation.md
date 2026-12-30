@@ -27,3 +27,7 @@ No hubo inspección visual manual ni despliegue remoto. La migración histórica
 ### Revisión del 30 de diciembre de 2026
 
 DM-01, DM-A01 y F1-09. Se simuló un fallo del historial después de guardar en Chrome Headless. Se retiró el formulario hasta actualizar el historial y se verificó una única escritura.
+
+## Errores de carga inicial de antecedentes
+
+DM-01 y F1-09. ChromeHeadless, 16/16 entre antecedentes y fichas de cliente y mascota. Si falta el historial, la nota existente conserva su texto y se actualiza en lugar de insertarse. Si falla la nota, el historial sigue disponible y no se permite editarla hasta leerla. Cada sección reintenta solo su consulta sin perder la otra edición.

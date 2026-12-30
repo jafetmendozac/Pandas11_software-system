@@ -49,6 +49,45 @@ describe('RecordDetailsComponent: separación de información', () => {
     expect(records.saveNote).not.toHaveBeenCalled();
     expect(fixture.nativeElement.querySelector('textarea').readOnly).toBeTrue();
   });
+  it('conserva la nota existente y bloquea el alta si falla la primera consulta del historial', async () => {
+    permissions = ['internal.read', 'internal.manage', 'dewormings.manage'];
+    records.dewormings.and.rejectWith(new Error('Sin respuesta'));
+    const fixture = TestBed.createComponent(RecordDetailsComponent);
+    fixture.componentRef.setInput('pet', {id:'pet'});
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const c = fixture.componentInstance;
+    // ngModel escribe en el textarea después de crear la sección de notas.
+    await fixture.whenStable();
+    expect(fixture.nativeElement.querySelector('textarea').value).toBe('Detalle reservado');
+    expect(fixture.nativeElement.querySelector('app-personalized-table')).toBeNull();
+    expect(c.historyError).not.toContain('guardada');
+    await expectAsync(c.saveDeworming({}, 'create')).toBeRejected();
+    expect(records.saveDeworming).not.toHaveBeenCalled();
+    c.notes = 'Nueva nota';
+    records.dewormings.and.resolveTo([]);
+    await c.refreshDewormings();
+    await c.saveNotes();
+    expect(records.saveNote).toHaveBeenCalledOnceWith('pet','pet','Nueva nota',true);
+    expect(records.note).toHaveBeenCalledTimes(1);
+  });
+  it('mantiene el historial y evita insertar una nota antes de poder leerla', async () => {
+    permissions = ['internal.read', 'internal.manage'];
+    records.note.and.rejectWith(new Error('Sin respuesta'));
+    const fixture = TestBed.createComponent(RecordDetailsComponent);
+    fixture.componentRef.setInput('pet', {id:'pet'});
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges();
+    const c = fixture.componentInstance;
+    expect(fixture.nativeElement.querySelector('app-personalized-table')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
+    await c.saveNotes();
+    expect(records.saveNote).not.toHaveBeenCalled();
+    records.note.and.resolveTo({notes:'Anterior'});
+    await c.refreshNotes();
+    expect(c.notes).toBe('Anterior');
+    expect(records.dewormings).toHaveBeenCalledTimes(1);
+    c.notes = 'Corrección'; await c.saveNotes();
+    expect(records.saveNote).toHaveBeenCalledOnceWith('pet','pet','Corrección',true);
+  });
   it('reintenta solo la lectura cuando una desparasitación ya se guardó', async () => {
     permissions = ['dewormings.manage'];
     const fixture = TestBed.createComponent(RecordDetailsComponent);
