@@ -21,13 +21,22 @@ export class CajaComponent {
   readonly sessions=signal<CashSession[]>([]); readonly hasOpen=signal(false);
   readonly error=signal(''); readonly busy=signal(false);
   page=1; total=0; sessionPage=1; sessionTotal=0; opening='0'; counted=''; amount=''; reason=''; source:'MANUAL_IN'|'MANUAL_OUT'='MANUAL_IN';
-  pendingOpen:string|null=null; pendingMove:CashMovementInput|null=null;
+  pendingOpen:string|null=null;
+  private readonly pendingMoves = new Map<string, CashMovementInput>();
+  get pendingMove(): CashMovementInput | null {
+    return this.pendingMoves.get(this.session()?.id ?? '') ?? null;
+  }
+  hasPendingMove(id: string): boolean { return this.pendingMoves.has(id); }
   constructor(){void this.load();}
   message(e:unknown){return (e as {message?:string})?.message||'No se pudo completar la operación.';}
   validMoney(value:string,positive=false){return /^\d+(\.\d{1,2})?$/.test(value)&&Number.isFinite(Number(value))&&(!positive||Number(value)>0);}
   private selectSession(session: CashSession | null): void {
     if (session?.status !== 'OPEN' || session.id !== this.session()?.id) {
       this.counted = '';
+      const pending = session && this.pendingMoves.get(session.id);
+      this.source = pending?.source ?? 'MANUAL_IN';
+      this.amount = pending?.amount ?? '';
+      this.reason = pending?.reason ?? '';
     }
     this.session.set(session);
   }
@@ -48,12 +57,33 @@ export class CajaComponent {
   async open(){if(this.busy()||!this.auth.has('cash.open'))return;if(!this.validMoney(this.opening)){this.error.set('Indica un fondo inicial válido en PEN.');return;}
     this.pendingOpen ??= crypto.randomUUID();this.busy.set(true);this.error.set('');try{await this.api.openCash(this.opening,this.pendingOpen);this.pendingOpen=null;await this.load();}
     catch(e){if((e as {code?:string}).code?.match(/^(22|23|40|42)/))this.pendingOpen=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
-  async record(){const s=this.session();if(!s||this.busy()||!this.auth.has('cash.move'))return;
-    if(!this.validMoney(this.amount,true)||!this.reason.trim()||this.reason.trim().length>500){this.error.set('Indica importe positivo y motivo (máximo 500 caracteres).');return;}
-    this.pendingMove ??={session_id:s.id,source:this.source,amount:this.amount,reason:this.reason.trim(),request_id:crypto.randomUUID()};
-    this.busy.set(true);this.error.set('');try{await this.api.recordCash(this.pendingMove);this.pendingMove=null;this.amount='';this.reason='';await this.load(s.id);}
-    catch(e){if((e as {code?:string}).code?.match(/^(22|23|40|42)/))this.pendingMove=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
-  async close(){const s=this.session();if(s?.status!=='OPEN'||this.busy()||!this.auth.has('cash.close'))return;
+  async record(): Promise<void> {
+    const s = this.session();
+    if (!s || this.busy() || !this.auth.has('cash.move')) return;
+    let input = this.pendingMoves.get(s.id);
+    if (!input) {
+      if (s.status !== 'OPEN') return;
+      if (!this.validMoney(this.amount, true) || !this.reason.trim() || this.reason.trim().length > 500) {
+        this.error.set('Indica importe positivo y motivo (máximo 500 caracteres).');
+        return;
+      }
+      input = {session_id:s.id, source:this.source, amount:this.amount, reason:this.reason.trim(), request_id:crypto.randomUUID()};
+      this.pendingMoves.set(s.id, input);
+    }
+    this.busy.set(true); this.error.set('');
+    try {
+      await this.api.recordCash(input);
+      this.pendingMoves.delete(s.id);
+      if (this.session()?.id === s.id) {
+        this.amount = ''; this.reason = '';
+        await this.load(s.id);
+      }
+    } catch (e) {
+      if ((e as {code?:string}).code?.match(/^(22|23|40|42)/)) this.pendingMoves.delete(s.id);
+      this.error.set(this.message(e));
+    } finally { this.busy.set(false); }
+  }
+  async close(){const s=this.session();if(s?.status!=='OPEN'||this.pendingMove||this.busy()||!this.auth.has('cash.close'))return;
     if(!this.validMoney(this.counted)){this.error.set('Indica el efectivo contado en PEN.');return;}
     this.busy.set(true);this.error.set('');try{this.selectSession(await this.api.closeCash(s,this.counted));this.hasOpen.set(false);await this.movements();await this.loadSessions(this.sessionPage);}
     catch(e){this.error.set(this.message(e));}finally{this.busy.set(false);}}

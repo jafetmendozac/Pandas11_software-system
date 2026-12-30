@@ -56,4 +56,23 @@ describe('Caja',()=>{
     component.session.set(open);component.amount='2';component.reason=' ';component.source='MANUAL_OUT';
     await component.record();expect(api.recordCash).not.toHaveBeenCalled();
   });
+  it('impide cerrar con un movimiento incierto y conserva el reintento solo en su caja', async () => {
+    api.cashOverview.and.resolveTo(open); await component.load();
+    component.amount = '8'; component.reason = 'Cambio'; component.counted = '18';
+    api.recordCash.and.rejectWith(new Error('Sin respuesta'));
+    await component.record();
+    const original = api.recordCash.calls.first().args[0];
+    await component.close(); expect(api.closeCash).not.toHaveBeenCalled();
+    api.cashOverview.and.resolveTo({...open, id:'otra'}); await component.load();
+    expect(component.pendingMove).toBeNull();
+    expect(component.amount).toBe(''); expect(component.reason).toBe('');
+    await component.record(); expect(api.recordCash).toHaveBeenCalledTimes(1);
+    api.cashOverview.and.resolveTo({...open, status:'CLOSED'}); await component.load();
+    expect(component.amount).toBe('8');
+    api.recordCash.and.rejectWith({code:'22023',message:'Caja cerrada'});
+    await component.record();
+    expect(api.recordCash.calls.mostRecent().args[0]).toEqual(original);
+    expect(component.pendingMove).toBeNull();
+    await component.record(); expect(api.recordCash).toHaveBeenCalledTimes(2);
+  });
 });
