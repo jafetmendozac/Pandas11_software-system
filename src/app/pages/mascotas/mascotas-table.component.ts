@@ -196,8 +196,13 @@ export class MascotasTableComponent implements OnInit {
             this.cdr.markForCheck();
         }
     }
-    async toggleArchive(): Promise<void> { this.archived = !this.archived; if (this.petsTable)
-        this.petsTable.currentPage = 1; await this.loadPets({ ...this.query, page: 1 }); }
+    async toggleArchive(): Promise<void> {
+        this.tableData = [];
+        this.total = 0;
+        this.archived = !this.archived;
+        if (this.petsTable) this.petsTable.currentPage = 1;
+        await this.loadPets({ ...this.query, page: 1 });
+    }
     selectPet(row: TableRow): void {
         const pet = row as Pet;
         void this.router.navigate(['/mascotas', pet.id], { queryParams: { q: this.query.search || undefined, page: this.query.page, archived: this.archived ? '1' : undefined } });

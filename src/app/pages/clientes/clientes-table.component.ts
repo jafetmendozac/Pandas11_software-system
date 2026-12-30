@@ -139,8 +139,13 @@ export class ClientesTableComponent implements OnInit {
             this.cdr.markForCheck();
         }
     }
-    async toggleArchive(): Promise<void> { this.archived = !this.archived; if (this.clientsTable)
-        this.clientsTable.currentPage = 1; await this.loadClients({ ...this.query, page: 1 }); }
+    async toggleArchive(): Promise<void> {
+        this.tableData = [];
+        this.total = 0;
+        this.archived = !this.archived;
+        if (this.clientsTable) this.clientsTable.currentPage = 1;
+        await this.loadClients({ ...this.query, page: 1 });
+    }
     readonly saveClient = async (row: TableRow, mode: 'create' | 'update' | 'delete'): Promise<void> => {
         if (this.selfService || this.archived || !this.authorization.has('clients.manage'))
             throw new Error('Operación no permitida.');

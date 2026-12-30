@@ -51,4 +51,24 @@ describe('MascotasTableComponent: formulario', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/mascotas', 'pet-1'], { queryParams: { q: 'Luna', page: 2, archived: undefined } });
   });
+  it('retira las filas archivadas antes de habilitar edición aunque falle la carga de activos', async () => {
+    const search = jasmine.createSpy().and.resolveTo({rows:[{id:'archivado'}], total:1});
+    TestBed.configureTestingModule({providers:[
+      provideRouter([]),
+      {provide: AuthorizationService, useValue: {has: () => true}},
+      {provide: ClientesService, useValue: {getAll: async () => []}},
+      {provide: PetBreedsService, useValue: {getAll: async () => []}},
+      {provide: MascotasService, useValue: {search}},
+    ]});
+    const component = TestBed.createComponent(MascotasTableComponent).componentInstance;
+    await component.toggleArchive();
+    expect(component.tableData.length).toBe(1);
+    search.and.rejectWith(new Error('Sin conexión'));
+    const pending = component.toggleArchive();
+    expect(component.tableData).toEqual([]);
+    await pending;
+    expect(component.archived).toBeFalse();
+    expect(component.total).toBe(0);
+    expect(component.errorMessage).toContain('Sin conexión');
+  });
 });

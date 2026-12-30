@@ -24,4 +24,23 @@ describe('ClientesTableComponent: ficha por ruta', () => {
 
     expect(navigate).toHaveBeenCalledWith(['/clientes', 'client-1'], { queryParams: { q: 'Lucía', page: 2, archived: undefined } });
   });
+  it('retira las filas archivadas antes de habilitar edición aunque falle la carga de activos', async () => {
+    const search = jasmine.createSpy().and.resolveTo({rows:[{id:'archivado'}], total:1});
+    TestBed.configureTestingModule({providers:[
+      provideRouter([]),
+      {provide: AuthorizationService, useValue: {has: () => true}},
+      {provide: ProfilesService, useValue: {getAll: async () => []}},
+      {provide: ClientesService, useValue: {search}},
+    ]});
+    const component = TestBed.createComponent(ClientesTableComponent).componentInstance;
+    await component.toggleArchive();
+    expect(component.tableData.length).toBe(1);
+    search.and.rejectWith(new Error('Sin conexión'));
+    const pending = component.toggleArchive();
+    expect(component.tableData).toEqual([]);
+    await pending;
+    expect(component.archived).toBeFalse();
+    expect(component.total).toBe(0);
+    expect(component.errorMessage).toContain('Sin conexión');
+  });
 });

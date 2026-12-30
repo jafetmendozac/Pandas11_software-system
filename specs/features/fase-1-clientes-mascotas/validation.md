@@ -90,3 +90,7 @@ Intento posterior al reporte del usuario: se añadió un pie `sticky` al área d
 Corrección tras capturas del usuario: el pie `sticky` se superponía a campos y la prueba anterior no comprobaba el último campo. El formulario separa ahora un contenedor `<div>` desplazable para los campos y un pie de acciones fuera de él; el `fieldset` conserva la deshabilitación de controles durante el guardado. La prueba focalizada comprueba con 24 campos que el último input llega a quedar sobre el pie y que Guardar/Cancelar están visibles; 10/10 pasaron con ChromeHeadless configurado a 375 × 667 px y 10/10 con el viewport habitual. `npm run build` pasó con la advertencia CSS previa de `inicio.component.css`; `git diff --check` pasó. La revisión visual con el navegador/dispositivo del usuario sigue pendiente.
 
 Corrección de regresión del 2026-11-13: el contenedor exterior del modal limita y oculta su desbordamiento, el formulario tiene altura máxima de viewport y el bloque de campos vuelve a ser el único elemento desplazable; el pie de acciones permanece visible. La prueba focalizada pasó 10/10 y la suite Angular completa 201/201. Build y tipos de pruebas correctos. No hubo inspección visual manual.
+
+### Revisión del 30 de diciembre de 2026
+
+F1-08 y UI-05. Se verificó en Chrome Headless que ambos listados descartan las filas y el total del archivo al regresar a activos, incluso si la consulta falla. Se conserva el control de permisos.
