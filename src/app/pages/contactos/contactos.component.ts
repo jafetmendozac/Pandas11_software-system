@@ -5,8 +5,11 @@ import { PageBreadcrumbComponent } from '../../shared/components/common/page-bre
 import { ComponentCardComponent } from '../../shared/components/common/component-card/component-card.component';
 import { CustomSelectComponent, CustomSelectOption } from '../../shared/components/form/custom-select/custom-select.component';
 import { AuthorizationService } from '../../shared/services/authorization.service';
-import { ContactCandidate, ContactChannel, ContactKind, ContactQueueService, ContactResult, ConsentSource } from '../../shared/services/contact-queue.service';
+import { TabRequest, rejectedRequest } from '../../shared/services/tab-request';
+import { ContactAttemptInput, ContactCandidate, ContactChannel, ContactKind, ContactQueueService, ContactResult, ConsentSource } from '../../shared/services/contact-queue.service';
 import { limaDateTime } from '../../shared/services/work-calendar.service';
+
+type PendingAttempt = Omit<ContactAttemptInput, 'requestId'> & {request_id: string};
 
 @Component({
   standalone: true,
@@ -45,7 +48,9 @@ export class ContactosComponent implements OnDestroy {
   note = '';
   source: ConsentSource = 'VERBAL';
   consentOpen = false;
-  pendingRequest: string | null = null;
+  private readonly attempts = new TabRequest<PendingAttempt>('contacto');
+  private pendingAttempt: PendingAttempt | null = null;
+  get pendingRequest(): string | null { return this.pendingAttempt?.request_id ?? null; }
   private revision = 0;
   private trigger: HTMLElement | null = null;
   private readonly contactDateFormatter = new Intl.DateTimeFormat('es-PE', {
@@ -89,8 +94,21 @@ export class ContactosComponent implements OnDestroy {
     this.note = '';
     this.source = 'VERBAL';
     this.consentOpen = false;
-    this.pendingRequest = null;
     this.error.set(''); this.success.set('');
+    if (!this.auth.hasInSelectedRole('contacts.record')) return;
+    try {
+      const saved = this.attempts.read(this.key(row))?.input;
+      if (!saved) return;
+      if (saved.client !== row.client_id || saved.appointment !== row.appointment_id || saved.kind !== row.kind) {
+        throw new Error('El registro pendiente no corresponde al contacto seleccionado.');
+      }
+      this.pendingAttempt = saved;
+      this.channel = saved.channel;
+      this.result = saved.result;
+      this.note = saved.note;
+    } catch (e) {
+      this.error.set(this.message(e));
+    }
   }
   closePanel(): void {
     if (this.busy() || this.pendingRequest) return;
@@ -146,15 +164,23 @@ export class ContactosComponent implements OnDestroy {
     const row = this.selected;
     if (!row || this.busy() || !this.auth.hasInSelectedRole('contacts.record')) return;
     if (!this.result) { this.error.set('Selecciona el resultado del contacto.'); return; }
-    if (this.result !== 'SKIPPED' && this.channel === 'WHATSAPP' && !row.whatsapp_allowed) { this.error.set('No hay consentimiento vigente para WhatsApp.'); return; }
-    if (this.result !== 'SKIPPED' && this.channel === 'PHONE' && !row.phone?.trim()) { this.error.set('Falta un teléfono para llamar.'); return; }
+    if (!this.pendingAttempt && this.result !== 'SKIPPED' && this.channel === 'WHATSAPP' && !row.whatsapp_allowed) { this.error.set('No hay consentimiento vigente para WhatsApp.'); return; }
+    if (!this.pendingAttempt && this.result !== 'SKIPPED' && this.channel === 'PHONE' && !row.phone?.trim()) { this.error.set('Falta un teléfono para llamar.'); return; }
     if (this.note.length > 500) { this.error.set('La nota admite hasta 500 caracteres.'); return; }
-    this.pendingRequest ??= crypto.randomUUID();
+    const scope = this.key(row);
+    const input = this.pendingAttempt ?? {
+      client: row.client_id, appointment: row.appointment_id, kind: row.kind,
+      channel: this.channel, result: this.result, note: this.note, request_id: crypto.randomUUID(),
+    };
     this.busy.set(true); this.error.set(''); this.success.set('');
     try {
-      await this.service.record({client: row.client_id, appointment: row.appointment_id, kind: row.kind,
-        channel: this.channel, result: this.result, note: this.note, requestId: this.pendingRequest});
-      this.pendingRequest = null;
+      this.attempts.save(input, scope);
+      this.pendingAttempt = input;
+      // Solo registra el resultado. La RPC reconoce reintentos y valida el consentimiento si es un alta.
+      const {request_id, ...attempt} = input;
+      await this.service.record({...attempt, requestId: request_id});
+      this.attempts.clear(input, scope);
+      this.pendingAttempt = null;
       this.result = '';
       this.note = '';
       this.selected = null;
@@ -164,9 +190,12 @@ export class ContactosComponent implements OnDestroy {
       this.restoreTriggerFocus();
     } catch (e) {
       const code = (e as {code?: string} | null)?.code;
-      if (code === '23505' || code === '22023' || code === '42501') {
+      if (!this.pendingAttempt) {
+        this.error.set(this.message(e));
+      } else if (rejectedRequest(e)) {
         // La RPC rechazó la operación. Solo una respuesta incierta exige repetir el mismo envío.
-        this.pendingRequest = null;
+        this.attempts.clear(input, scope);
+        this.pendingAttempt = null;
         if (code === '23505') {
           await this.load(this.page);
           if (!this.selected) this.restoreTriggerFocus();

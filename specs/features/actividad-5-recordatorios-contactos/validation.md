@@ -75,3 +75,7 @@ RC-04 y RN-38. Chrome Headless verificó que al revocar se retira WhatsApp de la
 ### Revisión del 30 de diciembre de 2026
 
 RN-39, RC-05 y RC-06. En Chrome Headless se simuló un intento sin respuesta ya registrado seguido de una consulta fallida. Se comprobó un solo envío y la apertura de un formulario limpio para un intento posterior.
+
+## Reintento manual tras recarga
+
+RC05 y RN-39. ChromeHeadless, 12/12 en ContactosComponent. Sin respuesta conserva UUID, canal, resultado y nota para el mismo usuario, tipo de contacto y cita, sin copiar campos de teléfono ni abrir WhatsApp. La RPC sigue validando permisos y consentimiento antes de crear registros.

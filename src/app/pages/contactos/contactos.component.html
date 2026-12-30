@@ -82,7 +82,7 @@
                 <p class="text-sm text-gray-500 dark:text-gray-400">Teléfono</p>
                 <p class="font-medium">{{row.phone || 'Sin número registrado'}}</p>
               </div>
-              @if (whatsappUrl(row); as link) {
+              @if (!pendingRequest && whatsappUrl(row); as link) {
                 <a [href]="link" target="_blank" rel="noopener noreferrer"
                   class="inline-flex rounded-lg bg-brand-500 px-4 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700">Abrir WhatsApp</a>
               }
@@ -111,7 +111,7 @@
                 <label class="block text-sm font-medium">Nota opcional
                   <textarea name="note" [(ngModel)]="note" [class]="field" maxlength="500" rows="2" [disabled]="busy() || !!pendingRequest"></textarea>
                 </label>
-                @if (pendingRequest) { <p role="status" class="text-sm">Resultado anterior sin confirmar. Reintenta este registro o recarga la lista para comprobarlo.</p> }
+                @if (pendingRequest) { <p role="status" class="text-sm">Resultado anterior sin confirmar. Reintentar comprueba el registro sin volver a contactar al cliente.</p> }
                 <button type="submit" class="w-full rounded-lg bg-brand-500 px-4 py-3 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50"
                   [disabled]="busy() || !result">{{pendingRequest ? 'Reintentar registro' : 'Guardar resultado'}}</button>
               </form>

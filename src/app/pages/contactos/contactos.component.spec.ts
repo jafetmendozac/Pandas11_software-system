@@ -24,6 +24,7 @@ describe('Lista por contactar', () => {
     TestBed.configureTestingModule({ providers: [
       provideRouter([]),
       { provide: AuthorizationService, useValue: {
+        validatedUserId: 'contacto-test',
         has: (code: string) => permissions.includes(code),
         hasInSelectedRole: (code: string) => permissions.includes(code),
       } },
@@ -41,6 +42,33 @@ describe('Lista por contactar', () => {
     expect(component.whatsappUrl(row)).toBeNull();
     expect((fixture.nativeElement as HTMLElement).querySelector('a[href^="https://wa.me/"]')).toBeNull();
     expect((fixture.nativeElement as HTMLElement).textContent).not.toContain('Registrar consentimiento');
+  });
+
+  const storageKey = 'pandas11:contacto:contacto-test:APPOINTMENT_REMINDER:appointment-1';
+  afterEach(() => sessionStorage.removeItem(storageKey));
+
+  it('recupera Sin respuesta tras recargar sin guardar números ni repetir el contacto', async () => {
+    const first = TestBed.createComponent(ContactosComponent).componentInstance;
+    first.choose({...row, whatsapp_allowed:true});
+    first.result = 'NO_ANSWER';
+    first.note = 'Revisar por la tarde';
+    record.and.rejectWith(new Error('Red'));
+    await first.saveAttempt();
+    expect(sessionStorage.getItem(storageKey)).not.toContain(row.phone!);
+    const fixture = TestBed.createComponent(ContactosComponent);
+    const recovered = fixture.componentInstance;
+    recovered.choose({...row, appointment_id:'otra'});
+    expect(recovered.pendingRequest).toBeNull();
+    recovered.choose(row);
+    fixture.detectChanges();
+    expect(recovered.result).toBe('NO_ANSWER');
+    expect(recovered.note).toBe(first.note);
+    expect(record).toHaveBeenCalledTimes(1);
+    expect(fixture.nativeElement.querySelector('a[href^="https://wa.me/"]')).toBeNull();
+    record.and.resolveTo(undefined);
+    await recovered.saveAttempt();
+    expect(record.calls.argsFor(1)).toEqual(record.calls.argsFor(0));
+    expect(sessionStorage.getItem(storageKey)).toBeNull();
   });
 
   it('reintenta una respuesta incierta con el mismo identificador', async () => {
