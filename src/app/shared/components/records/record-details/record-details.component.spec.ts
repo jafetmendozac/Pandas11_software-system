@@ -67,4 +67,22 @@ describe('RecordDetailsComponent: separación de información', () => {
     expect(component.historyError).toBe('');
     expect(records.saveDeworming).toHaveBeenCalledTimes(1);
   });
+  for (const kind of ['client', 'pet'] as const) {
+    it('actualiza la primera nota de ' + kind + ' sin depender de una recarga posterior', async () => {
+      permissions = ['internal.read', 'internal.manage'];
+      records.note.and.resolveTo(null);
+      const fixture = TestBed.createComponent(RecordDetailsComponent);
+      fixture.componentRef.setInput(kind, {id:'registro'});
+      fixture.detectChanges(); await fixture.whenStable();
+      const c = fixture.componentInstance;
+      records.note.and.rejectWith(new Error('Sin conexión'));
+      c.notes = 'Primera'; await c.saveNotes();
+      c.notes = 'Segunda'; await c.saveNotes();
+      expect(records.saveNote.calls.allArgs()).toEqual([
+        [kind, 'registro', 'Primera', false], [kind, 'registro', 'Segunda', true],
+      ]);
+      expect(records.note).toHaveBeenCalledTimes(1);
+      expect(c.error).toBe('');
+    });
+  }
 });

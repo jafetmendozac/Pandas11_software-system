@@ -1,7 +1,7 @@
 import { ChangeDetectorRef, Component, Input, OnChanges, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthorizationService } from '../../../services/authorization.service';
-import { RecordsService, InternalNote, Deworming } from '../../../services/records.service';
+import { RecordsService, Deworming } from '../../../services/records.service';
 import { Client } from '../../../services/clientes.service';
 import { Pet } from '../../../services/mascotas.service';
 import { PersonalizedTable, TableColumn, TableRow } from '../../tables/basic-tables/personalize-table/personalized-table.component';
@@ -71,7 +71,7 @@ export class RecordDetailsComponent implements OnChanges {
     error = '';
     notice = '';
     notes = '';
-    note: InternalNote | null = null;
+    private noteExists = false;
     dewormings: Deworming[] = [];
     historyError = '';
     refreshingHistory = false;
@@ -87,7 +87,7 @@ export class RecordDetailsComponent implements OnChanges {
         this.error = '';
         this.notice = '';
         this.notes = '';
-        this.note = null;
+        this.noteExists = false;
         this.dewormings = [];
         this.historyError = '';
         this.refreshingHistory = false;
@@ -103,7 +103,7 @@ export class RecordDetailsComponent implements OnChanges {
             if (revision !== this.revision)
                 return;
             this.dewormings = dewormings;
-            this.note = note;
+            this.noteExists = !!note;
             this.notes = note?.notes ?? '';
         }
         catch (error) {
@@ -153,10 +153,10 @@ export class RecordDetailsComponent implements OnChanges {
         this.error = '';
         this.notice = '';
         try {
-            await this.service.saveNote(kind, id, this.notes, !!this.note);
-            const note = await this.service.note(kind, id);
+            // saveNote verifica la fila devuelta por la escritura, sin depender de una segunda consulta.
+            await this.service.saveNote(kind, id, this.notes, this.noteExists);
             if (revision === this.revision) {
-                this.note = note;
+                this.noteExists = true;
                 this.notice = 'Nota guardada.';
             }
         }
