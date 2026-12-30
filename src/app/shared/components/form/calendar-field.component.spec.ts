@@ -18,6 +18,12 @@ describe('Calendario compartido', () => {
     return { fixture, root, control, changed };
   }
 
+  it('muestra los meses en español y empieza la semana en lunes', () => {
+    const {root} = open('date', '2026-04-10');
+    expect(root.querySelector('.cur-month')?.textContent?.trim()).toBe('Abril');
+    expect(root.querySelector('.flatpickr-weekday')?.textContent?.trim()).toBe('Lun');
+  });
+
   it('respeta el último mes permitido y conserva el año al retroceder', () => {
     const {fixture, root, changed} = open('month', '2026-04', '2026-05');
     expect(root.querySelectorAll<HTMLButtonElement>('[aria-pressed]')[5].disabled).toBeTrue();

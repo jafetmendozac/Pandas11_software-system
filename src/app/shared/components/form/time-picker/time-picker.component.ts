@@ -1,7 +1,7 @@
 
 import { Component, Input, Output, EventEmitter, ElementRef, ViewChild, SimpleChanges } from '@angular/core';
 import flatpickr from 'flatpickr';
-import { Spanish } from 'flatpickr/dist/l10n/es';
+import { Spanish } from 'flatpickr/dist/esm/l10n/es';
 
 @Component({
   selector: 'app-time-picker',

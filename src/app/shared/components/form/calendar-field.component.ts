@@ -1,7 +1,7 @@
 import { Component, ElementRef, EventEmitter, HostListener, Injector, Input, OnDestroy, Output, ViewChild, afterNextRender, forwardRef, inject, signal } from '@angular/core';
 import { ControlValueAccessor, NG_VALUE_ACCESSOR } from '@angular/forms';
 import flatpickr from 'flatpickr';
-import { Spanish } from 'flatpickr/dist/l10n/es';
+import { Spanish } from 'flatpickr/dist/esm/l10n/es';
 import { AnchoredPanelDirective } from './anchored-panel.directive';
 
 type CalendarMode = 'date' | 'time' | 'datetime-local' | 'month';

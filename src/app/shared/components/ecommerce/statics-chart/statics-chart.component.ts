@@ -1,4 +1,4 @@
-import { Spanish } from 'flatpickr/dist/l10n/es';
+import { Spanish } from 'flatpickr/dist/esm/l10n/es';
 
 import { AfterViewInit, Component, ElementRef, ViewChild } from '@angular/core';
 import flatpickr from 'flatpickr';

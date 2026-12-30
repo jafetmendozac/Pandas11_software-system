@@ -12,8 +12,12 @@ Revisión local del 29 de diciembre de 2026. Se usaron datos sintéticos y la cu
 ## Comprobaciones técnicas
 
 - Suite Angular en Chrome Headless con 276 pruebas aprobadas. En una ejecución previa falló el gesto táctil de Agenda. La repetición completa y las 43 pruebas de Agenda ejecutadas por separado pasaron. No se cambió la lógica de gestos.
-- Compilación de producción correcta. Persisten las advertencias de RouterLink en la configuración de panfletos, el presupuesto CSS de Inicio y el módulo CommonJS del idioma español de Flatpickr.
+- La compilación inicial terminó con advertencias sobre RouterLink en la configuración de panfletos, el presupuesto CSS de Inicio y el módulo CommonJS del idioma español de Flatpickr.
 - TypeScript, compilación de plantillas y revisión de espacios de Git correctas. La inspección de plantillas descartó select, datalist, details, controles directos de calendario y confirmaciones del navegador. Las casillas, opciones y archivos mantienen elementos HTML semánticos con interfaz personalizada.
 - Chrome con anchos de 1360, 390 y 375 píxeles, temas claro y oscuro y editor de Productos en RTL. Se corrigió la anchura excesiva del encabezado accesible de la tabla de horarios y se verificó el ancho final de 1360 píxeles. Las vistas de ejemplo se revisaron en código y compilación. No se verificaron dispositivos físicos, otros navegadores ni lectores de pantalla.
 
 Se conservan el selector de archivos del sistema, las reglas de negocio y los contratos existentes. Sin dependencias nuevas, consultas adicionales, migraciones ni cambios en producción.
+
+## Calendario en español — 2026-12-30
+
+CA2. Los cuatro componentes que usan la traducción española de Flatpickr importan su versión ESM. La declaración local reutiliza los tipos distribuidos con el paquete. Las estadísticas de la compilación de producción solo incluyen `flatpickr/dist/esm/l10n/es.js` para ese idioma. Una prueba del calendario comprueba el mes «Abril» y el lunes como primer día de la semana. No se modificaron las dependencias ni la lista de excepciones CommonJS.
