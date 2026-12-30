@@ -17,8 +17,7 @@
 
       searchPlaceholder="Nombre, teléfono, WhatsApp o documento..."
       detailsLabel="Consultar ficha y mascotas"
-      #clientsTable
-      [serverTotal]="total" (queryChanged)="loadClients($event)"
+      [serverTotal]="total" [currentPage]="query.page" [searchTerm]="query.search" (queryChanged)="loadClients($event)"
       [saveAction]="saveClient"
       [allowCreate]="!selfService && !archived && authorization.has('clients.manage')"
       [allowEdit]="!selfService && !archived && authorization.has('clients.manage')"

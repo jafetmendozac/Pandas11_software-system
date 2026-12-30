@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit, ViewChild, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { ComponentCardComponent } from '../../shared/components/common/component-card/component-card.component';
 import { PageBreadcrumbComponent } from '../../shared/components/common/page-breadcrumb/page-breadcrumb.component';
@@ -17,8 +17,6 @@ export class MascotasTableComponent implements OnInit {
     private readonly route = inject(ActivatedRoute);
     private readonly clients = inject(ClientesService);
     private readonly petBreeds = inject(PetBreedsService);
-    @ViewChild('petsTable')
-    petsTable?: PersonalizedTable;
     tableData: Pet[] = [];
     total = 0;
     archived = false;
@@ -200,7 +198,6 @@ export class MascotasTableComponent implements OnInit {
         this.tableData = [];
         this.total = 0;
         this.archived = !this.archived;
-        if (this.petsTable) this.petsTable.currentPage = 1;
         await this.loadPets({ ...this.query, page: 1 });
     }
     selectPet(row: TableRow): void {
@@ -227,8 +224,6 @@ export class MascotasTableComponent implements OnInit {
         await (mode === 'create' ? this.pets.create(row) : mode === 'update' ? this.pets.update(row) : this.pets.remove(row));
         if (mode !== 'update') {
             this.query = { ...this.query, page: 1 };
-            if (this.petsTable)
-                this.petsTable.currentPage = 1;
         }
         await this.loadPets();
         await this.reloadBreedOptions();

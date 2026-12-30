@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, Input, ViewChild, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, Input, OnInit, inject } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { PageBreadcrumbComponent } from '../../shared/components/common/page-breadcrumb/page-breadcrumb.component';
 import { ComponentCardComponent } from '../../shared/components/common/component-card/component-card.component';
@@ -13,8 +13,6 @@ import { AuthorizationService } from '../../shared/services/authorization.servic
 export class ClientesTableComponent implements OnInit {
     @Input()
     selfService = false;
-    @ViewChild('clientsTable')
-    clientsTable?: PersonalizedTable;
     readonly authorization = inject(AuthorizationService);
     private readonly cdr = inject(ChangeDetectorRef);
     private readonly clients = inject(ClientesService);
@@ -143,7 +141,6 @@ export class ClientesTableComponent implements OnInit {
         this.tableData = [];
         this.total = 0;
         this.archived = !this.archived;
-        if (this.clientsTable) this.clientsTable.currentPage = 1;
         await this.loadClients({ ...this.query, page: 1 });
     }
     readonly saveClient = async (row: TableRow, mode: 'create' | 'update' | 'delete'): Promise<void> => {
@@ -152,8 +149,6 @@ export class ClientesTableComponent implements OnInit {
         await (mode === 'create' ? this.clients.create(row) : mode === 'update' ? this.clients.update(row) : this.clients.remove(row));
         if (mode !== 'update') {
             this.query = { ...this.query, page: 1 };
-            if (this.clientsTable)
-                this.clientsTable.currentPage = 1;
         }
         await this.loadClients();
     };

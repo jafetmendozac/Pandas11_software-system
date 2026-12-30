@@ -106,3 +106,7 @@ F1-03 y UI-04. Al crear una mascota desde la página 2 se comprobó en Chrome He
 ### Revisión del 30 de diciembre de 2026
 
 F1-06 y F1-09. Pruebas en Chrome Headless para notas de cliente y mascota. Después de insertar y verificar la fila devuelta, la segunda edición usa actualización sin depender de otra consulta.
+
+### Revisión del 30 de diciembre de 2026
+
+UI-03, UI-04 y F1-03. Chrome Headless verificó el regreso a la página 2 del archivo de clientes y mascotas con filtro. Al pasar a la página 3 se mantuvieron la búsqueda y el modo de consulta.

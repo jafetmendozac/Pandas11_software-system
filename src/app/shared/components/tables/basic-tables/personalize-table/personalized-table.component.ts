@@ -83,7 +83,7 @@ export class PersonalizedTable {
 
   @Input() currentPage = 1;
   itemsPerPage = 10;
-  searchTerm = '';
+  @Input() searchTerm = '';
   isFormOpen = false;
   editingIndex: number | null = null;
   formData: TableRow = {};
