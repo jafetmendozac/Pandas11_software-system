@@ -1,4 +1,5 @@
 import { Injectable, inject } from '@angular/core';
+import { rejectedRequest } from './tab-request';
 import { SupabaseService } from './supabase.service';
 
 const BUCKET = 'pet-photos';
@@ -36,9 +37,17 @@ export class PetPhotosService {
     if (uploadError)
       throw uploadError;
     const { data, error: updateError } = await this.supabase.from('pets').update({ photo_url: path }).eq('id', petId).select('photo_url').single();
-    if (updateError || !data) {
-      await this.supabase.storage.from(BUCKET).remove([path]);
-      throw updateError ?? new Error('No se guardó la foto de la mascota.');
+    if (updateError || data?.photo_url !== path) {
+      if (rejectedRequest(updateError)) {
+        await this.supabase.storage.from(BUCKET).remove([path]);
+        throw updateError;
+      }
+      // Una respuesta perdida puede llegar antes de que la escritura sea visible.
+      // Solo una confirmación positiva permite retirar la foto anterior.
+      const current = await this.supabase.from('pets').select('photo_url').eq('id', petId).single();
+      if (current.error || current.data?.photo_url !== path) {
+        throw new Error('No se pudo confirmar la foto. Recarga la ficha antes de volver a subirla.');
+      }
     }
     if (previousPath && previousPath !== path) {
       const { error } = await this.supabase.storage.from(BUCKET).remove([previousPath]);

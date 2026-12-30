@@ -114,3 +114,9 @@ UI-03, UI-04 y F1-03. Chrome Headless verificó el regreso a la página 2 del ar
 ### Revisión del 30 de diciembre de 2026
 
 UI-03 y RN-44. Se comparte la traducción de los cinco tamaños en fichas internas y del cliente. Chrome Headless comprobó la presentación de Grande - extra en la ficha de mascota.
+
+## Fotos privadas posteriores a la fase inicial
+
+La exclusión de Storage en el alcance inicial es histórica. La migración 20261106130000 ya habilitó fotos privadas de mascotas. Conforme a F1-09, ante un resultado incierto se relee pets.photo_url con la política de lectura vigente. Solo se retira la foto previa tras confirmar la nueva. Un rechazo SQL definitivo permite limpiar la carga rechazada. Si la lectura tampoco confirma, ambas rutas se conservan para evitar pérdida de datos y se pide recargar la ficha.
+
+ChromeHeadless, 7/7 entre servicio y ficha con Storage simulado. Sin cambios en RLS ni archivos reales.
