@@ -37,6 +37,7 @@ export class ClientDetailComponent implements OnInit {
     page: this.route.snapshot.queryParamMap.get('page') ?? undefined,
     archived: this.route.snapshot.queryParamMap.get('archived') ?? undefined,
   };
+  private petsRevision = 0;
   private petQuery: PageQuery = { search: '', page: 1, size: 10 };
   petColumns: TableColumn[] = [
     { key: 'photo_signed_url', label: 'Foto', editable: false, display: 'image', hideHeader: true },
@@ -82,18 +83,25 @@ export class ClientDetailComponent implements OnInit {
   async loadPets(query = this.petQuery): Promise<void> {
     if (!this.client)
       return;
+    const revision = ++this.petsRevision;
     this.petQuery = query;
     this.petsLoading = true;
     this.petsError = '';
     try {
       const result = await this.pets.search(query, this.archived, this.client.id);
+      if (revision !== this.petsRevision) return;
       this.petsRows = result.rows;
       this.petsTotal = result.total;
     } catch (error) {
+      if (revision !== this.petsRevision) return;
+      this.petsRows = [];
+      this.petsTotal = 0;
       this.petsError = error instanceof Error ? error.message : 'No se pudieron cargar las mascotas.';
     } finally {
-      this.petsLoading = false;
-      this.cdr.markForCheck();
+      if (revision === this.petsRevision) {
+        this.petsLoading = false;
+        this.cdr.markForCheck();
+      }
     }
   }
 

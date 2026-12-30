@@ -94,3 +94,7 @@ Corrección de regresión del 2026-11-13: el contenedor exterior del modal limit
 ### Revisión del 30 de diciembre de 2026
 
 F1-08 y UI-05. Se verificó en Chrome Headless que ambos listados descartan las filas y el total del archivo al regresar a activos, incluso si la consulta falla. Se conserva el control de permisos.
+
+### Revisión del 30 de diciembre de 2026
+
+F1-03 y UI-04. En Chrome Headless la búsqueda de Luna finalizó después de buscar Max. Se mantuvieron la fila y el total de Max.

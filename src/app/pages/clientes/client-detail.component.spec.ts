@@ -62,4 +62,22 @@ describe('ClientDetailComponent', () => {
     expect(fixture.nativeElement.textContent).toContain('El cliente no existe o no tienes permiso para verlo.');
     expect(fixture.nativeElement.textContent).not.toContain('Datos de contacto y preferencias del cliente');
   });
+  it('conserva la búsqueda más reciente aunque la respuesta de Luna llegue después de Max', async () => {
+    const search = jasmine.createSpy().and.resolveTo({rows:[],total:0});
+    TestBed.overrideProvider(ActivatedRoute, {useValue:route('c')});
+    TestBed.overrideProvider(ClientesService, {useValue:{get:async()=>({id:'c'})}});
+    TestBed.overrideProvider(MascotasService, {useValue:{search}});
+    TestBed.overrideProvider(PetBreedsService, {useValue:{getAll:async()=>[]}});
+    const component = TestBed.createComponent(ClientDetailComponent).componentInstance;
+    await component.ngOnInit();
+    let finish!: (value: unknown) => void;
+    search.and.returnValue(new Promise(resolve => finish = resolve));
+    const slow = component.loadPets({search:'Luna',page:1,size:10});
+    search.and.resolveTo({rows:[{name:'Max'}],total:1});
+    await component.loadPets({search:'Max',page:1,size:10});
+    finish({rows:[{name:'Luna'}], total:2}); await slow;
+    expect(component.petsRows[0].name).toBe('Max');
+    expect(component.petsTotal).toBe(1);
+    expect(component.petsLoading).toBeFalse();
+  });
 });
