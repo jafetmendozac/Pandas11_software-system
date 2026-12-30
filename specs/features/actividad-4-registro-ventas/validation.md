@@ -73,3 +73,7 @@ RV-02, RV-09 y RN-49. Chrome Headless verificó que al pasar de elegir o cambiar
 ## Recuperación del borrador
 
 RV08, RN-19 y RN-49. ChromeHeadless, 31/31 en VentasComponent. Nueva venta recupera un envío incierto con el mismo UUID y las líneas originales. La vista recuerda nombre, fecha y totales sin copiar notas de la cita. Solo la acción manual vuelve a enviar la solicitud.
+
+## Venta de mostrador desde el teléfono
+
+RV-08, RN-19 y RN-49. El formulario con un artículo largo medía 266 px dentro de 252. Ahora utiliza los 228 px interiores disponibles a 320 px. En los diez anchos de prueba todos los botones y campos se mantienen dentro del formulario. Se comprobó la selección de cliente en RTL y modo oscuro. Pasaron 34 pruebas de VentasComponent, incluidas cantidades y subtotal al quitar un producto concreto.

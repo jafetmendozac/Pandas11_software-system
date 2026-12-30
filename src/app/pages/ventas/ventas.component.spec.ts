@@ -178,6 +178,25 @@ describe('Registro de ventas', () => {
   expect(component.optionSearch).toBe('Max');
   expect(api.completedAppointmentsForClient.calls.mostRecent().args).toEqual(['client','Max',2,10]);
  });
+ it('identifica qué artículo se quita y mantiene las demás unidades del borrador', async () => {
+   const fixture = TestBed.createComponent(VentasComponent);
+   const view = fixture.componentInstance;
+   fixture.detectChanges();
+   view.start();
+   await fixture.whenStable();
+   const first = {id:'a',name:'Arnés de paseo con una presentación muy larga',price:'7.20',quantity:4,active:true} as Product;
+   const second = {...first,id:'b',name:'Pelota'};
+   view.add(first); view.add(second); view.add(second);
+   fixture.detectChanges();
+   const buttons = [...(fixture.nativeElement as HTMLElement).querySelectorAll('button')];
+   const remove = buttons.find(b => b.getAttribute('aria-label') === 'Quitar ' + first.name)!;
+   remove.click();
+   fixture.detectChanges();
+   expect(view.lines.map(l => l.product_id)).toEqual(['b']);
+   expect(view.previewTotal(view.lines)).toBe('S/ 14.40');
+   expect(view.counter).toBeTrue();
+ });
+
  it('vende sin crear un cliente, con unidades y centavos exactos',async()=>{
    component.start();
    expect(component.counter).toBeTrue();
