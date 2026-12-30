@@ -191,7 +191,7 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
  }
  openNew(start?:string,employeeId=''):void{
   if(!this.authorization.has('appointments.manage')||this.pending()||this.optionsLoading())return;
-  this.notice.set('');this.newPlannedEndEdited=false;this.newPlannedEndTime='';this.detailRevision++;this.automaticStarts.clear();this.removedItems.clear();this.detailFailed.set(false);this.current.set(null);this.clientId='';this.notes='';this.internalNotes='';this.internalLoaded=false;this.cancelReason='';this.items.set([]);this.suggestedStart=start||this.nextStart();this.suggestedEmployeeId=employeeId;this.touch();this.isOpen.set(true);
+  this.notice.set('');this.newPlannedEndEdited=false;this.newPlannedEndTime='';this.detailRevision++;this.detailLoading.set(false);this.automaticStarts.clear();this.removedItems.clear();this.detailFailed.set(false);this.current.set(null);this.clientId='';this.notes='';this.internalNotes='';this.internalLoaded=false;this.cancelReason='';this.items.set([]);this.suggestedStart=start||this.nextStart();this.suggestedEmployeeId=employeeId;this.touch();this.isOpen.set(true);
  }
  async openAppointment(id:string):Promise<void>{
   if(this.pending())return;this.notice.set('');this.adjustError.set('');const revision=++this.detailRevision;this.automaticStarts.clear();this.removedItems.clear();this.formRevision++;this.checking.set(false);this.checks.set({});this.detailFailed.set(false);this.clientId='';this.notes='';this.internalNotes='';this.detailLoading.set(true);this.formError.set('');this.isOpen.set(true);this.current.set(null);this.items.set([]);this.internalLoaded=false;
@@ -201,7 +201,7 @@ plannedEndTime='';scheduleStartTime='';newPlannedEndTime='';newPlannedEndEdited=
    if(this.authorization.has('appointment_internal.read')){const note=await this.appointments.internal(id);if(revision===this.detailRevision){this.internalNotes=note?.notes??'';this.internalLoaded=true;}}
   }catch(error){if(revision===this.detailRevision){this.detailFailed.set(true);this.formError.set(workError(error));}}finally{if(revision===this.detailRevision)this.detailLoading.set(false);}
  }
- close():void{if(this.pending())return;this.detailRevision++;this.formRevision++;this.isOpen.set(false);this.checking.set(false);}
+ close():void{if(this.pending())return;this.detailRevision++;this.detailLoading.set(false);this.formRevision++;this.isOpen.set(false);this.checking.set(false);}
  touch():void{this.formRevision++;this.formError.set('');this.checks.set({});this.availabilitySummary.set('');this.checking.set(false);this.items.update(rows=>[...rows]);}
  changeClient():void{this.resetNewPlannedEnd();this.automaticStarts.clear();this.removedItems.clear();this.items.set([]);this.touch();}
  filteredPets():Pet[]{return this.pets().filter(p=>p.client_id===this.clientId);}

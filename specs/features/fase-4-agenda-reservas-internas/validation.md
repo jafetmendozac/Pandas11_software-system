@@ -130,3 +130,7 @@ Validación: 30/30 pruebas focalizadas de agenda, modelos y selectores; 21/21 pr
 ## 2026-12-30 · proteger las ediciones antes de finalizar o cancelar
 
 F4-08 y F4-11 (RN-13, RN-15). Tanto los botones como la acción impiden cambiar de estado con modificaciones pendientes del formulario o el horario. Probados ambos casos y la transición sin borrador. Pasaron las 44 pruebas de Agenda en Chrome Headless.
+
+## 2026-12-30 · liberar la carga de ficha al abrir una cita nueva
+
+F4-11 (RN-13). El cierre y el alta reinician la carga y descartan respuestas antiguas. Una ficha resuelta tarde conserva el formulario nuevo y sus notas. Pasaron las 45 pruebas de Agenda en Chrome Headless.

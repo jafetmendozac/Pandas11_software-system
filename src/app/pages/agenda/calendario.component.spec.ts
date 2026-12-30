@@ -606,4 +606,17 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   api.transition.and.resolveTo({...appointment,status:'COMPLETED'});
   await c.transition('COMPLETED'); expect(api.transition).toHaveBeenCalledTimes(1);
  });
+ it('permite crear al cerrar una ficha que sigue cargando e ignora la respuesta tardía', async () => {
+  const f=await fixture(); const c=f.componentInstance;
+  let finish!: (value: Appointment) => void;
+  api.get.and.returnValue(new Promise(resolve=>finish=resolve));
+  const pending=c.openAppointment('a');
+  expect(c.detailLoading()).toBeTrue();
+  c.close(); c.openNew(); c.notes='Nueva'; f.detectChanges();
+  expect(c.detailLoading()).toBeFalse();
+  expect(f.nativeElement.querySelector('app-modal form')).not.toBeNull();
+  finish(appointment); await pending; f.detectChanges();
+  expect(c.current()).toBeNull(); expect(c.notes).toBe('Nueva');
+  expect(f.nativeElement.textContent).not.toContain('Cargando ficha');
+ });
 });
