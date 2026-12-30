@@ -159,7 +159,18 @@ export class ContactosComponent implements OnDestroy {
       await this.load(this.page);
       if (!this.selected) this.restoreTriggerFocus();
     } catch (e) {
-      this.error.set(`${this.message(e)} Reintenta este mismo registro o revisa la lista antes de crear otro.`);
+      const code = (e as {code?: string} | null)?.code;
+      if (code === '23505' || code === '22023' || code === '42501') {
+        // La RPC rechazó la operación. Solo una respuesta incierta exige repetir el mismo envío.
+        this.pendingRequest = null;
+        if (code === '23505') {
+          await this.load(this.page);
+          if (!this.selected) this.restoreTriggerFocus();
+        }
+        this.error.set([this.message(e), this.error()].filter(Boolean).join(' '));
+      } else {
+        this.error.set(`${this.message(e)} Reintenta este mismo registro para comprobar el resultado.`);
+      }
     } finally { this.busy.set(false); }
   }
   async saveConsent(granted: boolean): Promise<void> {

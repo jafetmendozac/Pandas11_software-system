@@ -63,3 +63,7 @@ Se reorganizaron visualmente filtros, conteo, filas y paginación. Cada fila dif
 ## 2026-12-30 · retirar WhatsApp al confirmar la revocación
 
 RC-04 (RN-38). Se retira el permiso de todas las citas visibles del cliente antes de volver a consultar. Prueba de regresión en Chrome Headless con recarga fallida y un segundo cliente autorizado. Pasaron las 8 pruebas de Contactos.
+
+## 2026-12-30 · liberar el formulario ante rechazos definitivos
+
+RC-05 y RC-06 (RN-39). Ante un rechazo del servidor se permite cerrar o corregir. Un resultado desconocido mantiene el UUID de reintento. Pasaron las 9 pruebas de Contactos en Chrome Headless, incluido contacto ya cerrado y fallo simultáneo de recarga.

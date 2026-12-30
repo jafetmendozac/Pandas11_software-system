@@ -172,4 +172,19 @@ describe('Lista por contactar', () => {
     expect(fixture.nativeElement.querySelector('a[href^="https://wa.me/"]')).toBeNull();
     expect(component.error()).toContain('Sin conexión');
   });
+  it('libera el panel si otra persona ya cerró el contacto, incluso si falla la recarga', async () => {
+    const fixture = TestBed.createComponent(ContactosComponent);
+    fixture.detectChanges(); await fixture.whenStable();
+    const component = fixture.componentInstance;
+    component.choose(row); component.result = 'CONTACTED'; component.note = 'Llamada';
+    record.and.rejectWith({code:'23505', message:'Contacto ya cerrado'});
+    list.and.rejectWith(new Error('Sin conexión'));
+    await component.saveAttempt();
+    expect(component.pendingRequest).toBeNull();
+    expect(component.note).toBe('Llamada');
+    expect(component.error()).toContain('Contacto ya cerrado');
+    expect(component.error()).not.toContain('Reintenta este mismo registro');
+    component.closePanel(); expect(component.selected).toBeNull();
+    expect(record).toHaveBeenCalledTimes(1);
+  });
 });
