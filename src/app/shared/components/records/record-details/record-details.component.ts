@@ -31,6 +31,7 @@ import { PersonalizedTable, TableColumn, TableRow } from '../../tables/basic-tab
             (click)="refreshDewormings()" [disabled]="refreshingHistory">Actualizar historial</button>
         } @else {
         <app-personalized-table [tableData]="dewormings" [columns]="dewormingColumns"
+          searchKey="treatment" searchPlaceholder="Buscar producto o tratamiento"
           [allowCreate]="!archived && authorization.has('dewormings.manage')"
           [allowEdit]="!archived && authorization.has('dewormings.manage')" [allowDelete]="false"
           [saveAction]="saveDeworming" addLabel="Registrar desparasitación" createTitle="Registrar desparasitación" editTitle="Corregir desparasitación" />

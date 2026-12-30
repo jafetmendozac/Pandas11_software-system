@@ -31,3 +31,9 @@ DM-01, DM-A01 y F1-09. Se simuló un fallo del historial después de guardar en 
 ## Errores de carga inicial de antecedentes
 
 DM-01 y F1-09. ChromeHeadless, 16/16 entre antecedentes y fichas de cliente y mascota. Si falta el historial, la nota existente conserva su texto y se actualiza en lugar de insertarse. Si falla la nota, el historial sigue disponible y no se permite editarla hasta leerla. Cada sección reintenta solo su consulta sin perder la otra edición.
+
+## Búsqueda en el historial
+
+DM-01. La tabla filtra por producto o tratamiento entre todos los registros cargados de la mascota. ChromeHeadless comprobó la búsqueda con espacios y mayúsculas, una consulta sin coincidencias y la recuperación de todas las filas al limpiar el campo sin nuevas solicitudes.
+
+La suite completa de Angular pasó 347/347 y la compilación de producción terminó sin advertencias.

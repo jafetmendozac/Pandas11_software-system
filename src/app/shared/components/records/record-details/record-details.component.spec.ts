@@ -29,6 +29,31 @@ describe('RecordDetailsComponent: separación de información', () => {
     expect(fixture.nativeElement.textContent).not.toContain('Detalle reservado');
     expect(fixture.nativeElement.querySelector('textarea')).toBeNull();
   });
+  it('filtra desparasitaciones por producto o tratamiento y recupera las filas al limpiar', async () => {
+    records.dewormings.and.resolveTo([
+      {id:'1',treatment:'Marca Luna',applied_on:'2026-12-01'},
+      {id:'2',treatment:'Marca Max',applied_on:'2026-12-02'},
+    ]);
+    const fixture = TestBed.createComponent(RecordDetailsComponent);
+    fixture.componentRef.setInput('pet', {id:'pet'});
+    fixture.detectChanges(); await fixture.whenStable(); fixture.detectChanges(); await fixture.whenStable();
+    const table: HTMLElement = fixture.nativeElement.querySelector('app-personalized-table');
+    const input = table.querySelector<HTMLInputElement>('input[name="search"]')!;
+    const search = (value: string) => {
+      input.value = value;
+      input.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+    };
+    search('  mAX ');
+    expect(table.textContent).toContain('Marca Max');
+    expect(table.textContent).not.toContain('Marca Luna');
+    search('sin coincidencias');
+    expect(table.textContent).not.toContain('Marca Max');
+    search('');
+    expect(table.textContent).toContain('Marca Luna');
+    expect(table.textContent).toContain('Marca Max');
+    expect(records.dewormings).toHaveBeenCalledTimes(1);
+  });
   it('personal de consulta ve notas pero no puede editarlas', async () => {
     permissions = ['internal.read'];
     const fixture = TestBed.createComponent(RecordDetailsComponent);
