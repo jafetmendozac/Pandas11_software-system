@@ -1,3 +1,4 @@
+import { FormFeedback, FormErrorDirective } from '../../form/form-error.directive';
 import { TabRequest, rejectedRequest } from '../../../services/tab-request';
 import { QuantityComponent } from '../../form/input/quantity.component';
 import { CalendarFieldComponent } from '../../form/calendar-field.component';
@@ -13,7 +14,7 @@ import { AuthorizationService } from '../../../services/authorization.service';
 import { decimalLabel } from '../../../services/service-pricing.models';
 interface PurchaseLine { key: number; product_id: string; quantity: number | null; unit_cost: string; }
 @Component({
-  selector: 'app-purchase-dialog', standalone: true, imports: [QuantityComponent, CalendarFieldComponent, CustomSelectComponent, FormsModule, A11yModule],
+  selector: 'app-purchase-dialog', standalone: true, imports: [FormErrorDirective, QuantityComponent, CalendarFieldComponent, CustomSelectComponent, FormsModule, A11yModule],
   templateUrl: './purchase-dialog.component.html',
 })
 export class PurchaseDialogComponent implements OnInit, OnDestroy {
@@ -46,7 +47,8 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
   readonly costs = signal<PurchaseCosts | null>(null);
   readonly busy = signal(false);
   readonly loading = signal(false);
-  readonly error = signal('');
+  readonly feedback = new FormFeedback();
+  readonly error = this.feedback.message;
   readonly notice = signal('');
   readonly money = decimalLabel;
   readonly field = 'mt-1 w-full rounded-lg border border-gray-300 bg-white p-2.5 text-sm text-gray-900 outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-500/10 dark:border-gray-700 dark:bg-gray-900 dark:text-white';
@@ -79,7 +81,7 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
           this.pending = input;
         }
       } catch (e) {
-        this.error.set(this.message(e));
+        this.feedback.set(this.message(e));
         return;
       }
     }
@@ -88,7 +90,7 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
   async findProducts(page = 1): Promise<void> {
     const revision = ++this.revision;
     this.loading.set(true);
-    this.error.set('');
+    this.feedback.set('');
     try {
       const result = await this.sales.products(this.search, page, 20, true, this.category);
       if (revision !== this.revision) return;
@@ -97,7 +99,7 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
       this.productTotal = result.total;
       this.categories.set(result.categories);
     } catch (e) {
-      if (revision === this.revision) this.error.set(this.message(e));
+      if (revision === this.revision) this.feedback.set(this.message(e));
     } finally {
       if (revision === this.revision) this.loading.set(false);
     }
@@ -129,16 +131,30 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
     if (this.busy() || !this.auth.has('inventory.receive')) return;
     let input = this.pending;
     if (!input) {
-      if (!this.purchasedOn || this.purchasedOn > this.today || !this.lines.length ||
-        new Set(this.lines.map(line => line.product_id)).size !== this.lines.length ||
-        this.lines.some(line => !line.product_id || !Number.isInteger(line.quantity) ||
-          line.quantity! < 1 || line.quantity! > 1000000 || !/^\d{1,12}(\.\d{1,2})?$/.test(line.unit_cost) || Number(line.unit_cost) <= 0)) {
-        this.error.set('Revisa la fecha, los productos sin repetir, las cantidades enteras y los costos positivos con hasta dos decimales.'); return;
+      if (!this.purchasedOn || this.purchasedOn > this.today) {
+        this.feedback.set('Elige una fecha de compra hasta hoy.', 'date'); return;
+      }
+      if (!this.lines.length) { this.feedback.set('Añade un producto.', 'purchase'); return; }
+      const selected = new Set<string>();
+      for (const line of this.lines) {
+        if (!line.product_id || selected.has(line.product_id)) {
+          this.feedback.set(line.product_id ? 'El producto ya está en otra línea.' : 'Selecciona un producto.', 'product-' + line.key);
+          return;
+        }
+        selected.add(line.product_id);
+        if (!Number.isInteger(line.quantity) || line.quantity! < 1 || line.quantity! > 1000000) {
+          this.feedback.set('Indica entre 1 y 1 000 000 unidades enteras.', 'quantity-' + line.key);
+          return;
+        }
+        if (!/^\d{1,12}(\.\d{1,2})?$/.test(line.unit_cost) || Number(line.unit_cost) <= 0) {
+          this.feedback.set('Indica un costo positivo con hasta dos decimales.', 'cost-' + line.key);
+          return;
+        }
       }
       input = {request_id: crypto.randomUUID(), purchased_on: this.purchasedOn,
         items: this.lines.map(line => ({product_id: line.product_id, quantity: line.quantity!, unit_cost: line.unit_cost}))};
     }
-    this.busy.set(true); this.error.set('');
+    this.busy.set(true); this.feedback.set('');
     try {
       const labels = this.lines.map(line =>
         this.productOptions(line.product_id).find(p => p.value === line.product_id)?.label ?? '');
@@ -153,13 +169,13 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
         this.request.clear(input);
         this.pending = null;
       }
-      this.error.set(this.message(e));
+      this.feedback.set(this.message(e), 'purchase');
     } finally { this.busy.set(false); }
   }
   async loadCosts(page = 1): Promise<void> {
     if (!this.product || this.pendingPrice) return;
     const revision = ++this.revision;
-    this.loading.set(true); this.error.set('');
+    this.loading.set(true); this.feedback.set('');
     try {
       const result = await this.api.costs(this.product.id, page);
       if (revision !== this.revision) return;
@@ -168,10 +184,10 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
       if (!editing) {
         this.price = result.price;
       } else if (previous.price !== result.price) {
-        this.error.set('El precio vigente cambió. Conservamos tu importe. Revisa ambos precios antes de guardar.');
+        this.feedback.set('El precio vigente cambió. Conservamos tu importe. Revisa ambos precios antes de guardar.');
       }
       this.costs.set(result); this.page = page;
-    } catch (e) { if (revision === this.revision) this.error.set(this.message(e)); }
+    } catch (e) { if (revision === this.revision) this.feedback.set(this.message(e)); }
     finally { if (revision === this.revision) this.loading.set(false); }
   }
   useSuggested(): void { this.price = this.costs()?.suggested_price ?? this.price; }
@@ -179,10 +195,10 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
     const costs = this.costs();
     if (!this.product || !costs || this.busy() || this.loading() || !this.auth.has('products.manage')) return;
     if (!this.pendingPrice) {
-      if (!/^\d{1,12}(\.\d{1,2})?$/.test(this.price)) { this.error.set('Indica un precio con hasta dos decimales.'); return; }
+      if (!/^\d{1,12}(\.\d{1,2})?$/.test(this.price)) { this.feedback.set('Indica un precio con hasta dos decimales.'); return; }
       this.pendingPrice = {expected: costs.price, price: this.price};
     }
-    this.busy.set(true); this.error.set(''); this.notice.set('');
+    this.busy.set(true); this.feedback.set(''); this.notice.set('');
     try {
       await this.api.setPrice(this.product.id, this.pendingPrice.expected, this.pendingPrice.price);
       this.price = this.pendingPrice.price;
@@ -191,7 +207,7 @@ export class PurchaseDialogComponent implements OnInit, OnDestroy {
       this.notice.set('Precio de venta guardado.');
     } catch (e) {
       if (rejectedRequest(e)) this.pendingPrice = null;
-      this.error.set(this.message(e));
+      this.feedback.set(this.message(e));
     } finally { this.busy.set(false); }
   }
 }

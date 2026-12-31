@@ -546,4 +546,14 @@ describe('Registro de ventas', () => {
    expect(api.createDraft.calls.first().args[0].client_id).toBe('b');
    expect(api.createDraft.calls.first().args[0].products).toEqual([{product_id:'p',quantity:1}]);
  });
+ it('lleva al buscador si se intenta guardar sin líneas y conserva la venta', async () => {
+   const fixture = TestBed.createComponent(VentasComponent);
+   const view = fixture.componentInstance;
+   view.start(); await fixture.whenStable();
+   await view.create(); fixture.detectChanges(); await fixture.whenStable();
+   expect(document.activeElement?.id).toBe('sale-product-search');
+   expect(fixture.nativeElement.querySelector('[aria-labelledby="sale-products-step"] [role=alert]').textContent).toContain('producto');
+   expect(view.creating()).toBeTrue();
+   expect(api.createDraft).not.toHaveBeenCalled();
+ });
 });

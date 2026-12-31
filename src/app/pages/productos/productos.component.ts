@@ -1,3 +1,4 @@
+import { FormFeedback, FormErrorDirective } from '../../shared/components/form/form-error.directive';
 import { TabRequest, rejectedRequest } from '../../shared/services/tab-request';
 import { DisclosureComponent } from '../../shared/components/ui/disclosure.component';
 import { QuantityComponent } from '../../shared/components/form/input/quantity.component';
@@ -30,7 +31,7 @@ function blankRow(variant = ''): VariantRow {
   return { variant, sku: '', price: '', minimum: '', opening: '', cost: '' };
 }
 
-@Component({ standalone:true, selector:'app-productos', imports:[DisclosureComponent, QuantityComponent, CalendarFieldComponent, CustomSelectComponent, CategoriesComponent,FormsModule,A11yModule,PageBreadcrumbComponent,NgTemplateOutlet,PurchaseDialogComponent], templateUrl:'./productos.component.html' })
+@Component({ standalone:true, selector:'app-productos', imports: [FormErrorDirective, DisclosureComponent, QuantityComponent, CalendarFieldComponent, CustomSelectComponent, CategoriesComponent,FormsModule,A11yModule,PageBreadcrumbComponent,NgTemplateOutlet,PurchaseDialogComponent], templateUrl:'./productos.component.html' })
 export class ProductosComponent implements OnDestroy {
  private categoryOptions(edit: boolean) {
    return this.categories()
@@ -311,7 +312,8 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
  readonly historyRows = signal<InventoryMovement[]>([]);
  readonly historyLoading = signal(false);
  readonly historyError = signal('');
- readonly stockError = signal('');
+ readonly feedback = new FormFeedback();
+  readonly stockError = this.feedback.message;
  readonly historyOptions = [{ value: '', label: 'Todos' },
    ...Object.entries(INVENTORY_LABELS).map(([value, label]) => ({ value, label }))];
  readonly kindLabels = INVENTORY_LABELS;
@@ -334,7 +336,7 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
    this.stockProduct.set(p);
    this.kind = !this.auth.has('inventory.receive') && this.canAdjust() ? 'ADJUSTMENT'
      : this.balances()[p.id]?.version === 1 ? 'INITIAL' : 'RECEIPT';
-   this.delta = null; this.initialCost = ''; this.adjustDirection = 'IN'; this.stockReason = ''; this.pendingMovement = null; this.stockError.set('');
+   this.delta = null; this.initialCost = ''; this.adjustDirection = 'IN'; this.stockReason = ''; this.pendingMovement = null; this.feedback.set('');
    this.movementBlocked = false;
    try {
      const saved = this.movementRequest.read(p.id)?.input;
@@ -351,7 +353,7 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
      }
    } catch (error) {
      this.movementBlocked = true;
-     this.stockError.set(this.message(error));
+     this.feedback.set(this.message(error));
    }
    this.historyQuery = {productId:p.id,kind:'',from:'',until:'',saleId:'',page:1};
    void this.loadHistory();
@@ -377,7 +379,7 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
    if (this.busy() || this.pendingMovement) return;
    try {
      await this.load(this.page);
-     if (this.error()) { this.stockError.set(this.error()); return; }
+     if (this.error()) { this.feedback.set(this.error()); return; }
      const updated = this.rows().find(p => p.id === this.stockProduct()?.id);
      if (!updated) { this.closeStock(); return; }
      this.stockProduct.set(updated);
@@ -386,12 +388,12 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
        this.initialCost = '';
        this.delta = null;
        this.stockReason = '';
-       this.stockError.set('La carga inicial ya se registró. Revisa el historial antes de ingresar más unidades.');
+       this.feedback.set('La carga inicial ya se registró. Revisa el historial antes de ingresar más unidades.');
        return;
      }
-     this.stockError.set('');
+     this.feedback.set('');
    }
-   catch(e) { this.stockError.set(this.message(e)); }
+   catch(e) { this.feedback.set(this.message(e)); }
  }
  async recordStock(): Promise<void> {
    const p = this.stockProduct();
@@ -401,19 +403,21 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
      const balance = this.balances()[p.id];
      const permitted = this.kind === 'ADJUSTMENT' ? this.canAdjust() : this.auth.has('inventory.receive');
      if (!p.active || !permitted || !balance) return;
-     if (this.delta === null || !Number.isInteger(this.delta) || this.delta < 1 || this.delta > 2147483647 ||
-       !this.stockReason.trim() || this.stockReason.trim().length>500) {
-       this.stockError.set('Indica una cantidad entera positiva y un motivo de hasta 500 caracteres.'); return;
+     if (this.delta === null || !Number.isInteger(this.delta) || this.delta < 1 || this.delta > 2147483647) {
+       this.feedback.set('Indica una cantidad entera positiva.', 'delta'); return;
      }
      if (this.kind === 'INITIAL' && this.initialCost && (!/^\d{1,12}(\.\d{1,2})?$/.test(this.initialCost) || Number(this.initialCost) <= 0)) {
-       this.stockError.set('Escribe un costo unitario positivo con hasta dos decimales.'); return;
+       this.feedback.set('Escribe un costo unitario positivo con hasta dos decimales.', 'cost'); return;
+     }
+     if (!this.stockReason.trim() || this.stockReason.trim().length > 500) {
+       this.feedback.set('Indica un motivo de hasta 500 caracteres.', 'reason'); return;
      }
      const signedDelta = this.kind === 'ADJUSTMENT' && this.adjustDirection === 'OUT' ? -this.delta : this.delta;
      input = {product_id:p.id,kind:this.kind,delta:signedDelta,reason:this.stockReason.trim(),
        ...(this.kind === 'INITIAL' && this.initialCost ? {initial_unit_cost: this.initialCost} : {}),
        expected_version:balance.version,request_id:crypto.randomUUID()};
    }
-   this.busy.set(true); this.stockError.set('');
+   this.busy.set(true); this.feedback.set('');
    try {
      this.movementRequest.save(input, p.id);
      this.pendingMovement = input;
@@ -433,7 +437,7 @@ get totalPages(): number { return Math.ceil(this.total / 10) || 1; }
        this.movementRequest.clear(input, p.id);
        this.pendingMovement = null;
      }
-     this.stockError.set(this.message(e)+(this.pendingMovement ? ' Reintenta el mismo envío para resolver el resultado.' : ' Recarga el stock antes de continuar.'));
+     this.feedback.set(this.message(e)+(this.pendingMovement ? ' Reintenta el mismo envío para resolver el resultado.' : ' Recarga el stock antes de continuar.'), 'movement');
    } finally { this.busy.set(false); }
  }
 

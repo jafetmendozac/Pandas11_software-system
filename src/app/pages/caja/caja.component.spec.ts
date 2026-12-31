@@ -209,4 +209,17 @@ describe('Caja',()=>{
     component.counted = '18'; api.closeCash.and.resolveTo({...open,status:'CLOSED'});
     await component.close(); expect(api.closeCash).toHaveBeenCalledTimes(1);
   });
+  it('enfoca el importe y después el motivo sin perder el importe', async () => {
+    api.cashOverview.and.resolveTo({...open, totals: {}, opened_at:'2026-12-30T15:00:00Z', opening_cash:'0'});
+    const fixture = TestBed.createComponent(CajaComponent);
+    await fixture.whenStable();
+    const view = fixture.componentInstance;
+    await view.record(); fixture.detectChanges(); await fixture.whenStable();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[name=amount]'));
+    view.amount = '3.50';
+    await view.record(); fixture.detectChanges(); await fixture.whenStable();
+    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[name=reason]'));
+    expect(view.amount).toBe('3.50');
+    expect(api.recordCash).not.toHaveBeenCalled();
+  });
 });

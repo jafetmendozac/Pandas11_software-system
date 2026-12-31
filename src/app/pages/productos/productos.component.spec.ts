@@ -127,6 +127,15 @@ describe('Inventario en productos', () => {
     expect(component.isLow({...p,minimum_stock:9})).toBeFalse();
     expect(component.isLow({...p,minimum_stock:null})).toBeFalse();
   });
+  it('dirige la corrección al primer dato faltante del movimiento', async () => {
+    component.delta = null; component.stockReason = '';
+    await component.recordStock();
+    expect(component.feedback.at('delta')).toBeTruthy();
+    component.delta = 3;
+    await component.recordStock();
+    expect(component.feedback.at('reason')).toBeTruthy();
+    expect(inventory.record).not.toHaveBeenCalled();
+  });
 });
 
 describe('Formulario y presentación de productos', () => {

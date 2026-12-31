@@ -1,7 +1,7 @@
 <app-page-breadcrumb pageTitle="Caja" />
 <app-component-card title="Caja del local"><div class="space-y-5 text-gray-800 dark:text-gray-100">
 <p>Los cobros se registran en caja al verificarlos. Los pagos anteriores a esta función permanecen como históricos sin caja asignada.</p>
-@if(error()){<p role="alert" class="text-error-600 dark:text-error-400">{{error()}}</p>}
+@if(feedback.at()){<p role="alert" class="text-error-600 dark:text-error-400">{{error()}}</p>}
 @if(overviewState()==='loading'){
   <p role="status">Actualizando el resumen de caja…</p>
 } @else if(overviewState()==='error'){
@@ -23,10 +23,14 @@
 }
 @if(!recoveryError() && (s.status==='OPEN' || pendingMove) && auth.has('cash.move')){<form (ngSubmit)="record()" class="grid gap-3 rounded-lg border border-gray-200 p-4 dark:border-gray-700 sm:grid-cols-2">
 <label>Movimiento manual<app-custom-select ariaLabel="Movimiento de caja" name="source" [(ngModel)]="source" [disabled]="busy() || !!pendingMove" [options]="[{value:'MANUAL_IN',label:'Ingreso de efectivo'},{value:'MANUAL_OUT',label:'Retiro de efectivo'}]" /></label>
-<label>Importe PEN<input name="amount" [(ngModel)]="amount" [class]="field" inputmode="decimal" [disabled]="busy() || !!pendingMove"></label>
-<label class="sm:col-span-2">Motivo<textarea name="reason" [(ngModel)]="reason" [class]="field" maxlength="500" [disabled]="busy() || !!pendingMove"></textarea></label>
+<label>Importe PEN<input name="amount" [(ngModel)]="amount" (ngModelChange)="feedback.clearAt('amount')" [class]="field" inputmode="decimal" [disabled]="busy() || !!pendingMove">@if(feedback.at('amount'); as issue){<p [appFormError]="issue" errorControl="input">{{issue.message}}</p>}</label>
+<label class="sm:col-span-2">Motivo<textarea name="reason" [(ngModel)]="reason" (ngModelChange)="feedback.clearAt('reason')" [class]="field" maxlength="500" [disabled]="busy() || !!pendingMove"></textarea>@if(feedback.at('reason'); as issue){<p [appFormError]="issue" errorControl="textarea">{{issue.message}}</p>}</label>
+
+@if(feedback.at('move'); as issue){<p [appFormError]="issue" class="sm:col-span-2">{{issue.message}}</p>}
 <button [class]="button" [disabled]="busy()">{{pendingMove?'Reintentar mismo movimiento':'Registrar movimiento'}}</button></form>}
-@if(!recoveryError() && s.status==='OPEN' && auth.has('cash.close')){<form (ngSubmit)="close()" class="flex flex-wrap items-end gap-3"><label>Efectivo contado<input name="counted" [(ngModel)]="counted" [class]="field" inputmode="decimal"></label><button [class]="button" [disabled]="busy() || !!pendingMove">Cerrar caja</button></form>}
+@if(!recoveryError() && s.status==='OPEN' && auth.has('cash.close')){<form (ngSubmit)="close()" class="flex flex-wrap items-end gap-3"><label>Efectivo contado<input name="counted" [(ngModel)]="counted" (ngModelChange)="feedback.clearAt('counted')" [class]="field" inputmode="decimal">@if(feedback.at('counted'); as issue){<p [appFormError]="issue" errorControl="input">{{issue.message}}</p>}</label>
+@if(feedback.at('close'); as issue){<p [appFormError]="issue">{{issue.message}}</p>}
+<button [class]="button" [disabled]="busy() || !!pendingMove">Cerrar caja</button></form>}
 <h3 class="font-semibold">Movimientos</h3>
 @if(movementState()==='loading'){
   <p role="status">Consultando movimientos…</p>
@@ -43,7 +47,9 @@
 }
 } @else {<p>Aún no hay caja registrada.</p>}
 @if(!hasOpen()){
-@if(auth.has('cash.open')){<form (ngSubmit)="open()" class="flex flex-wrap items-end gap-3"><label>Fondo inicial de efectivo<input name="opening" [(ngModel)]="opening" [class]="field" inputmode="decimal" [disabled]="busy() || !!pendingOpen"></label><button [class]="button" [disabled]="busy()">{{pendingOpen?'Reintentar apertura':'Abrir caja'}}</button></form>}}
+@if(auth.has('cash.open')){<form (ngSubmit)="open()" class="flex flex-wrap items-end gap-3"><label>Fondo inicial de efectivo<input name="opening" [(ngModel)]="opening" (ngModelChange)="feedback.clearAt('opening')" [class]="field" inputmode="decimal" [disabled]="busy() || !!pendingOpen">@if(feedback.at('opening'); as issue){<p [appFormError]="issue" errorControl="input">{{issue.message}}</p>}</label>
+@if(feedback.at('open'); as issue){<p [appFormError]="issue">{{issue.message}}</p>}
+<button [class]="button" [disabled]="busy()">{{pendingOpen?'Reintentar apertura':'Abrir caja'}}</button></form>}}
 }
 <button [class]="button" (click)="load()" [disabled]="busy()">Actualizar</button>
 <section class="space-y-2"><h3 class="font-semibold">Sesiones anteriores</h3>

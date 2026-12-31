@@ -12,7 +12,7 @@
 			}
 		</div>
 
-		@if (error()) { <p role="alert" class="rounded-lg bg-error-50 p-3 text-error-700 dark:bg-error-500/10 dark:text-error-400">{{error()}}</p> }
+		@if (feedback.at() && !selected()) { <p role="alert" class="rounded-lg bg-error-50 p-3 text-error-700 dark:bg-error-500/10 dark:text-error-400">{{error()}}</p> }
 
 		@if (creating()) {
 			<section aria-labelledby="sale-draft-title" class="min-w-0 space-y-4 rounded-xl border border-gray-200 p-3 wrap-anywhere sm:space-y-5 sm:p-5 dark:border-gray-700">
@@ -122,21 +122,23 @@
 						@if (auth.has('products.read') && optionKind !== 'products') {
 							<button type="button" class="rounded-lg border border-gray-300 px-3 py-2 text-sm font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:hover:bg-gray-800" (click)="options('products', 1)">Añadir productos</button>
 						}
-						<div class="space-y-2">
+						@if(feedback.at('products'); as issue){<p [appFormError]="issue" errorControl="#sale-product-search">{{issue.message}}</p>}
+            <div class="space-y-2">
 							@for (l of lines; track l.product_id) {
 								<div class="grid min-w-0 grid-cols-1 items-end gap-2 rounded-lg border border-gray-200 p-3 2xsm:grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_9rem_auto] sm:gap-3 dark:border-gray-700">
 									<div class="col-span-full min-w-0 wrap-anywhere sm:col-span-1">
                     <p class="font-medium">{{l.name}}</p>
                     <p class="text-sm">S/ {{money(l.price)}} por unidad · {{l.available}} {{l.available === 1 ? 'disponible' : 'disponibles'}}</p>
                     <p class="text-sm font-semibold tabular-nums">Subtotal {{previewTotal([l])}}</p>
-                    @if(!validQuantity(l)){<p role="alert" class="text-sm text-error-700 dark:text-error-400">Revisa la cantidad y las existencias disponibles.</p>}
+                    @if(!validQuantity(l) && !feedback.at(l.product_id)){<p role="alert" class="text-sm text-error-700 dark:text-error-400">Revisa la cantidad y las existencias disponibles.</p>}
                   </div>
 									<div class="block min-w-0 text-sm font-medium">Unidades
-										<app-quantity label="Unidades" [max]="l.available" [(ngModel)]="l.quantity" [name]="'quantity-' + l.product_id" />
+										<app-quantity label="Unidades" [max]="l.available" [(ngModel)]="l.quantity" (ngModelChange)="feedback.clearAt(l.product_id)" [name]="'quantity-' + l.product_id" />
+                    @if(feedback.at(l.product_id); as issue){<p [appFormError]="issue" errorControl="input">{{issue.message}}</p>}
 									</div>
 									<button type="button" class="min-h-11 rounded-lg border border-gray-300 px-3 py-2 text-sm hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800" [attr.aria-label]="'Quitar ' + l.name" (click)="lines.splice($index, 1)">Quitar</button>
 								</div>
-							} @empty { <p class="text-sm text-gray-600 dark:text-gray-300">Selecciona un producto para añadirlo a la venta.</p> }
+							} @empty { @if (!feedback.at('products')) { <p class="text-sm text-gray-600 dark:text-gray-300">Selecciona un producto para añadirlo a la venta.</p> } }
 						</div>
 						@if (optionKind === 'products') {
 							<form (ngSubmit)="options('products', 1)" class="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
@@ -174,8 +176,9 @@
 						<div class="sm:col-span-2"><dt class="text-gray-500 dark:text-gray-400">Productos</dt><dd class="font-medium">{{lines.length ? previewTotal(lines) + ' (subtotal estimado)' : 'Ninguno'}}</dd></div>
 					</dl>
 					<p class="text-sm text-gray-600 dark:text-gray-300">Al guardar el borrador verás el total definitivo. Al confirmar la venta se descuentan las unidades. Registra el cobro por separado.</p>
-					<div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-						<button type="button" class="min-h-11 rounded-lg border border-gray-300 px-4 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="creating.set(false)" [disabled]="busy() || !!pending">Cancelar</button>
+					@if(feedback.at('draft'); as issue){<p [appFormError]="issue">{{issue.message}}</p>}
+          <div class="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+						<button type="button" class="min-h-11 rounded-lg border border-gray-300 px-4 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800" (click)="creating.set(false); feedback.set('')" [disabled]="busy() || !!pending">Cancelar</button>
 						<button type="button" class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" (click)="create()" [disabled]="busy() || (clientPickerOpen && !pending)">{{pending ? 'Reintentar mismo envío' : 'Guardar borrador'}}</button>
 					</div>
 				</section>

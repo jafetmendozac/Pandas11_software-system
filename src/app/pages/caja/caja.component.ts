@@ -1,3 +1,4 @@
+import { FormFeedback, FormErrorDirective } from '../../shared/components/form/form-error.directive';
 import { TabRequest, rejectedRequest } from '../../shared/services/tab-request';
 import { CustomSelectComponent } from '../../shared/components/form/custom-select/custom-select.component';
 import { Component, inject, signal } from '@angular/core';
@@ -11,7 +12,7 @@ import { decimalLabel } from '../../shared/services/service-pricing.models';
 import { limaDateTime } from '../../shared/services/work-calendar.service';
 import { PAYMENT_METHODS } from '../../shared/services/payment.models';
 
-@Component({ standalone:true, selector:'app-caja', imports:[CustomSelectComponent, FormsModule,PageBreadcrumbComponent,ComponentCardComponent], templateUrl:'./caja.component.html' })
+@Component({ standalone:true, selector:'app-caja', imports: [FormErrorDirective, CustomSelectComponent, FormsModule,PageBreadcrumbComponent,ComponentCardComponent], templateUrl:'./caja.component.html' })
 export class CajaComponent {
   readonly api=inject(CommercialService); readonly auth=inject(AuthorizationService);
   readonly money=decimalLabel; readonly date=limaDateTime;
@@ -20,7 +21,8 @@ export class CajaComponent {
   readonly button='rounded-lg border border-gray-300 px-4 py-2 disabled:opacity-50 dark:border-gray-700';
   readonly session=signal<CashSession|null>(null); readonly rows=signal<CashMovement[]>([]);
   readonly sessions=signal<CashSession[]>([]); readonly hasOpen=signal(false);
-  readonly error=signal(''); readonly busy=signal(false);
+  readonly feedback = new FormFeedback();
+  readonly error = this.feedback.message; readonly busy=signal(false);
   page=1; total=0; sessionPage=1; sessionTotal=0; opening='0'; counted=''; amount=''; reason=''; source:'MANUAL_IN'|'MANUAL_OUT'='MANUAL_IN';
   pendingOpen:string|null=null;
   private readonly request = new TabRequest<CashMovementInput>('movimiento');
@@ -65,7 +67,7 @@ export class CajaComponent {
   async load(id: string | null = null): Promise<void> {
     const revision = ++this.overviewRevision;
     this.overviewState.set('loading');
-    this.error.set('');
+    this.feedback.set('');
     try {
       const latest = await this.api.cashOverview();
       if (revision !== this.overviewRevision) return;
@@ -80,7 +82,7 @@ export class CajaComponent {
     } catch (e) {
       if (revision === this.overviewRevision) {
         this.overviewState.set('error');
-        this.error.set(this.message(e));
+        this.feedback.set(this.message(e));
       }
     }
   }
@@ -92,7 +94,7 @@ export class CajaComponent {
       for (const row of r.rows) if (row.id !== this.session()?.id) this.restoreMove(row.id);
       this.sessions.set(r.rows); this.sessionPage = page; this.sessionTotal = r.total;
     } catch (e) {
-      if (revision === this.historyRevision) this.error.set(this.message(e));
+      if (revision === this.historyRevision) this.feedback.set(this.message(e));
     }
   }
   async movements(page = 1): Promise<void> {
@@ -115,22 +117,26 @@ export class CajaComponent {
       if (current()) this.movementState.set('error');
     }
   }
-  async open(){if(this.busy()||!this.auth.has('cash.open'))return;if(!this.validMoney(this.opening)){this.error.set('Indica un fondo inicial válido en PEN.');return;}
-    this.pendingOpen ??= crypto.randomUUID();this.busy.set(true);this.error.set('');try{await this.api.openCash(this.opening,this.pendingOpen);this.pendingOpen=null;await this.load();}
-    catch(e){if((e as {code?:string}).code?.match(/^(22|23|40|42)/))this.pendingOpen=null;this.error.set(this.message(e));}finally{this.busy.set(false);}}
+  async open(){if(this.busy()||!this.auth.has('cash.open'))return;if(!this.validMoney(this.opening)){this.feedback.set('Indica un fondo inicial válido en PEN.', 'opening');return;}
+    this.pendingOpen ??= crypto.randomUUID();this.busy.set(true);this.feedback.set('');try{await this.api.openCash(this.opening,this.pendingOpen);this.pendingOpen=null;await this.load();}
+    catch(e){if((e as {code?:string}).code?.match(/^(22|23|40|42)/))this.pendingOpen=null;this.feedback.set(this.message(e), 'open');}finally{this.busy.set(false);}}
   async record(): Promise<void> {
     const s = this.session();
     if (!s || this.recoveryError() || this.overviewState() !== 'ready' || this.busy() || !this.auth.has('cash.move')) return;
     let input = this.pendingMoves.get(s.id);
     if (!input) {
       if (s.status !== 'OPEN') return;
-      if (!this.validMoney(this.amount, true) || !this.reason.trim() || this.reason.trim().length > 500) {
-        this.error.set('Indica importe positivo y motivo (máximo 500 caracteres).');
+      if (!this.validMoney(this.amount, true)) {
+        this.feedback.set('Indica un importe positivo con hasta dos decimales.', 'amount');
+        return;
+      }
+      if (!this.reason.trim() || this.reason.trim().length > 500) {
+        this.feedback.set('Indica un motivo de hasta 500 caracteres.', 'reason');
         return;
       }
       input = {session_id:s.id, source:this.source, amount:this.amount, reason:this.reason.trim(), request_id:crypto.randomUUID()};
     }
-    this.busy.set(true); this.error.set('');
+    this.busy.set(true); this.feedback.set('');
     try {
       this.request.save(input, s.id);
       this.pendingMoves.set(s.id, input);
@@ -146,14 +152,14 @@ export class CajaComponent {
         this.request.clear(input, s.id);
         this.pendingMoves.delete(s.id);
       }
-      this.error.set(this.message(e));
+      this.feedback.set(this.message(e), 'move');
     } finally { this.busy.set(false); }
   }
   async close(): Promise<void> {
     const s = this.session();
     if (this.recoveryError() || this.overviewState() !== 'ready' || s?.status !== 'OPEN' || this.pendingMove || this.busy() || !this.auth.has('cash.close')) return;
-    if (!this.validMoney(this.counted)) { this.error.set('Indica el efectivo contado en PEN.'); return; }
-    this.busy.set(true); this.error.set('');
+    if (!this.validMoney(this.counted)) { this.feedback.set('Indica el efectivo contado en PEN.', 'counted'); return; }
+    this.busy.set(true); this.feedback.set('');
     try {
       const closed = await this.api.closeCash(s, this.counted);
       this.overviewRevision++;
@@ -166,11 +172,11 @@ export class CajaComponent {
         this.counted = '';
         await this.load(s.id);
         if (this.overviewState() === 'ready') {
-          this.error.set(this.session()?.status === 'OPEN'
+          this.feedback.set(this.session()?.status === 'OPEN'
             ? 'La caja cambió. Revisa los movimientos y vuelve a contar el efectivo antes de cerrar.'
-            : 'La caja ya se cerró. Revisa el resumen del cierre.');
+            : 'La caja ya se cerró. Revisa el resumen del cierre.', this.session()?.status === 'OPEN' ? 'counted' : '');
         }
-      } else this.error.set(this.message(e));
+      } else this.feedback.set(this.message(e), 'close');
     } finally { this.busy.set(false); }
   }
   label(source:CashMovement['source']){return {APPOINTMENT_PAYMENT:'Cobro de cita',SALE_PAYMENT:'Cobro de productos',MANUAL_IN:'Ingreso manual',MANUAL_OUT:'Retiro manual'}[source];}

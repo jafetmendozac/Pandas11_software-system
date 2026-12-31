@@ -30,3 +30,7 @@ Fecha: 2026-10-31 (America/Lima). Estado: **implementado y validado localmente; 
 ## Retorno a listados paginados
 
 UI-03/04 y F1-03. ChromeHeadless, 29/29 en listados, fichas y tabla compartida. La URL de retorno lleva el tamaño por página además de la búsqueda, página y archivo. En Clientes y Mascotas la segunda página de 20 vuelve a empezar en 21 y la siguiente consulta conserva 20. También se comprobó el retorno a través de la ficha de mascota asociada al cliente. Se admiten 10, 15 y 20, con 10 para rutas anteriores o valores inválidos.
+
+## Mostrar los errores junto al campo o al reintento · 2026-12-31
+
+RV-08, CMP-01/05, UX55-04 y RN-19, 23, 26, 29, 49. Se probaron con datos simulados los envíos incompletos de borrador, compra, reposición y movimiento de caja a 320, 390 y 768 px. Los doce avisos quedaron visibles. En 390 px el aviso de borrador pasó de y = −872 a y = 402. Se conserva la identidad de las solicitudes pendientes. ChromeHeadless aprobó 83 pruebas de los cuatro componentes.

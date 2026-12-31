@@ -113,6 +113,7 @@ describe('Compras y precio de venta', () => {
   it('rechaza duplicados y costos con más de dos decimales', async () => {
     component.lines.push({key: 1, product_id: 'p', quantity: 4, unit_cost: '15'});
     await component.savePurchase();
+    expect(component.feedback.at('product-1')).toBeTruthy();
     component.lines.pop(); component.lines[0].unit_cost = '1.555';
     await component.savePurchase();
     expect(api.record).not.toHaveBeenCalled();

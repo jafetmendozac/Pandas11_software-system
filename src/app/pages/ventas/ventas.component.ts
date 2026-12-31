@@ -1,3 +1,4 @@
+import { FormFeedback, FormErrorDirective } from '../../shared/components/form/form-error.directive';
 import { QuantityComponent } from '../../shared/components/form/input/quantity.component';
 import { CustomSelectComponent } from '../../shared/components/form/custom-select/custom-select.component';
 import { Component, inject, signal, OnDestroy } from '@angular/core';
@@ -36,7 +37,7 @@ interface DraftLine {
   available: number;
 }
 
-@Component({standalone:true,selector:'app-ventas',imports:[QuantityComponent, CustomSelectComponent, FormsModule,RouterLink,A11yModule,PageBreadcrumbComponent,ComponentCardComponent],templateUrl:'./ventas.component.html'})
+@Component({standalone:true,selector:'app-ventas',imports: [FormErrorDirective, QuantityComponent, CustomSelectComponent, FormsModule,RouterLink,A11yModule,PageBreadcrumbComponent,ComponentCardComponent],templateUrl:'./ventas.component.html'})
 export class VentasComponent implements OnDestroy {
  get categoryOptions() {
    return [{ value: '', label: 'Todas las categorías' },
@@ -56,7 +57,8 @@ export class VentasComponent implements OnDestroy {
  readonly appointmentSummary = signal<PaymentSummary | null>(null);
  readonly appointmentError = signal('');
  private appointmentRevision = 0;
- readonly error = signal(''); readonly loading = signal(false); readonly busy = signal(false);
+ readonly feedback = new FormFeedback();
+  readonly error = this.feedback.message; readonly loading = signal(false); readonly busy = signal(false);
  readonly money = decimalLabel;
  readonly paymentMethods = PAYMENT_METHODS;
  readonly paymentStatuses = PAYMENT_STATUSES;
@@ -90,7 +92,7 @@ export class VentasComponent implements OnDestroy {
  private opener:HTMLElement|null=null;
  private readonly saleDateFormatter=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
  constructor(){void this.load();}
- async load(page=1){const rev=++this.revision;this.page=page;this.loading.set(true);this.error.set('');try{const r=await this.api.search(this.search,page);if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;}}catch(e){if(rev===this.revision)this.error.set(this.message(e));}finally{if(rev===this.revision)this.loading.set(false);}}
+ async load(page=1){const rev=++this.revision;this.page=page;this.loading.set(true);this.feedback.set('');try{const r=await this.api.search(this.search,page);if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;}}catch(e){if(rev===this.revision)this.feedback.set(this.message(e));}finally{if(rev===this.revision)this.loading.set(false);}}
  private selectSale(sale: Sale | null): void {
    this.resetPayments();
    this.paymentRecoveryError.set('');
@@ -112,16 +114,16 @@ export class VentasComponent implements OnDestroy {
  async detail(s: Sale): Promise<void> {
    if (this.busy()) return;
    if (this.pendingPayment) {
-     this.error.set('Resuelve el cobro pendiente antes de volver a cargar una venta.');
+     this.feedback.set('Resuelve el cobro pendiente antes de volver a cargar una venta.');
      return;
    }
    this.opener = document.activeElement as HTMLElement;
    this.busy.set(true);
-   this.error.set('');
+   this.feedback.set('');
    try {
      await this.showSale(await this.api.get(s.id));
    } catch (e) {
-     this.error.set(this.message(e));
+     this.feedback.set(this.message(e));
    } finally {
      this.busy.set(false);
    }
@@ -201,7 +203,7 @@ export class VentasComponent implements OnDestroy {
    if (this.pendingPayment && this.pendingPayment.sale_id !== s.id) return;
    if (!this.pendingPayment && (!/^\d+(\.\d{1,2})?$/.test(this.paymentAmount) || Number(this.paymentAmount) <= 0 ||
        this.operationCode.length > 120 || this.externalRef.length > 120)) {
-     this.error.set('Importe positivo con máximo dos decimales y referencias de hasta 120 caracteres.');
+     this.feedback.set('Importe positivo con máximo dos decimales y referencias de hasta 120 caracteres.');
      return;
    }
    const input = this.pendingPayment ?? {
@@ -209,7 +211,7 @@ export class VentasComponent implements OnDestroy {
      operation_code:this.operationCode.trim() || null, external_ref:this.externalRef.trim() || null,
    };
    this.busy.set(true);
-   this.error.set('');
+   this.feedback.set('');
    try {
      this.paymentRequest.save(input, s.id);
      this.pendingPayment = input;
@@ -223,7 +225,7 @@ export class VentasComponent implements OnDestroy {
        this.paymentRequest.clear(input, s.id);
        this.pendingPayment = null;
      }
-     this.error.set(this.message(e));
+     this.feedback.set(this.message(e));
    } finally { this.busy.set(false); }
  }
  async decidePayment(p: SalePayment, verify: boolean): Promise<void> {
@@ -232,11 +234,11 @@ export class VentasComponent implements OnDestroy {
    if (s.status === 'DRAFT' || (verify && s.status !== 'CONFIRMED') || p.status !== 'PENDING') return;
    const reason = this.rejectionReasons[p.id]?.trim();
    if (!verify && !reason) {
-     this.error.set('Escribe el motivo del rechazo.');
+     this.feedback.set('Escribe el motivo del rechazo.');
      return;
    }
    this.busy.set(true);
-   this.error.set('');
+   this.feedback.set('');
    try {
      if (verify) await this.commercial.verifySalePayment(p);
      else await this.commercial.rejectSalePayment(p, reason);
@@ -244,12 +246,12 @@ export class VentasComponent implements OnDestroy {
      await this.loadPayments(s.id);
      this.selected.set(await this.api.get(s.id));
    } catch (e) {
-     this.error.set(this.message(e));
+     this.feedback.set(this.message(e));
    } finally {
      this.busy.set(false);
    }
  }
- close(){if(this.busy())return;if(this.pendingPayment){this.error.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selectSale(null);this.opener?.focus();}
+ close(){if(this.busy())return;if(this.pendingPayment){this.feedback.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selectSale(null);this.opener?.focus();}
  start(): void {
    if (this.busy() || this.pending || this.pendingPayment || !this.auth.has('sales.manage')) return;
    try {
@@ -265,11 +267,11 @@ export class VentasComponent implements OnDestroy {
        this.lines = saved.context.lines;
        this.pending = saved.input;
        this.creating.set(true);
-       this.error.set('Hay un borrador sin confirmar. Reintenta el mismo envío para comprobar si se guardó.');
+       this.feedback.set('Hay un borrador sin confirmar. Reintenta el mismo envío para comprobar si se guardó.', 'draft');
        return;
      }
    } catch (e) {
-     this.error.set(this.message(e));
+     this.feedback.set(this.message(e));
      return;
    }
    this.lines = [];
@@ -290,7 +292,7 @@ export class VentasComponent implements OnDestroy {
    const rev = ++this.optionRevision;
    this.optionKind = kind;
    this.optionPage = page;
-   this.error.set('');
+   this.feedback.set('');
    this.clients.set([]);
    this.appointments.set([]);
    this.products.set([]);
@@ -319,7 +321,7 @@ export class VentasComponent implements OnDestroy {
          if (rev === this.optionRevision) this.productPhotos.set(photos);
        }
      }
-   } catch (e) { if (rev === this.optionRevision) this.error.set(this.message(e)); }
+   } catch (e) { if (rev === this.optionRevision) this.feedback.set(this.message(e)); }
  }
  chooseClient(c:Client){this.clientId=c.id;this.clientName=c.first_name+' '+(c.last_name||'');this.clientPickerOpen=false;this.clearAppointment();}
  showClients(){this.clientPickerOpen=true;void this.options('clients',1);}
@@ -331,6 +333,7 @@ export class VentasComponent implements OnDestroy {
  }
  add(p: Product): void {
    if (!this.canAdd(p)) return;
+   this.feedback.clearAt('products');
    const existing = this.lines.find(line => line.product_id === p.id);
    if (existing) existing.quantity++;
    else this.lines.push({product_id: p.id, quantity: 1, name: p.name, price: p.price, available: p.quantity!});
@@ -351,18 +354,19 @@ export class VentasComponent implements OnDestroy {
  if(this.busy() || this.pendingPayment || !this.auth.has('sales.manage'))return;
  if(!this.pending){
    if (this.clientPickerOpen || (!this.clientId && this.appointmentId)) {
-     this.error.set('Selecciona un cliente o elige Venta de mostrador para vender solo productos.'); return;
+     this.feedback.set('Selecciona un cliente o elige Venta de mostrador para vender solo productos.'); return;
    }
-   if (!this.appointmentId && !this.lines.length) { this.error.set('Añade al menos un producto o vincula una cita completada.'); return; }
-   if (this.lines.some(line => !this.validQuantity(line))) {
-     this.error.set('Revisa las cantidades. Usa unidades enteras positivas sin superar las existencias.'); return;
+   if (!this.appointmentId && !this.lines.length) { this.feedback.set('Añade al menos un producto o vincula una cita completada.', 'products'); return; }
+   const invalid = this.lines.find(line => !this.validQuantity(line));
+   if (invalid) {
+     this.feedback.set('Revisa la cantidad y las existencias disponibles.', invalid.product_id); return;
    }
  }
  const input = this.pending ?? {request_id: crypto.randomUUID(), client_id: this.clientId || null,
      appointment_id: this.appointmentId || null, products: this.lines.map(({product_id,quantity})=>({product_id,quantity}))};
  const appointment = this.appointmentSelected;
  this.busy.set(true);
- this.error.set('');
+ this.feedback.set('');
  try {
    this.draftRequest.save(input, '', undefined, {
      clientName: this.clientName, lines: this.lines,
@@ -382,7 +386,7 @@ export class VentasComponent implements OnDestroy {
      this.draftRequest.clear(this.pending);
      this.pending = null;
    }
-   this.error.set(this.message(e) + (this.pending ? ' Reintenta el mismo envío para comprobar si se guardó.' : ''));
+   this.feedback.set(this.message(e) + (this.pending ? ' Reintenta el mismo envío para comprobar si se guardó.' : ''), 'draft');
  } finally { this.busy.set(false); }
  }
  hasProducts(s: Sale) { return s.items.some(i => i.kind === 'PRODUCT'); }
@@ -393,10 +397,10 @@ export class VentasComponent implements OnDestroy {
  }
  canConfirm(s:Sale){return s.status==='DRAFT' && s.items.length>0;}
  async action(cancel=false){const s=this.selected();if(!s||this.busy()||this.paymentRecoveryError()||this.pendingPayment||this.conflict||!this.auth.has('sales.manage'))return;
- if(cancel && this.needsDisposition(s) && !this.disposition){this.error.set('Selecciona si la mercadería vuelve al inventario.');return;}
- if(cancel&&!this.reason.trim()){this.error.set('Escribe el motivo de anulación.');return;}
+ if(cancel && this.needsDisposition(s) && !this.disposition){this.feedback.set('Selecciona si la mercadería vuelve al inventario.');return;}
+ if(cancel&&!this.reason.trim()){this.feedback.set('Escribe el motivo de anulación.');return;}
  this.busy.set(true);
- this.error.set('');
+ this.feedback.set('');
  try {
    const updated = cancel
      ? await this.api.cancel(s, this.reason.trim(), this.needsDisposition(s) ? this.disposition as InventoryDisposition : null)
@@ -404,7 +408,7 @@ export class VentasComponent implements OnDestroy {
    await Promise.all([this.load(this.page), this.showSale(updated)]);
  } catch (e) {
    this.conflict = (e as {code?:string}).code === '40001';
-   this.error.set(this.message(e));
+   this.feedback.set(this.message(e));
  } finally { this.busy.set(false); }
  }
  async reloadDetail(){const s=this.selected();if(s)await this.detail(s);}

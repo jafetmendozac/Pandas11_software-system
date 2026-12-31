@@ -232,7 +232,7 @@
 <section role="dialog" aria-modal="true" aria-labelledby="inventory-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" (keydown.escape)="closeStock()" class="max-h-[90dvh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 text-gray-800 shadow-xl sm:p-6 dark:bg-gray-900 dark:text-gray-100">
 <header class="mb-5 flex items-start justify-between gap-4 border-b border-gray-200 pb-4 dark:border-gray-800"><div><h2 id="inventory-title" class="text-lg font-semibold">Movimientos</h2><p class="mt-1 text-sm text-gray-500 dark:text-gray-400">{{p.name}}</p></div><button cdkFocusInitial [class]="button" (click)="closeStock()" [disabled]="busy() || !!pendingMovement">Cerrar</button></header>
 @if(balances()[p.id];as b){<p>Disponible: <strong>{{b.quantity}}</strong> {{b.quantity===1?'unidad':'unidades'}}.</p>}
-@if(stockError()){<p role="alert" class="my-3 text-error-600 dark:text-error-400">{{stockError()}}</p>}
+@if(feedback.at()){<p role="alert" class="my-3 text-error-600 dark:text-error-400">{{stockError()}}</p>}
 @if(pendingMovement){<p role="status" class="my-3 text-sm text-warning-700 dark:text-warning-400">El resultado anterior no se confirmó. Reintenta el mismo movimiento para comprobarlo; los datos quedan bloqueados hasta resolverlo.</p>}
 <button [class]="button" (click)="refreshStock()" [disabled]="busy() || !!pendingMovement">Recargar stock</button>
 @if(movementBlocked){<p role="status">Puedes consultar el historial. Vuelve a abrir el producto para recuperar el movimiento.</p>}
@@ -242,12 +242,14 @@
 <fieldset [disabled]="busy() || !!pendingMovement" class="space-y-3">
 <label class="block">Movimiento<app-custom-select ariaLabel="Movimiento" name="kind" [(ngModel)]="kind" [options]="movementOptions(p.id)" /></label>
 @if(kind==='ADJUSTMENT'){<label class="block">Dirección del ajuste<app-custom-select ariaLabel="Dirección del ajuste" name="adjustDirection" [(ngModel)]="adjustDirection" [options]="[{value:'IN',label:'Aumentar stock'},{value:'OUT',label:'Disminuir stock'}]" /></label>}
-<div class="block">Unidades que {{kind==='ADJUSTMENT' && adjustDirection==='OUT' ? 'se retiran' : 'ingresan'}}<app-quantity label="Unidades" name="delta" [(ngModel)]="delta" required /></div>
+<div class="block">Unidades que {{kind==='ADJUSTMENT' && adjustDirection==='OUT' ? 'se retiran' : 'ingresan'}}<app-quantity label="Unidades" name="delta" [(ngModel)]="delta" (ngModelChange)="feedback.clearAt('delta')" required />@if(feedback.at('delta'); as issue){<p [appFormError]="issue" errorControl="input">{{issue.message}}</p>}</div>
 @if(kind==='INITIAL'){
-  <label class="block">Costo inicial por unidad (S/ · opcional)<input name="initialCost" inputmode="decimal" [(ngModel)]="initialCost" [class]="field" /></label>
+  <label class="block">Costo inicial por unidad (S/ · opcional)<input name="initialCost" inputmode="decimal" [(ngModel)]="initialCost" (ngModelChange)="feedback.clearAt('cost')" [class]="field" />@if(feedback.at('cost'); as issue){<p [appFormError]="issue" errorControl="input">{{issue.message}}</p>}</label>
 }
-<label class="block">Motivo<textarea name="stockReason" [(ngModel)]="stockReason" [class]="field" maxlength="500" required></textarea></label>
-</fieldset><button [class]="primaryButton" [disabled]="busy()">{{pendingMovement ? 'Reintentar mismo movimiento' : 'Registrar movimiento'}}</button>
+<label class="block">Motivo<textarea name="stockReason" [(ngModel)]="stockReason" (ngModelChange)="feedback.clearAt('reason')" [class]="field" maxlength="500" required></textarea>@if(feedback.at('reason'); as issue){<p [appFormError]="issue" errorControl="textarea">{{issue.message}}</p>}</label>
+</fieldset>
+@if(feedback.at('movement'); as issue){<p [appFormError]="issue">{{issue.message}}</p>}
+<button [class]="primaryButton" [disabled]="busy()">{{pendingMovement ? 'Reintentar mismo movimiento' : 'Registrar movimiento'}}</button>
 </form>}@else{<p class="my-3">Consulta de movimientos. No se registran entradas manuales sobre productos inactivos.</p>}
 <app-disclosure class="my-4 rounded-lg border border-gray-200 p-4 dark:border-gray-700" titleText="Historial de movimientos">
 <form (ngSubmit)="loadHistory()" class="grid gap-3 sm:grid-cols-2">
