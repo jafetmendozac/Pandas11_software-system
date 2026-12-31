@@ -316,6 +316,10 @@ describe('Registro de ventas', () => {
    const button = (label: string) => [...root.querySelectorAll('button')].find(b => b.textContent?.trim() === label)!;
    expect(button('Anular venta').disabled).toBeTrue();
    expect(button('Reintentar mismo cobro').disabled).toBeFalse();
+   button('Cerrar').dispatchEvent(new KeyboardEvent('keydown', {key:'Escape', bubbles:true}));
+   expect(view.selected()?.id).toBe(sale.id);
+   expect(view.pendingPayment).toBe(original);
+   expect(view.error()).toContain('Reintenta el mismo envío');
    await view.action(true);
    await view.reloadDetail();
    await view.decidePayment({id:'otra', sale_id:sale.id} as SalePayment, true);
@@ -555,5 +559,26 @@ describe('Registro de ventas', () => {
    expect(fixture.nativeElement.querySelector('[aria-labelledby="sale-products-step"] [role=alert]').textContent).toContain('producto');
    expect(view.creating()).toBeTrue();
    expect(api.createDraft).not.toHaveBeenCalled();
+ });
+ it('omite la cita en mostrador y devuelve el foco a la venta al pulsar Escape', async () => {
+   const draft = {...sale, appointment_id:null, created_at:'2026-12-29T16:00:00Z',
+     total:'8', service_total:'0', product_total:'8', client_name:'Venta de mostrador',
+     items:[{kind:'PRODUCT', description:'Pelota', unit_price:'8', line_total:'8', quantity:1}]} as Sale;
+   api.search.and.resolveTo({rows:[draft],total:1});
+   api.get.and.resolveTo(draft);
+   const f = TestBed.createComponent(VentasComponent);
+   const view = f.componentInstance;
+   await view.detail(draft); f.detectChanges(); TestBed.tick();
+   const root = f.nativeElement as HTMLElement;
+   const dialog = root.querySelector<HTMLElement>('[role=dialog]')!;
+   expect(dialog.querySelector('#sale-appointment-payments-title')).toBeNull();
+   expect(dialog.textContent).toContain('S/ 8.00');
+   expect(payments.summary).not.toHaveBeenCalled();
+   const escape = () => dialog.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape', bubbles:true}));
+   view.busy.set(true); escape();
+   expect(view.selected()).toBe(draft);
+   view.busy.set(false); escape(); f.detectChanges(); TestBed.tick();
+   expect(view.selected()).toBeNull();
+   expect(document.activeElement).toBe(root.querySelector('[data-sale-id="sale"]'));
  });
 });

@@ -8,7 +8,7 @@
 				<button type="submit" class="min-h-11 rounded-lg border border-gray-300 px-4 py-2 font-medium hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:hover:bg-gray-800">Buscar</button>
 			</form>
 			@if (auth.has('sales.manage')) {
-				<button type="button" class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" (click)="start()" [disabled]="busy() || !!pending || creating()">Nueva venta</button>
+				<button type="button" class="min-h-11 rounded-lg bg-brand-500 px-5 py-2 font-medium text-white hover:bg-brand-600 focus-visible:outline-2 focus-visible:outline-brand-700 disabled:opacity-50" #newSale (click)="start()" [disabled]="busy() || !!pending || creating()">Nueva venta</button>
 			}
 		</div>
 
@@ -200,7 +200,7 @@
 						</div>
 						<div class="flex items-center justify-between gap-4 sm:justify-end">
 							<p class="text-end"><span class="block text-xs text-gray-500 dark:text-gray-400">Total</span><strong class="text-lg">S/ {{money(s.total)}}</strong></p>
-							<button type="button" class="min-h-10 shrink-0 rounded-lg border border-brand-600 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-brand-400 dark:text-brand-300 dark:hover:bg-brand-500/10" (click)="detail(s)" [disabled]="busy()">Ver detalle</button>
+							<button type="button" class="min-h-10 shrink-0 rounded-lg border border-brand-600 px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-50 focus-visible:outline-2 focus-visible:outline-brand-600 dark:border-brand-400 dark:text-brand-300 dark:hover:bg-brand-500/10" #saleDetail [attr.data-sale-id]="s.id" (click)="detail(s)" [disabled]="busy()">Ver detalle</button>
 						</div>
 					</article>
 				} @empty {
@@ -218,7 +218,7 @@
 
 @if (selected(); as s) {
 	<div class="fixed inset-0 z-99999 flex items-end justify-center bg-gray-950/70 p-0 sm:items-center sm:p-4">
-		<section role="dialog" aria-modal="true" aria-labelledby="sale-title" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-xl bg-white p-4 text-gray-800 sm:max-h-[90vh] sm:rounded-xl sm:p-6 dark:bg-gray-900 dark:text-gray-100">
+		<section role="dialog" aria-modal="true" aria-labelledby="sale-title" (keydown.escape)="$event.stopPropagation(); close()" cdkTrapFocus [cdkTrapFocusAutoCapture]="true" class="max-h-[94dvh] w-full max-w-2xl overflow-y-auto rounded-t-xl bg-white p-4 text-gray-800 sm:max-h-[90vh] sm:rounded-xl sm:p-6 dark:bg-gray-900 dark:text-gray-100">
 			<header class="flex items-start justify-between gap-4 border-b border-gray-200 pb-4 dark:border-gray-700">
 				<div class="min-w-0">
 					<span class="inline-flex rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold dark:bg-gray-800">{{label(s)}}</span>
@@ -242,28 +242,29 @@
 					<p class="flex items-center justify-between rounded-lg bg-gray-50 px-4 py-3 dark:bg-gray-800/70"><span class="font-medium">Total de la venta</span><strong class="text-lg">S/ {{money(s.total)}}</strong></p>
 				</section>
 
-				<section aria-labelledby="sale-appointment-payments-title" class="space-y-2 border-t border-gray-200 pt-4 dark:border-gray-700">
-					<div class="flex flex-wrap items-center justify-between gap-2"><h3 id="sale-appointment-payments-title" class="font-semibold">Servicios y cobros de cita</h3>@if(s.appointment_id && auth.has('payments.read')){<a routerLink="/pagos" [queryParams]="{cita:s.appointment_id}" class="text-sm font-medium text-brand-600 underline underline-offset-2 dark:text-brand-400">Ver pagos de la cita</a>}</div>
-					<dl class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 dark:border-gray-700">
-						<div><dt class="text-sm text-gray-500 dark:text-gray-400">Servicios de la venta</dt><dd class="font-semibold">S/ {{money(s.service_total)}}</dd></div>
-						@let summary = auth.has('payments.read') ? appointmentSummary() : null;
-						<div><dt class="text-sm text-gray-500 dark:text-gray-400">Cobrado en la cita</dt><dd class="font-semibold">S/ {{money(summary?.confirmed ?? s.confirmed_appointment_payments)}}</dd></div>
-						@if (summary) {
-							<div><dt class="text-sm text-gray-500 dark:text-gray-400">Pendiente de verificar</dt><dd class="font-semibold">S/ {{money(summary.pending)}}</dd></div>
-							<div><dt class="text-sm text-gray-500 dark:text-gray-400">Saldo de la cita</dt><dd class="font-semibold">S/ {{money(summary.outstanding)}}</dd></div>
+				@if (s.appointment_id) {
+					<section aria-labelledby="sale-appointment-payments-title" class="space-y-2 border-t border-gray-200 pt-4 dark:border-gray-700">
+						<div class="flex flex-wrap items-center justify-between gap-2"><h3 id="sale-appointment-payments-title" class="font-semibold">Servicios y cobros de cita</h3>@if(auth.has('payments.read')){<a routerLink="/pagos" [queryParams]="{cita:s.appointment_id}" class="text-sm font-medium text-brand-600 underline underline-offset-2 dark:text-brand-400">Ver pagos de la cita</a>}</div>
+						<dl class="grid gap-3 rounded-lg border border-gray-200 p-3 sm:grid-cols-2 dark:border-gray-700">
+							<div><dt class="text-sm text-gray-500 dark:text-gray-400">Servicios de la venta</dt><dd class="font-semibold">S/ {{money(s.service_total)}}</dd></div>
+							@let summary = auth.has('payments.read') ? appointmentSummary() : null;
+							<div><dt class="text-sm text-gray-500 dark:text-gray-400">Cobrado en la cita</dt><dd class="font-semibold">S/ {{money(summary?.confirmed ?? s.confirmed_appointment_payments)}}</dd></div>
+							@if (summary) {
+								<div><dt class="text-sm text-gray-500 dark:text-gray-400">Pendiente de verificar</dt><dd class="font-semibold">S/ {{money(summary.pending)}}</dd></div>
+								<div><dt class="text-sm text-gray-500 dark:text-gray-400">Saldo de la cita</dt><dd class="font-semibold">S/ {{money(summary.outstanding)}}</dd></div>
+							}
+						</dl>
+						@if (auth.has('payments.read') && !appointmentSummary()) {
+							@if (appointmentError()) {
+								<p role="alert" class="text-sm text-error-700 dark:text-error-400">{{appointmentError()}}</p>
+								<button type="button" [class]="button" (click)="loadAppointmentSummary()">Reintentar consulta de la cita</button>
+							} @else {
+								<p role="status" class="text-sm">Consultando saldo de la cita…</p>
+							}
 						}
-					</dl>
-					@if (s.appointment_id && auth.has('payments.read') && !appointmentSummary()) {
-						@if (appointmentError()) {
-							<p role="alert" class="text-sm text-error-700 dark:text-error-400">{{appointmentError()}}</p>
-							<button type="button" [class]="button" (click)="loadAppointmentSummary()">Reintentar consulta de la cita</button>
-						} @else {
-							<p role="status" class="text-sm">Consultando saldo de la cita…</p>
-						}
-					}
-					<p class="text-xs text-gray-500 dark:text-gray-400">Los pagos de la cita se consultan y registran por separado; no reducen el saldo de productos.</p>
-				</section>
-
+						<p class="text-xs text-gray-500 dark:text-gray-400">Los pagos de la cita se consultan y registran por separado; no reducen el saldo de productos.</p>
+					</section>
+				}
 				@if (s.status !== 'DRAFT' && hasProducts(s)) {
 					<section aria-labelledby="sale-product-payments-title" class="space-y-3 rounded-xl border border-brand-200 bg-brand-50/50 p-4 dark:border-brand-500/30 dark:bg-brand-500/5">
 						<div class="flex flex-wrap items-start justify-between gap-3">

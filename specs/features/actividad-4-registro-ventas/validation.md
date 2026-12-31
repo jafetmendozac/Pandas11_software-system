@@ -77,3 +77,9 @@ RV08, RN-19 y RN-49. ChromeHeadless, 31/31 en VentasComponent. Nueva venta recup
 ## Venta de mostrador desde el teléfono
 
 RV-08, RN-19 y RN-49. El formulario con un artículo largo medía 266 px dentro de 252. Ahora utiliza los 228 px interiores disponibles a 320 px. En los diez anchos de prueba todos los botones y campos se mantienen dentro del formulario. Se comprobó la selección de cliente en RTL y modo oscuro. Pasaron 34 pruebas de VentasComponent, incluidas cantidades y subtotal al quitar un producto concreto.
+
+## Priorizar el total de mostrador y devolver el foco al cerrar · 2026-12-31
+
+CB04, RV-08, RN-19, 21, 24, 27 y 49. El bloque de cita queda condicionado a la cita vinculada. Se mantiene la separación de saldos y de las acciones de confirmar, cobrar y anular. En 390 × 844 se simuló un borrador de dos unidades por S/ 65.00. Escape y Cerrar devolvieron el foco a Ver detalle. Las pruebas de venta mixta y cobro pendiente verifican saldos, bloqueo del cierre y reintento del mismo envío.
+
+Validación conjunta de las siete correcciones de UI. Se aprobaron 383 pruebas Angular en ChromeHeadless y la compilación de producción, sin advertencias. Se usaron datos sintéticos, emulación táctil, teclado y comprobaciones puntuales en RTL y modo oscuro. Quedan pendientes dispositivos físicos, teclado virtual, lector de pantalla y Safari. Sin cambios de esquema, permisos ni despliegue.

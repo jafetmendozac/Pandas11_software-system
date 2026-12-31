@@ -1,7 +1,7 @@
 import { FormFeedback, FormErrorDirective } from '../../shared/components/form/form-error.directive';
 import { QuantityComponent } from '../../shared/components/form/input/quantity.component';
 import { CustomSelectComponent } from '../../shared/components/form/custom-select/custom-select.component';
-import { Component, inject, signal, OnDestroy } from '@angular/core';
+import { afterNextRender, Component, ElementRef, inject, Injector, signal, OnDestroy, QueryList, ViewChild, ViewChildren } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { A11yModule } from '@angular/cdk/a11y';
@@ -89,7 +89,9 @@ export class VentasComponent implements OnDestroy {
  private readonly paymentRequest = new TabRequest<SalePaymentInput>('cobro-venta');
  readonly paymentRecoveryError = signal('');
  pendingPayment: SalePaymentInput | null = null;
- private opener:HTMLElement|null=null;
+ private readonly injector = inject(Injector);
+ @ViewChild('newSale') private newSale?: ElementRef<HTMLButtonElement>;
+ @ViewChildren('saleDetail') private details?: QueryList<ElementRef<HTMLButtonElement>>;
  private readonly saleDateFormatter=new Intl.DateTimeFormat('es-PE',{timeZone:'America/Lima',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
  constructor(){void this.load();}
  async load(page=1){const rev=++this.revision;this.page=page;this.loading.set(true);this.feedback.set('');try{const r=await this.api.search(this.search,page);if(rev===this.revision){this.rows.set(r.rows);this.total=r.total;}}catch(e){if(rev===this.revision)this.feedback.set(this.message(e));}finally{if(rev===this.revision)this.loading.set(false);}}
@@ -117,7 +119,6 @@ export class VentasComponent implements OnDestroy {
      this.feedback.set('Resuelve el cobro pendiente antes de volver a cargar una venta.');
      return;
    }
-   this.opener = document.activeElement as HTMLElement;
    this.busy.set(true);
    this.feedback.set('');
    try {
@@ -251,7 +252,21 @@ export class VentasComponent implements OnDestroy {
      this.busy.set(false);
    }
  }
- close(){if(this.busy())return;if(this.pendingPayment){this.feedback.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');return;}this.selectSale(null);this.opener?.focus();}
+ close(): void {
+   const sale = this.selected();
+   if (this.busy() || !sale) return;
+   if (this.pendingPayment) {
+     this.feedback.set('El resultado del cobro no se confirmó. Reintenta el mismo envío desde esta venta antes de cerrarla.');
+     return;
+   }
+   this.selectSale(null);
+   // El botón de guardar desaparece al crear el borrador y la lista puede haberse recargado.
+   afterNextRender(() => {
+     if (this.selected()) return;
+     const detail = this.details?.find(ref => ref.nativeElement.dataset['saleId'] === sale.id);
+     (detail ?? this.newSale)?.nativeElement.focus();
+   }, { injector: this.injector });
+ }
  start(): void {
    if (this.busy() || this.pending || this.pendingPayment || !this.auth.has('sales.manage')) return;
    try {
