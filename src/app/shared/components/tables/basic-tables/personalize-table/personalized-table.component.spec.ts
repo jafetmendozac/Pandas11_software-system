@@ -219,4 +219,21 @@ describe('PersonalizedTable: formulario largo', () => {
     expect(view.currentPage).toBe(2);
     expect(view.searchTerm).toBe('Lun');
   });
+  it('identifica las flechas y respeta los límites con varias páginas', () => {
+    const f = TestBed.createComponent(PersonalizedTable);
+    const view = f.componentInstance;
+    view.serverTotal = 204;
+    f.detectChanges();
+    const nav = f.nativeElement.querySelector('nav[aria-label="Paginación de registros"]');
+    const [prev, next] = nav.querySelectorAll('app-button button');
+    expect(prev.disabled).toBeTrue();
+    expect(prev.textContent.trim()).toBe('Anterior');
+    expect(next.textContent.trim()).toBe('Siguiente');
+    next.click(); f.detectChanges();
+    expect(view.currentPage).toBe(2);
+    expect(prev.disabled).toBeFalse();
+    nav.querySelector('[aria-label="Página 21"]').click(); f.detectChanges();
+    expect(next.disabled).toBeTrue();
+    expect(nav.querySelector('[aria-live]').textContent).toContain('21 de 21');
+  });
 });

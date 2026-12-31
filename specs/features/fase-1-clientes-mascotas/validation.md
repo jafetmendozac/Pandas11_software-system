@@ -154,3 +154,7 @@ F1-09, UX55-06 y RN-13. En Chrome táctil a 390 × 844 y 568 × 320 se comprobó
 ## Conservar las acciones al girar la tablet · 2026-12-31
 
 UI-02, F1-09 y UX55-06. Con diez filas sintéticas en Clientes y Mascotas se mantuvieron tarjetas a 820, 1180, 1280 y 1366 px en modo táctil. A 1180 px se ven dos tarjetas por fila de 510 px sin desplazamiento horizontal. En escritorio a 1280 px se comprobó el menú de acciones fijo con área de 44 px. Prueba de selección de tarjeta con filtro y página activa superada.
+
+## Ajustar los controles al espacio disponible y nombrar ambas flechas · 2026-12-31
+
+F1-09 y UX55-06. Chrome, con 204 registros sintéticos y 21 páginas. En ocho anchos de 320 a 1180 px la paginación no desbordó su contenedor. A 640 px pasó de 543 a 508 px, el ancho disponible. El árbol de accesibilidad de Chrome confirmó los nombres Anterior y Siguiente. Se comprobó el sentido de las flechas en RTL y modo oscuro. La prueba de los límites en primera, intermedia y última página pasó. Sin lector de pantalla físico.
