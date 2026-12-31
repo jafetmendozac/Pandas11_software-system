@@ -32,10 +32,6 @@ export class InicioComponent implements OnInit, OnDestroy {
     // Observar solo la zona del botón, sin recalcular las posiciones en cada desplazamiento.
     this.linkObserver?.disconnect();
     this.linkObserver = undefined;
-    if (window.innerWidth >= 1024) {
-      this.contactOverlap.set(false);
-      return;
-    }
     const {top, right, bottom, left} = contact.getBoundingClientRect();
     const overlap = new Set<Element>();
     const observer = new IntersectionObserver(entries => {

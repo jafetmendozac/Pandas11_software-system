@@ -114,4 +114,22 @@ describe('Inicio público y separación del panel', () => {
     expect(TestBed.inject(Router).url).toContain('/access-denied');
     expect(authorization.has).toHaveBeenCalledWith('appointments.read');
   });
+  it('protege los enlaces bajo WhatsApp también en tablet horizontal', async () => {
+    spyOnProperty(window, 'innerWidth', 'get').and.returnValue(1180);
+    let notify!: IntersectionObserverCallback;
+    const observer = jasmine.createSpyObj<IntersectionObserver>('observer', ['observe','disconnect']);
+    spyOn(window, 'IntersectionObserver').and.callFake(function (callback) {
+      notify = callback;
+      return observer;
+    });
+    const harness = await RouterTestingHarness.create('/');
+    const link = harness.routeNativeElement!.querySelector('.service-card a')!;
+    const contact = harness.routeNativeElement!.querySelector('.whatsapp-float')!;
+    expect(observer.observe).toHaveBeenCalledWith(link);
+    for (const isIntersecting of [true, false]) {
+      notify([{target:link, isIntersecting} as IntersectionObserverEntry], observer);
+      harness.detectChanges();
+      expect(getComputedStyle(contact).visibility).toBe(isIntersecting ? 'hidden' : 'visible');
+    }
+  });
 });

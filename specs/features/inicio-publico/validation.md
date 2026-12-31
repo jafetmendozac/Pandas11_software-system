@@ -98,3 +98,7 @@ IP-03, IP-07 e IP-12. Se midió el encabezado en Chrome con datos simulados a 32
 ## WhatsApp y navegación en horizontal
 
 IP-03, IP-09, IP-11 e IP-12. El contacto flotante conserva su destino y esquina. En móvil se oculta mientras el menú está abierto o si coincide con otro enlace de la página. Chrome táctil verificó el acceso a Visítanos en horizontal, el retorno de foco con Escape y Conocer servicios sin superposición a 320 × 568. Pasaron las siete pruebas de Inicio.
+
+## Proteger los enlaces de WhatsApp también en tablet · 2026-12-31
+
+IP-03/07/11/12. A 390, 820, 1024, 1180 y 1260 px se desplazó Consultar atención hasta la posición de WhatsApp. El enlace de 44 px recibió el toque y el botón reapareció al despejarse el área. ChromeHeadless aprobó las ocho pruebas de Inicio.
