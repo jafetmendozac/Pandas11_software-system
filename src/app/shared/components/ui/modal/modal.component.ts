@@ -1,3 +1,4 @@
+import { A11yModule } from '@angular/cdk/a11y';
 import { CommonModule } from '@angular/common';
 import {
   Component,
@@ -11,13 +12,14 @@ import {
 @Component({
   selector: 'app-modal',
   imports: [
-    CommonModule,
+    CommonModule, A11yModule,
   ],
   templateUrl: './modal.component.html',
   styles: ``
 })
 export class ModalComponent {
 
+  @Input() dialogLabel = '';
   @Input() isOpen = false;
   @Output() close = new EventEmitter<void>();
   @Input() className = '';

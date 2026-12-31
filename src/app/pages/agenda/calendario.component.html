@@ -97,14 +97,15 @@
     </div>
   </div>
 </div>
-<app-modal [isOpen]="isOpen()" (close)="close()" className="max-w-[1000px] p-4 sm:p-5 lg:p-7">
+<app-modal [isOpen]="isOpen()" [showCloseButton]="false"
+  [dialogLabel]="current() ? (canEdit ? 'Editar cita' : 'Ficha de cita') : 'Nueva cita interna'" (close)="close()" className="max-w-[1000px] p-4 sm:p-5 lg:p-7">
   <div class="max-h-[88vh] space-y-5 overflow-y-auto text-gray-800 dark:text-white/90 custom-scrollbar">
     <div class="flex items-start justify-between gap-4 border-b border-gray-100 pb-4 dark:border-gray-800">
       <div>
         <p class="text-xs font-medium uppercase tracking-wide text-brand-600 dark:text-brand-400">Agenda interna</p>
         <h2 class="mt-1 text-xl font-semibold">{{ current() ? (canEdit ? 'Editar cita' : 'Ficha de cita') : 'Nueva cita interna' }}</h2>
       </div>
-      <button type="button" [disabled]="pending()" (click)="close()" aria-label="Cerrar formulario" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-gray-200 text-xl leading-none text-gray-500 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800">×</button>
+      <button type="button" [disabled]="pending()" (click)="close()" aria-label="Cerrar formulario" class="flex size-11 shrink-0 items-center justify-center rounded-full border border-gray-200 text-xl leading-none text-gray-500 hover:bg-gray-50 focus-visible:outline-2 focus-visible:outline-brand-500 dark:border-gray-700 dark:text-gray-400 dark:hover:bg-gray-800">×</button>
     </div>
     @if(isOpen() && notice()){<p role="status" class="rounded-lg border border-success-200 bg-success-50 p-3 text-sm text-success-700 dark:border-success-500/30 dark:bg-success-500/10 dark:text-success-400">{{ notice() }}</p>}
     @if(detailLoading()){<p role="status">Cargando ficha…</p>}

@@ -146,3 +146,7 @@ UI-02 y F1-09. PersonalizedTable permite activar tarjetas hasta 1024 px sin camb
 ## Mascotas en tablet
 
 UI-02 y F1-09. Se comprobó en Chrome la tarjeta hasta 1024 px y la tabla de escritorio a 1280 px. A 768 px se accede a Editar sin desplazamiento lateral, también con tema oscuro y RTL. Se aprobaron 29 pruebas de Clientes, Mascotas y tabla compartida, incluida la edición desde la tarjeta con el identificador de mascota correcto.
+
+## Mantener el foco en los formularios y unificar el cierre · 2026-12-31
+
+F1-09, UX55-06 y RN-13. En Chrome táctil a 390 × 844 y 568 × 320 se comprobó que Tab permanece en el formulario y Escape devuelve el foco a Editar o Añadir cita. El selector de perfil se cierra antes que su ventana. La cita muestra una sola cruz de cierre. Pasaron las pruebas de Agenda y las 15 de la tabla compartida.

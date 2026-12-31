@@ -186,4 +186,22 @@ describe('PersonalizedTable: formulario largo', () => {
       expect(saveButton?.getBoundingClientRect().bottom).toBeLessThanOrEqual(modal.getBoundingClientRect().bottom);
     }
   });
+  it('mantiene el foco en el diálogo de edición y lo devuelve al cerrar', async () => {
+    const f = TestBed.createComponent(PersonalizedTable);
+    const view = f.componentInstance;
+    view.columns = [{key: 'name', label: 'Nombre'}];
+    view.editTitle = 'Editar mascota';
+    view.tableData = [{id:'test', name:'Luna'}];
+    f.detectChanges();
+    const origin = f.nativeElement.querySelector('input[name=search]');
+    origin.focus();
+    f.nativeElement.querySelector('article button').click();
+    f.detectChanges(); TestBed.tick(); await f.whenStable();
+    const dialog = f.nativeElement.querySelector('[role=dialog]');
+    expect(dialog.getAttribute('aria-label')).toBe('Editar mascota');
+    expect(dialog.contains(document.activeElement)).toBeTrue();
+    dialog.querySelector('[aria-label="Cerrar formulario"]').click();
+    f.detectChanges(); await f.whenStable();
+    expect(document.activeElement).toBe(origin);
+  });
 });

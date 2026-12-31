@@ -337,7 +337,8 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
  });
 
  it('abre la fecha con un toque breve y descarta un gesto de desplazamiento',async()=>{
-  spyOn(window,'matchMedia').and.callFake(query=>({matches:query==='(pointer: coarse)'}) as MediaQueryList);
+  const matchMedia = window.matchMedia.bind(window);
+  spyOn(window,'matchMedia').and.callFake(query=>matchMedia(query==='(pointer: coarse)' ? 'all' : query));
   const f=await fixture();
   const c=f.componentInstance;
   const calendar=f.debugElement.query(By.directive(FullCalendarComponent)).componentInstance as FullCalendarComponent;
@@ -896,5 +897,15 @@ describe('Agenda interna: permisos, formulario y concurrencia visual',()=>{
   const payload=api.save.calls.first().args[0];
   expect(payload.items[0].stages[0].employee_id).toBe('h');
   expect(payload.items[1].stages[0].starts_local).toBe(payload.items[0].stages[1].ends_local);
+ });
+ it('presenta una única cruz de cierre y enfoca el diálogo de cita', async () => {
+   const f = await fixture();
+   f.componentInstance.openNew(); f.detectChanges();
+   TestBed.tick();
+   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));
+   const modal = f.nativeElement.querySelector('app-modal [role=dialog]');
+   expect(modal.getAttribute('aria-label')).toBe('Nueva cita interna');
+   expect(modal.querySelectorAll('button.absolute, [aria-label="Cerrar formulario"]').length).toBe(1);
+   expect(modal.contains(document.activeElement)).toBeTrue();
  });
 });
