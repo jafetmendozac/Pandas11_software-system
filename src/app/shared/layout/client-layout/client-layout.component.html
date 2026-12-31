@@ -10,7 +10,7 @@
       'ms-0': (isMobileOpen$ | async)
     }">
     <app-header homePath="/mi-perfil" profileLink="/mi-perfil" />
-    <div class="min-w-0 p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
+    <div [inert]="(isMobileOpen$ | async) === true" class="min-w-0 p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
       <div class="mx-auto w-full max-w-5xl">
         <router-outlet />
       </div>

@@ -106,4 +106,19 @@ describe('Encabezado operativo', () => {
     await fixture.whenStable();
     expect(TestBed.inject(Router).url).toBe('/panel');
   });
+  it('alterna los menús móviles sin superponerlos y devuelve el foco al cerrar', async () => {
+    const f = TestBed.createComponent(AppHeaderComponent);
+    const header = f.componentInstance;
+    header.isDesktop.set(false);
+    f.detectChanges();
+    header.toggleApplicationMenu();
+    header.handleToggle();
+    expect(header.isApplicationMenuOpen).toBeFalse();
+    expect(await firstValueFrom(header.isMobileOpen$)).toBeTrue();
+    header.toggleApplicationMenu();
+    expect(await firstValueFrom(header.isMobileOpen$)).toBeFalse();
+    header.handleToggle();
+    header.onEscape();
+    expect(document.activeElement).toBe(f.nativeElement.querySelector('[aria-controls="app-sidebar"]'));
+  });
 });

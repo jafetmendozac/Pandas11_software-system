@@ -82,4 +82,19 @@ describe('Menú de agenda por permiso',()=>{
   sidebar.toggleSubmenu('main',citas);
   expect(sidebar.isGroupActive(citas)).toBeFalse();
  });
+ it('solo admite foco en el lateral móvil abierto y en grupos desplegados', () => {
+   const f = TestBed.createComponent(AppSidebarComponent);
+   const sidebar = TestBed.inject(SidebarService);
+   sidebar.isDesktop.set(false);
+   f.detectChanges();
+   const aside = f.nativeElement.querySelector('aside');
+   expect(aside.inert).toBeTrue();
+   sidebar.setMobileOpen(true); f.detectChanges(); TestBed.tick();
+   expect(aside.inert).toBeFalse();
+   expect(aside.querySelector('nav .menu-item')).toBe(document.activeElement);
+   sidebar.setMobileOpen(false); f.detectChanges();
+   expect(aside.inert).toBeTrue();
+   sidebar.isDesktop.set(true); f.detectChanges();
+   expect(aside.inert).toBeFalse();
+ });
 });

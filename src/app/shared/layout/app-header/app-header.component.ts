@@ -1,4 +1,6 @@
-import { Component, HostListener, Input, inject, signal } from '@angular/core';
+import { Component, HostListener, Input, inject, ViewChild, ElementRef } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { pairwise } from 'rxjs';
 import { SidebarService } from '../../services/sidebar.service';
 import { CommonModule } from '@angular/common';
 import { Router, RouterModule } from '@angular/router';
@@ -25,22 +27,31 @@ export class AppHeaderComponent {
   isApplicationMenuOpen = false;
   readonly isMobileOpen$;
 
-  readonly isDesktop = signal(window.innerWidth >= 1280);
+  @ViewChild('sidebarToggle') private sidebarToggle?: ElementRef<HTMLButtonElement>;
+  @ViewChild('accountToggle') private accountToggle?: ElementRef<HTMLButtonElement>;
+  get isDesktop() { return this.sidebarService.isDesktop; }
 
   constructor(public sidebarService: SidebarService, public authorization: AuthorizationService) {
     this.isMobileOpen$ = this.sidebarService.isMobileOpen$;
+    this.isMobileOpen$.pipe(pairwise(), takeUntilDestroyed()).subscribe(([wasOpen, open]) => {
+      if (wasOpen && !open && !this.isDesktop() && !this.isApplicationMenuOpen) {
+        this.sidebarToggle?.nativeElement.focus({ preventScroll: true });
+      }
+    });
   }
 
   handleToggle() {
-    if (window.innerWidth >= 1280) {
+    if (this.isDesktop()) {
       this.sidebarService.toggleExpanded();
     } else {
+      this.isApplicationMenuOpen = false;
       this.sidebarService.toggleMobileOpen();
     }
   }
 
   toggleApplicationMenu() {
     this.isApplicationMenuOpen = !this.isApplicationMenuOpen;
+    if (this.isApplicationMenuOpen) this.sidebarService.setMobileOpen(false);
   }
 
   selectRole(roleId: string): void {
@@ -51,6 +62,7 @@ export class AppHeaderComponent {
 
   @HostListener('document:keydown.escape')
   onEscape(): void {
+    if (this.isApplicationMenuOpen) this.accountToggle?.nativeElement.focus();
     this.sidebarService.setMobileOpen(false);
     this.isApplicationMenuOpen = false;
   }

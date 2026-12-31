@@ -14,7 +14,7 @@
     <!-- app header start -->
     <app-header/>
     <!-- app header end -->
-    <div class="min-w-0 p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
+    <div [inert]="(isMobileOpen$ | async) === true" class="min-w-0 p-4 mx-auto max-w-(--breakpoint-2xl) md:p-6">
       <router-outlet></router-outlet>
     </div>
   </div>

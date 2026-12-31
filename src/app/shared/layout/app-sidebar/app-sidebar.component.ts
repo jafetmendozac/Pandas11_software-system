@@ -1,7 +1,7 @@
 import { SalesService } from '../../services/sales.service';
 import { AuthorizationService } from '../../services/authorization.service';
 import { CommonModule } from '@angular/common';
-import { Component, ElementRef, Input, QueryList, ViewChildren, ChangeDetectorRef, inject, signal, effect } from '@angular/core';
+import { afterNextRender, Injector, Component, ElementRef, Input, QueryList, ViewChildren, ChangeDetectorRef, inject, signal, effect } from '@angular/core';
 import { SidebarService } from '../../services/sidebar.service';
 import { NavigationEnd, Router, RouterModule } from '@angular/router';
 import { SafeHtmlPipe } from '../../pipe/safe-html.pipe';
@@ -181,6 +181,8 @@ export class AppSidebarComponent {
   readonly isMobileOpen$;
   readonly isHovered$;
 
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly injector = inject(Injector);
   private subscription: Subscription = new Subscription();
 
   constructor(
@@ -203,6 +205,14 @@ export class AppSidebarComponent {
   }
 
   ngOnInit() {
+    this.subscription.add(this.isMobileOpen$.subscribe(open => {
+      if (!open) return;
+      afterNextRender(() => {
+        const first = this.host.nativeElement.querySelector<HTMLElement>('aside:not([inert]) nav .menu-item');
+        first?.focus({ preventScroll: true });
+        first?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }, { injector: this.injector });
+    }));
     // Subscribe to router events
     this.subscription.add(
       this.router.events.subscribe(event => {
