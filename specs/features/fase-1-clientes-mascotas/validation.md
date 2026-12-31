@@ -150,3 +150,7 @@ UI-02 y F1-09. Se comprobó en Chrome la tarjeta hasta 1024 px y la tabla de esc
 ## Mantener el foco en los formularios y unificar el cierre · 2026-12-31
 
 F1-09, UX55-06 y RN-13. En Chrome táctil a 390 × 844 y 568 × 320 se comprobó que Tab permanece en el formulario y Escape devuelve el foco a Editar o Añadir cita. El selector de perfil se cierra antes que su ventana. La cita muestra una sola cruz de cierre. Pasaron las pruebas de Agenda y las 15 de la tabla compartida.
+
+## Conservar las acciones al girar la tablet · 2026-12-31
+
+UI-02, F1-09 y UX55-06. Con diez filas sintéticas en Clientes y Mascotas se mantuvieron tarjetas a 820, 1180, 1280 y 1366 px en modo táctil. A 1180 px se ven dos tarjetas por fila de 510 px sin desplazamiento horizontal. En escritorio a 1280 px se comprobó el menú de acciones fijo con área de 44 px. Prueba de selección de tarjeta con filtro y página activa superada.

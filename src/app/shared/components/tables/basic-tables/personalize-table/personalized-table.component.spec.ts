@@ -204,4 +204,19 @@ describe('PersonalizedTable: formulario largo', () => {
     f.detectChanges(); await f.whenStable();
     expect(document.activeElement).toBe(origin);
   });
+  it('mantiene la página y la búsqueda al elegir una tarjeta de tablet', () => {
+    const f = TestBed.createComponent(PersonalizedTable);
+    const view = f.componentInstance;
+    view.cardsOnTablet = true;
+    view.columns = [{key:'name', label:'Nombre'}];
+    view.tableData = [{id:'pet-11', name:'Luna'}];
+    view.searchTerm = 'Lun';
+    view.serverTotal = 11;
+    view.currentPage = 2;
+    f.detectChanges();
+    f.nativeElement.querySelector('article button').click();
+    expect(view.formData['id']).toBe('pet-11');
+    expect(view.currentPage).toBe(2);
+    expect(view.searchTerm).toBe('Lun');
+  });
 });

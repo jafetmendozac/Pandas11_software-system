@@ -1,7 +1,7 @@
 @if (formError && !isFormOpen && !deletion) { <p role="alert" class="my-3 text-error-600 dark:text-error-400">{{ formError }}</p> }
 <div class="rounded-2xl border border-gray-200 bg-white pt-4 dark:border-white/[0.05] dark:bg-white/[0.03]">
   <div class="flex flex-col gap-2 px-5 mb-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center" [class]="cardsOnTablet ? 'sm:flex-1 min-[1025px]:flex-none' : ''">
+    <div class="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center" [class]="cardsOnTablet ? 'sm:flex-1 sm:max-w-md' : ''">
       @if (showSearch) {<form (ngSubmit)="$event.preventDefault()" class="min-w-0" [class.w-full]="cardsOnTablet">
         <div class="relative">
           <span class="pointer-events-none absolute start-4 top-1/2 -translate-y-1/2" aria-hidden="true">
@@ -33,7 +33,7 @@
   </div>
 
   <!-- Complete table. On narrow screens only this area scrolls horizontally. -->
-  <div class="hidden min-w-0 overflow-hidden" [class]="cardsOnTablet ? 'min-[1025px]:block' : 'sm:block'">
+  <div class="hidden min-w-0 overflow-hidden" [class]="cardsOnTablet ? 'xl:not-pointer-coarse:block 2xl:block' : 'sm:block'">
     <div class="relative max-w-full overflow-x-auto px-3 sm:px-6">
       <table class="min-w-[1100px] table-auto">
         <thead class="border-b-2 border-gray-200 dark:border-gray-700">
@@ -50,7 +50,8 @@
             </th>
             }
             }
-            <th scope="col" class="px-4 py-3.5 font-semibold text-gray-800 text-start text-theme-sm dark:text-white/90">
+            <th scope="col" class="px-4 py-3.5 font-semibold text-gray-800 text-start text-theme-sm dark:text-white/90"
+              [class]="cardsOnTablet ? 'sticky end-0 bg-white dark:bg-gray-900' : ''">
               <span class="sr-only">Acciones</span>
             </th>
           </tr>
@@ -101,11 +102,13 @@
             </td>
             }
             }
-            <td class="w-12 px-2 py-3 text-gray-700 text-theme-sm dark:text-gray-400 sm:px-4 sm:py-4">
+            <td class="w-12 px-2 py-3 text-gray-700 text-theme-sm dark:text-gray-400"
+              [class]="cardsOnTablet ? 'sticky end-0 focus-within:z-10 border-s border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-900' : 'sm:px-4 sm:py-4'">
               <div class="relative inline-block">
                 <app-table-dropdown>
                   <div dropdown-button>
-                    <button #rowMenu type="button" aria-label="Acciones del registro" class="text-gray-500 dark:text-gray-400">
+                    <button #rowMenu type="button" aria-label="Acciones del registro" class="text-gray-500 dark:text-gray-400"
+                      [class]="cardsOnTablet ? 'inline-flex size-11 items-center justify-center rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800' : ''">
                       <svg
                         class="fill-current"
                         width="24"
@@ -172,9 +175,9 @@
   </div>
 
   <!-- Mobile cards: all fields remain available without horizontal scrolling. -->
-  <div class="space-y-3 px-3 pb-4 sm:px-6" [class]="cardsOnTablet ? 'min-[1025px]:hidden' : 'sm:hidden'">
+  <div class="px-3 pb-4 sm:px-6" [class]="cardsOnTablet ? 'grid gap-3 lg:grid-cols-2 xl:not-pointer-coarse:hidden 2xl:hidden' : 'space-y-3 sm:hidden'">
     @for (item of currentItems; track $index) {
-    <article class="rounded-xl border border-gray-200 p-4 dark:border-white/[0.08] dark:bg-gray-900/30">
+    <article class="@container/card min-w-0 rounded-xl border border-gray-200 p-4 dark:border-white/[0.08] dark:bg-gray-900/30">
       <div class="flex items-start justify-between gap-3">
         <div class="flex min-w-0 items-center gap-3">
           @if (expandable) {
@@ -208,7 +211,7 @@
       </div>
       }
 
-      <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3 md:grid-cols-4">
+      <dl class="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 text-sm @min-[24rem]/card:grid-cols-3 @min-[36rem]/card:grid-cols-4">
         @for (column of columns; track column.key) {
         @if (column.key !== mobileTitleColumn?.key && column.key !== mobileImageColumn?.key && column.key !== 'status' && !column.formOnly) {
         <div class="min-w-0" [class.col-span-full]="column.wideInCard && !!item[column.key]">
